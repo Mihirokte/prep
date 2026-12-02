@@ -7,8 +7,8 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
       type={type}
       data-slot="input"
       className={cn(
-        // Bootstrap form-control
-        'h-[38px] w-full min-w-0 rounded-md border border-edge bg-paper px-3 py-1.5 font-sans text-[16px] leading-6 text-ink outline-none transition-[border-color,box-shadow] placeholder:text-ink-2 focus-visible:border-brand focus-visible:outline-none disabled:pointer-events-none disabled:bg-wash',
+        // A raised field with a hairline; the edge darkens on hover and takes the accent on focus.
+        'h-[var(--field-h)] w-full min-w-0 rounded-[var(--r-sm)] border border-hair-strong bg-surface px-3 py-1.5 font-sans text-[14px] leading-5 text-ink transition-[border-color] duration-[var(--dur-1)] placeholder:text-ink-2 hover:border-edge focus-visible:border-brand focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-[var(--accent-tint)] disabled:pointer-events-none disabled:bg-wash',
         className,
       )}
       {...props}

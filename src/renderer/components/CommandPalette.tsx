@@ -57,15 +57,35 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
   }
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Search" description="Jump to anything" showCloseButton={false}>
-      <CommandInput placeholder="Search…" />
-      <CommandList className="max-h-[56vh] p-1">
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Search"
+      description="Jump to anything"
+      showCloseButton={false}
+      footer={
+        <div className="flex h-10 shrink-0 items-center gap-4 border-t border-hair px-5 caption" aria-hidden="true">
+          <span className="flex items-center gap-1.5">
+            <span className="kbd">↑</span>
+            <span className="kbd">↓</span> move
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="kbd">↵</span> open
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="kbd">esc</span> close
+          </span>
+        </div>
+      }
+    >
+      <CommandInput placeholder="Search lessons, problems, patterns, companies" />
+      <CommandList className="px-2 pb-2">
         <CommandEmpty>No match.</CommandEmpty>
         {groups.map(([group, entries]) => (
           <CommandGroup key={group} heading={group}>
             {entries.map((e) => (
               <CommandItem key={e.id} value={`${e.label} ${e.group}`} onSelect={() => go(e.href)}>
-                <span className="flex-1 truncate">{e.label}</span>
+                <span className="min-w-0 flex-1 truncate">{e.label}</span>
               </CommandItem>
             ))}
           </CommandGroup>

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { cn } from '../lib/utils'
 import { Accordion as AccordionPrimitive } from 'radix-ui'
+import { IconForward } from './icons'
 
 function Accordion({ ...props }: React.ComponentProps<typeof AccordionPrimitive.Root>) {
   return <AccordionPrimitive.Root data-slot="accordion" {...props} />
@@ -16,16 +17,13 @@ function AccordionTrigger({ className, children, ...props }: React.ComponentProp
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          'group flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-4 text-left text-[14px] leading-5 text-ink outline-none transition-colors hover:text-brand disabled:pointer-events-none disabled:opacity-50',
+          'group flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3.5 text-left text-[14px] leading-5 text-ink transition-colors duration-[var(--dur-1)] hover:bg-wash disabled:pointer-events-none',
           className,
         )}
         {...props}
       >
         <span className="flex min-w-0 flex-1 items-center gap-3">{children}</span>
-        <span className="shrink-0 text-ink-2 group-hover:text-brand">
-          <span className="group-data-[state=open]:hidden">open</span>
-          <span className="hidden group-data-[state=open]:inline">close</span>
-        </span>
+        <IconForward className="size-4 shrink-0 text-ink-2 transition-transform duration-[var(--dur-2)] ease-[var(--ease)] group-hover:text-ink group-data-[state=open]:rotate-90" />
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
   )

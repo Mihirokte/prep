@@ -17,7 +17,7 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
   return (
     <TabsPrimitive.List
       data-slot="tabs-list"
-      className={cn('flex w-full flex-wrap items-end gap-x-1 gap-y-0 border-b border-hair-strong', className)}
+      className={cn('flex w-full flex-wrap items-end gap-x-6 gap-y-0 border-b border-hair', className)}
       {...props}
     />
   )
@@ -28,8 +28,8 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        // Bootstrap nav-tabs: the active tab joins the panel below it.
-        '-mb-px inline-flex h-10 items-center gap-2 rounded-t-md border border-transparent px-4 text-[16px] leading-6 whitespace-nowrap text-brand outline-none transition-colors hover:border-hair hover:border-b-transparent data-[state=active]:border-hair-strong data-[state=active]:border-b-paper data-[state=active]:bg-paper data-[state=active]:text-ink disabled:pointer-events-none disabled:text-ink-2',
+        // Underline tabs: secondary ink, the active tab in ink over a 2px accent rule.
+        'relative -mb-px inline-flex h-10 items-center gap-2 border-b-2 border-transparent text-[14px] leading-5 font-medium whitespace-nowrap text-ink-2 transition-[color,border-color] duration-[var(--dur-1)] hover:text-ink focus-visible:rounded-[var(--r-xs)] data-[state=active]:border-brand data-[state=active]:text-ink disabled:pointer-events-none disabled:text-ink-2',
         className,
       )}
       {...props}

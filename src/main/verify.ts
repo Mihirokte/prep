@@ -160,7 +160,7 @@ const AUDIT = `(() => {
     const s = cs(el)
     if (s.display === 'none') continue
     // shape: radius, soft shadows, blur, gradients
-    if (!el.closest('.cm-editor')) {
+    if (!el.closest('.cm-editor') && !el.matches('.lift, .glass')) {
       for (const sh of s.boxShadow === 'none' ? [] : s.boxShadow.split(/,(?![^(]*\\))/)) {
         const px = (sh.replace(/rgba?\\([^)]*\\)|color\\([^)]*\\)/g, '').match(/-?[\\d.]+px/g) || []).map(parseFloat)
         if ((px[2] || 0) > 0) shape.push('soft shadow ' + where(el))
