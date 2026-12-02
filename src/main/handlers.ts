@@ -5,6 +5,7 @@ import type { Agent } from './agent'
 import type { ProgressStore } from './progress'
 import type { ContentStore } from './store'
 import type { Tutor } from './tutor'
+import { jobsHandlers } from './jobs/handlers'
 
 // One table of calls, used by both doors into the main process: the Mac window
 // (Electron IPC) and the web server that serves the phone. Every argument is
@@ -85,5 +86,7 @@ export function createHandlers(ctx: HandlerContext): Record<string, Handler> {
     'tutor:clear': ([id]) => tutor.clearQuestions(str(id, 300, 'lesson id')),
     'tutor:verify': ([id, code]) => tutor.verify(str(id, 300, 'problem id'), str(code, 100_000, 'code')),
     'tutor:cancel': () => tutor.cancel(),
+    // Jobs (Mac only; not in WEB_CHANNELS): src/main/jobs/handlers.ts
+    ...jobsHandlers(),
   }
 }

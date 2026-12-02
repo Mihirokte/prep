@@ -69,3 +69,25 @@ const api: PrepApi = {
 }
 
 contextBridge.exposeInMainWorld('prep', api)
+
+// ---- Jobs (Job Crawler): Mac only, so it is a separate bridge the phone page never has ----
+const listen = <T>(channel: string, cb: (payload: T) => void) => {
+  const handler = (_e: IpcRendererEvent, payload: T) => cb(payload)
+  ipcRenderer.on(channel, handler)
+  return () => {
+    ipcRenderer.removeListener(channel, handler)
+  }
+}
+const jobs: import('../shared/jobs').JobsApi = {
+  snapshot: () => ipcRenderer.invoke('jobs:snapshot'),
+  journey: (rawItemId) => ipcRenderer.invoke('jobs:journey', rawItemId),
+  opportunity: (id) => ipcRenderer.invoke('jobs:opportunity', id),
+  runState: () => ipcRenderer.invoke('jobs:run-state'),
+  runNow: () => ipcRenderer.invoke('jobs:run'),
+  cancel: () => ipcRenderer.invoke('jobs:cancel'),
+  open: (link) => ipcRenderer.invoke('jobs:open', link),
+  reveal: (ref) => ipcRenderer.invoke('jobs:reveal', ref),
+  onChanged: (cb) => listen<void>('jobs:changed', () => cb()),
+  onRun: (cb) => listen<import('../shared/jobs').RunState>('jobs:run', cb),
+}
+contextBridge.exposeInMainWorld('jobs', jobs)

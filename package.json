@@ -24,6 +24,7 @@
     "verify:judge": "python3 scripts/verify-judge.py",
     "verify:tutor": "node scripts/run-ts.mjs scripts/verify-tutor.ts",
     "verify:progress": "node scripts/run-ts.mjs scripts/verify-progress.ts",
+    "verify:jobs": "node scripts/run-ts.mjs scripts/verify-jobs.ts",
     "verify:app": "npm run build && electron dist/verify/index.cjs",
     "import:seed": "node scripts/run-ts.mjs scripts/import/migrate-from-portfolio.ts",
     "import:verify": "node scripts/run-ts.mjs scripts/import/verify-data-parity.ts"
