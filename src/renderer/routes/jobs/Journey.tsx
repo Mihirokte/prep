@@ -17,8 +17,8 @@ export function Journey({ snapshot, id }: { snapshot: JobsSnapshot; id: string |
   const q = useDeferredValue(query)
   const items = snapshot.rawItems.filter((i) => rawItemMatches(i, q))
   const selected = id ?? snapshot.rawItems[0]?.id ?? null
-  const list = (
-    <div>
+  const search = (
+    <>
       <label htmlFor="journey-search" className="sr-only">
         Search raw items
       </label>
@@ -26,23 +26,25 @@ export function Journey({ snapshot, id }: { snapshot: JobsSnapshot; id: string |
       <p className="label mt-2 mb-2 num">
         {items.length > LIST_LIMIT ? `Showing ${LIST_LIMIT} of ${items.length}; narrow the search` : `${items.length} raw ${items.length === 1 ? 'item' : 'items'}`}
       </p>
-      <ul className="divide-y divide-hair overflow-hidden rounded-[var(--r-lg)] border border-hair bg-surface">
-        {items.slice(0, LIST_LIMIT).map((item) => (
-          <li key={item.id}>
-            <a
-              href={hrefs.journey(item.id)}
-              aria-current={item.id === selected ? 'page' : undefined}
-              className={cn('block px-4 py-2.5 no-underline hover:bg-wash', item.id === selected && 'bg-[var(--bg-active)]')}
-            >
-              <span className="block truncate text-ink">{item.url ?? item.id}</span>
-              <span className="label block truncate">
-                {item.source} · {localText(item.fetchedAt)}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </div>
+    </>
+  )
+  const list = (
+    <ul className="divide-y divide-hair overflow-hidden rounded-[var(--r-lg)] border border-hair bg-surface">
+      {items.slice(0, LIST_LIMIT).map((item) => (
+        <li key={item.id}>
+          <a
+            href={hrefs.journey(item.id)}
+            aria-current={item.id === selected ? 'page' : undefined}
+            className={cn('block px-4 py-2.5 no-underline hover:bg-wash', item.id === selected && 'bg-[var(--bg-active)]')}
+          >
+            <span className="block truncate text-ink">{item.url ?? item.id}</span>
+            <span className="label block truncate">
+              {item.source} · {localText(item.fetchedAt)}
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
   )
   return (
     <>
@@ -50,7 +52,7 @@ export function Journey({ snapshot, id }: { snapshot: JobsSnapshot; id: string |
       {snapshot.rawItems.length === 0 ? (
         <EmptyState title="Nothing fetched yet">Raw items appear here after a run fetches them.</EmptyState>
       ) : (
-        <SplitView list={list} detail={selected ? <JourneyDetail id={selected} /> : <EmptyState title="Pick a raw item" />} />
+        <SplitView listHeader={search} list={list} detail={selected ? <JourneyDetail id={selected} /> : <EmptyState title="Pick a raw item" />} />
       )}
     </>
   )

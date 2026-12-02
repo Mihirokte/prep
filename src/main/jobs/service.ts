@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { Journey, OpportunityDetail, RevealRef, RevealResult, RunState, SnapshotResult } from '../../shared/jobs'
+import type { Journey, OpportunityDetail, RevealRef, RevealResult, RunDetail, RunState, SnapshotResult } from '../../shared/jobs'
 import { checkedLink } from '../../shared/jobsLinks'
 import { isMissing } from '../fsutil'
 import { type JobsDb, MissingDatabase, withDb } from './db'
@@ -60,6 +60,10 @@ export class JobsService {
 
   journey(rawItemId: string): Journey | null {
     return this.read((db) => db.journey(rawItemId))
+  }
+
+  runDetail(id: string): RunDetail | null {
+    return this.read((db) => db.runDetail(id))
   }
 
   opportunity(id: string): OpportunityDetail | null {

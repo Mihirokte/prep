@@ -11,7 +11,7 @@ import path from 'node:path'
 import { groupProblems, nextScheduledRun, problemCount, runCounts, sourcesNeedingSetup, type RunState } from '../src/shared/jobs'
 import { checkedLink, fallbackRoutes, isAllowedLink, linkTarget, mailtoLink, routeLink, webLink } from '../src/shared/jobsLinks'
 import { JobsDb, MissingDatabase, withDb } from '../src/main/jobs/db'
-import { buildSyntheticHome, FIXTURE } from '../src/main/jobs/fixture'
+import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from '../src/main/jobs/fixture'
 import { applicationDir, jobsHome, rawFile, revealTarget } from '../src/main/jobs/paths'
 import { RunManager } from '../src/main/jobs/runner'
 import { JobsService } from '../src/main/jobs/service'
@@ -129,6 +129,23 @@ check(
   jr !== null && jr.events.map((e) => e.stage).join() === 'source,parse,extract,extract,classify,store' && jr.events[2].agent === 'agent-b' && jr.produced.length === 2 && jr.produced[0].startsWith(`opportunity ${FIXTURE.opps.northwind}`),
 )
 check('journey of an unknown item is null', withDb(home, (db) => db.journey('nope')) === null)
+// A run link is resolved by id, also when the run is older than the snapshot's newest 200.
+const manyHome = path.join(tmp, 'many')
+buildSyntheticHome(manyHome)
+const older = addSyntheticRuns(manyHome, 200)
+const manySnap = withDb(manyHome, (db) => db.snapshot())
+const oldest = older.at(-1)!.id
+const oldDetail = withDb(manyHome, (db) => db.runDetail(oldest))
+check(
+  'run detail: a run outside the snapshot is read directly, with its own sources',
+  manySnap.runs.length === 200 &&
+    !manySnap.runs.some((r) => r.id === oldest) &&
+    oldDetail?.run.id === oldest &&
+    oldDetail.sources.map((s) => s.source).join() === 'launch_feed,board_api' &&
+    oldDetail.sources.every((s) => s.runId === oldest),
+  JSON.stringify(oldDetail?.run.id),
+)
+check('run detail of an unknown id is null', withDb(home, (db) => db.runDetail('run_20990101T000000Z_zz99')) === null && withDb(home, (db) => db.runDetail("' OR 1=1 --")) === null)
 const det = withDb(home, (db) => db.opportunity(FIXTURE.opps.northwind))
 check(
   'opportunity detail: company, people, signals, routes',

@@ -171,7 +171,7 @@ The first column is the row's name (medium weight). Right-align numbers and date
 />
 ```
 
-The list sits on the left and the detail on the right, sticky under the toolbar. Below 880px of pane width the two stack.
+The list sits on the left and the detail on the right, sticky under the toolbar. Below 880px of pane width the two stack in reading and focus order: `listHeader` (a search field, say), then the list in a box of bounded height that scrolls itself, then the detail. Give `DataTable` a `maxHeight` for a long table above a detail section: it scrolls inside its box under a sticky header and keeps the selected row in view.
 
 ### `StatTile` and `StatGrid`
 

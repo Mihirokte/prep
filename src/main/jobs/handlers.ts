@@ -41,6 +41,7 @@ export function jobsHandlers(): Record<string, Handler> {
   return {
     'jobs:snapshot': mac(() => jobs.snapshot()),
     'jobs:journey': mac(([rawId]) => jobs.journey(id(rawId, 'raw item id'))),
+    'jobs:run-detail': mac(([runId]) => jobs.runDetail(id(runId, 'run id'))),
     'jobs:opportunity': mac(([oppId]) => jobs.opportunity(id(oppId, 'opportunity id'))),
     'jobs:run-state': mac(() => jobs.runState()),
     'jobs:run': mac(() => jobs.runNow()),

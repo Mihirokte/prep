@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import os from 'node:os'
 import path from 'node:path'
-import { buildSyntheticHome, FIXTURE } from './fixture'
+import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from './fixture'
 import { dbFile } from './paths'
 
 // The Jobs area in verify:app: every screen against a synthetic JOBCRAWLER_HOME
@@ -145,9 +145,124 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   const none = await until(text, (x) => x.includes("Job Crawler hasn't run yet"), 5000)
   check('Jobs: a missing database says "Job Crawler hasn\'t run yet"', none.includes("Job Crawler hasn't run yet"))
   await shot(win, 'jobs-missing')
+  // First run on a new Mac: no database and no Python where settings.json points. Run now must say so.
+  writeFileSync(path.join(kit.userData, 'settings.json'), JSON.stringify({ jobs: { repoPath: path.join(path.dirname(home), 'no-checkout') } }))
+  await js(win, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent === 'Run now')?.click()`)
+  const firstRun = await until(text, (x) => x.includes('No Python at'), 4000)
+  check('Jobs: Run now with no database and no Python shows the error on the first-run screen', has(firstRun, "Job Crawler hasn't run yet", 'No Python at'), firstRun.slice(0, 200))
+  await shot(win, 'jobs-missing-run')
+  writeFileSync(path.join(kit.userData, 'settings.json'), JSON.stringify({ jobs: { repoPath: repo } }))
+
+  // Many runs: 200 older synthetic runs on top of the fixture, so the three
+  // oldest fall outside the snapshot's newest 200.
+  const many = path.join(path.dirname(home), 'many-runs')
+  buildSyntheticHome(many)
+  const older = addSyntheticRuns(many, 200)
+  process.env.JOBCRAWLER_HOME = many
+  win.webContents.send('jobs:changed')
+  await visit(win, '#/jobs/runs')
+  await until(text, (x) => x.includes(older[150].id), 5000)
+  const pick = older[150].id
+  // The fixture's three runs are newer than all 200, so the run is row 3 + 150.
+  await js(
+    win,
+    `(() => { const row = document.querySelectorAll('[data-scroll] tr[aria-selected]')[153]
+      const box = row?.closest('[data-slot=data-table]'); if (box) box.scrollTop = row.offsetTop - 40; row?.click() })()`,
+  )
+  await until(text, (x) => x.includes(`synthetic error for ${pick}`), 4000)
+  const layout = await js<{ heading: number; pane: number; listScrolls: boolean; stickyGap: number; selectedVisible: boolean }>(
+    win,
+    `(() => {
+      const pane = document.querySelector('[data-scroll]'); const pr = pane.getBoundingClientRect()
+      const h = [...pane.querySelectorAll('h2')].find((e) => e.textContent === 'Sources in this run')
+      const box = pane.querySelector('[data-slot=data-table]'); const b = box.getBoundingClientRect()
+      const sel = box.querySelector('tr[aria-selected=true]'); const s = sel ? sel.getBoundingClientRect() : null
+      const head = box.querySelector('thead').getBoundingClientRect()
+      const selectedVisible = !!s && s.top >= head.bottom - 1 && s.bottom <= b.bottom + 1
+      box.scrollTop = box.scrollHeight
+      const th = box.querySelector('th').getBoundingClientRect()
+      return { heading: h ? Math.round(h.getBoundingClientRect().top - pr.top) : -1, pane: pane.clientHeight, listScrolls: box.scrollTop > 0, stickyGap: Math.round(th.top - box.getBoundingClientRect().top), selectedVisible }
+    })()`,
+  )
+  check(
+    'Jobs: with 200 runs, the selected run stays in view in a bounded run list with sticky headers, and its sources start on screen',
+    layout.heading > 0 && layout.heading < layout.pane - 120 && layout.listScrolls && Math.abs(layout.stickyGap) <= 2 && layout.selectedVisible,
+    JSON.stringify(layout),
+  )
+  await shot(win, 'jobs-runs-200')
+  // A deep link to a run lower in the list scrolls the list to it.
+  await visit(win, `#/jobs/runs/${enc(older[180].id)}`)
+  await until(text, (x) => x.includes(`synthetic error for ${older[180].id}`), 4000)
+  const deep = await js<boolean>(
+    win,
+    `(() => { const box = document.querySelector('[data-scroll] [data-slot=data-table]'); const sel = box?.querySelector('tr[aria-selected=true]'); if (!sel) return false; const s = sel.getBoundingClientRect(), b = box.getBoundingClientRect(), h = box.querySelector('thead').getBoundingClientRect(); return s.top >= h.bottom - 1 && s.bottom <= b.bottom + 1 })()`,
+  )
+  check('Jobs: opening a run link scrolls the run list to the selected run', deep)
+
+  // A run outside the snapshot (the snapshot holds the newest 200) is read directly.
+  const oldest = older.at(-1)!.id
+  await visit(win, `#/jobs/runs/${enc(oldest)}`)
+  const outside = await until(text, (x) => x.includes(`synthetic error for ${oldest}`), 4000)
+  check(
+    'Jobs: a run link older than the newest 200 shows that run, not the latest',
+    has(outside, 'Sources in this run', oldest, `synthetic error for ${oldest}`) && !outside.includes('HTTP 503 from https://feeds.example.com/launches'),
+    outside.slice(0, 200),
+  )
+  await visit(win, `#/jobs/runs/${enc('run_20990101T000000Z_zz99')}`)
+  const gone = await until(text, (x) => x.includes('Run unavailable'), 4000)
+  check(
+    'Jobs: a run id that is not in the database shows "Run unavailable", not the latest run',
+    gone.includes('Run unavailable') && !gone.includes('Sources in this run') && !gone.includes('HTTP 503 from https://feeds.example.com/launches'),
+    gone.slice(0, 200),
+  )
+
+  // A selected failed and cancelled run: their status chips at AA, night and day.
+  const failedRun = older.find((r) => r.status === 'failed')!.id
+  const cancelledRun = older.find((r) => r.status === 'cancelled')!.id
+  for (const theme of ['night', 'day']) {
+    await js(
+      win,
+      theme === 'day'
+        ? `localStorage.setItem('prep.theme', 'day'); document.documentElement.classList.remove('dark')`
+        : `localStorage.setItem('prep.theme', 'night'); document.documentElement.classList.add('dark')`,
+    )
+    await sleep(400)
+    const audit = kit.audit(`${theme}, selected failed and cancelled runs`)
+    for (const id of [failedRun, cancelledRun]) {
+      await visit(win, `#/jobs/runs/${enc(id)}`)
+      await until(text, (x) => x.includes(`synthetic error for ${id}`), 4000)
+      // A hidden window paints only when captured, so the shot also lets the
+      // theme's colour transition finish before the audit reads the colours.
+      await shot(win, `jobs-run-selected-${id === failedRun ? 'failed' : 'cancelled'}-${theme}`)
+      await audit.run(win, `#/jobs/runs/${id}`)
+    }
+    audit.report()
+  }
+  await js(win, `localStorage.setItem('prep.theme', 'night'); document.documentElement.classList.add('dark')`)
   process.env.JOBCRAWLER_HOME = home
   win.webContents.send('jobs:changed')
+  await visit(win, '#/jobs')
   await until(text, (x) => x.includes('Last run'), 5000)
+
+  // Journey at a 1,050px window: the pane is under 880px, so the list and detail
+  // stack. Search and the chooser come first, in view and in focus order.
+  win.setSize(1050, 750)
+  await sleep(300)
+  await visit(win, '#/jobs/journey')
+  await until(text, (x) => x.includes('Records produced'), 4000)
+  const stack = await js<{ search: number; detail: number; height: number; order: boolean }>(
+    win,
+    `(() => { const s = document.getElementById('journey-search'); const d = document.querySelector('[data-scroll] article.panel'); if (!s || !d) return { search: -1, detail: -1, height: innerHeight, order: false }
+      return { search: Math.round(s.getBoundingClientRect().top), detail: Math.round(d.getBoundingClientRect().top), height: innerHeight, order: !!(s.compareDocumentPosition(d) & Node.DOCUMENT_POSITION_FOLLOWING) } })()`,
+  )
+  check(
+    'Jobs: Journey at 1,050px keeps search and the chooser above the detail, on screen and first in focus order',
+    stack.search > 0 && stack.search < stack.height - 80 && stack.search < stack.detail && stack.order,
+    JSON.stringify(stack),
+  )
+  await shot(win, 'jobs-journey-1050')
+  win.setSize(1280, 900)
+  await sleep(300)
 
   // The design audit over every Jobs route, night then day.
   for (const theme of ['night', 'day']) {

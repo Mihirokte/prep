@@ -171,6 +171,12 @@ export interface OpportunityDetail {
   routes: ApplyRoute[]
 }
 
+/** One run and the sources it ran, read by id (a run link can name a run older than the snapshot holds). */
+export interface RunDetail {
+  run: Run
+  sources: SourceRun[]
+}
+
 export interface RunState {
   running: boolean
   /** From the CLI's first stdout line. */
@@ -193,6 +199,7 @@ export type RevealResult = { ok: true } | { ok: false; error: string }
 export interface JobsApi {
   snapshot(): Promise<SnapshotResult>
   journey(rawItemId: string): Promise<Journey | null>
+  runDetail(id: string): Promise<RunDetail | null>
   opportunity(id: string): Promise<OpportunityDetail | null>
   runState(): Promise<RunState>
   runNow(): Promise<RunState>

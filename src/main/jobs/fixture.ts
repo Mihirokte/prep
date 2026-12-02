@@ -81,6 +81,34 @@ const ROUTES: [string, string, string, string | null][] = [
   [FIXTURE.opps.founder, 'email', 'sam@example.org?body=hi', 'not a plain address'],
 ]
 
+const MANY_STATUSES = ['ok', 'failed', 'cancelled', 'partial'] as const
+
+/** Add `n` older runs (late 2025, one hour apart, each with two source runs)
+ *  to a synthetic home, for long-list and beyond-the-snapshot tests. Each run's
+ *  failed source carries "synthetic error for <run id>". Returns the ids, newest first. */
+export function addSyntheticRuns(home: string, n: number): { id: string; status: string }[] {
+  const db = new DatabaseSync(dbFile(home))
+  const out: { id: string; status: string }[] = []
+  try {
+    const run = db.prepare('INSERT INTO runs VALUES (?,?,?,?,?,?)')
+    const src = db.prepare('INSERT INTO source_runs VALUES (?,?,?,?,?,?,?,?,?)')
+    const base = Date.parse('2025-12-31T00:00:00Z')
+    for (let i = 0; i < n; i++) {
+      const start = new Date(base - i * 3_600_000)
+      const iso = (ms: number) => new Date(start.getTime() + ms).toISOString().replace(/\.\d{3}Z$/, 'Z')
+      const id = `run_${iso(0).replace(/[-:]/g, '')}_s${String(i).padStart(3, '0')}`
+      const status = MANY_STATUSES[i % MANY_STATUSES.length]
+      run.run(id, 'schedule', iso(0), iso(60_000), status, j({ counts: { raw: i % 5, opportunities: i % 3 } }))
+      src.run(id, 'board_api', 'open', iso(1000), iso(20_000), 'ok', 2, 0, null)
+      src.run(id, 'launch_feed', 'signals', iso(2000), iso(9000), 'failed', 0, 1, `synthetic error for ${id}`)
+      out.push({ id, status })
+    }
+  } finally {
+    db.close()
+  }
+  return out
+}
+
 /** Build `<home>/jobcrawler.db` and a few raw files. Replaces what is there. */
 export function buildSyntheticHome(home: string): void {
   rmSync(home, { recursive: true, force: true })

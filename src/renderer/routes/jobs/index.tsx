@@ -8,7 +8,7 @@ import { Journey } from './Journey'
 import { Opportunities } from './Opportunities'
 import { Overview } from './Overview'
 import { Problems } from './Problems'
-import { RunButtons } from './RunControl'
+import { RunButtons, RunOutput } from './RunControl'
 import { Runs } from './Runs'
 import { Storage } from './Storage'
 
@@ -46,7 +46,9 @@ export default function JobsArea({ hash }: { hash: string }) {
     body = (
       <>
         <PageHeader title="Jobs" actions={<RunButtons />} />
-        <EmptyState title="Job Crawler hasn't run yet">
+        {/* The first run's errors (no Python, say), progress and Cancel show here too. */}
+        <RunOutput />
+        <EmptyState title="Job Crawler hasn't run yet" className="mt-4">
           There is no database at <span className="font-mono">{result.home}</span>. Run now starts the first run, or the launchd job will within 4 hours.
         </EmptyState>
       </>

@@ -81,6 +81,7 @@ const listen = <T>(channel: string, cb: (payload: T) => void) => {
 const jobs: import('../shared/jobs').JobsApi = {
   snapshot: () => ipcRenderer.invoke('jobs:snapshot'),
   journey: (rawItemId) => ipcRenderer.invoke('jobs:journey', rawItemId),
+  runDetail: (id) => ipcRenderer.invoke('jobs:run-detail', id),
   opportunity: (id) => ipcRenderer.invoke('jobs:opportunity', id),
   runState: () => ipcRenderer.invoke('jobs:run-state'),
   runNow: () => ipcRenderer.invoke('jobs:run'),

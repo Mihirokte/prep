@@ -1,4 +1,4 @@
-import { useMemo, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
 import { cn } from '../lib/utils'
 import { IconBack, IconCheck, IconCopy } from './icons'
 
@@ -108,13 +108,16 @@ export function ToolbarGroup({ label, children }: { label: string; children: Rea
 
 export type Tone = 'neutral' | 'accent' | 'success' | 'warning' | 'danger' | 'info'
 
+// Opaque tints mixed into the raised surface, so a chip reads the same on any
+// row: a selected or hovered row's translucent wash never shows through and
+// pulls the label below 4.5:1.
 const TONE: Record<Tone, string> = {
-  neutral: 'text-ink-2 bg-wash',
-  accent: 'text-ink bg-[var(--accent-tint)]',
-  success: 'text-success bg-[color-mix(in_srgb,var(--success)_12%,transparent)]',
-  warning: 'text-warning bg-[color-mix(in_srgb,var(--warning)_12%,transparent)]',
-  danger: 'text-danger bg-[color-mix(in_srgb,var(--danger)_12%,transparent)]',
-  info: 'text-info bg-[color-mix(in_srgb,var(--info)_12%,transparent)]',
+  neutral: 'text-ink-2 bg-[color-mix(in_srgb,var(--text)_7%,var(--bg-raised))]',
+  accent: 'text-ink bg-[color-mix(in_srgb,var(--accent)_14%,var(--bg-raised))]',
+  success: 'text-success bg-[color-mix(in_srgb,var(--success)_12%,var(--bg-raised))]',
+  warning: 'text-warning bg-[color-mix(in_srgb,var(--warning)_12%,var(--bg-raised))]',
+  danger: 'text-danger bg-[color-mix(in_srgb,var(--danger)_12%,var(--bg-raised))]',
+  info: 'text-info bg-[color-mix(in_srgb,var(--info)_12%,var(--bg-raised))]',
 }
 const DOT: Record<Tone, string> = {
   neutral: 'bg-[var(--text-2)]',
@@ -254,9 +257,10 @@ export interface Column<T> {
   className?: string
 }
 
-/** A real table: sticky header under the floating toolbar, hairline rows,
- *  tabular numbers. Rows can link (rowHref) or select (onSelect, for a
- *  list/detail split); both are keyboard reachable. */
+/** A real table: hairline rows, tabular numbers. Rows can link (rowHref) or
+ *  select (onSelect, for a list/detail split); both are keyboard reachable.
+ *  With maxHeight the table scrolls inside its own box under a sticky header,
+ *  and keeps the selected row in view, so a long list leaves room below it. */
 export function DataTable<T>({
   columns,
   rows,
@@ -266,6 +270,7 @@ export function DataTable<T>({
   selectedKey,
   caption,
   empty,
+  maxHeight,
   className,
 }: {
   columns: Column<T>[]
@@ -277,8 +282,24 @@ export function DataTable<T>({
   /** Names the table for screen readers. */
   caption: string
   empty?: ReactNode
+  /** A CSS max-height: the rows scroll inside the table's box. */
+  maxHeight?: string
   className?: string
 }) {
+  const box = useRef<HTMLDivElement>(null)
+  // A bounded table scrolls only itself, so the selected row (from a link or a
+  // click) is brought into view without moving the page.
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!maxHeight || !el || selectedKey == null) return
+    const row = el.querySelector<HTMLElement>('tbody tr[aria-selected="true"]')
+    if (!row) return
+    const head = el.querySelector('thead')?.getBoundingClientRect().height ?? 0
+    const top = row.offsetTop - head
+    const bottom = row.offsetTop + row.offsetHeight - el.clientHeight
+    if (el.scrollTop > top) el.scrollTop = top
+    else if (el.scrollTop < bottom) el.scrollTop = bottom
+  }, [maxHeight, selectedKey, rows.length])
   const hide = (c: Column<T>) => (c.hideBelow === 'sm' ? 'hidden @min-[560px]:table-cell' : c.hideBelow === 'md' ? 'hidden @min-[760px]:table-cell' : '')
   const act = (row: T) => {
     if (onSelect) onSelect(row)
@@ -293,7 +314,12 @@ export function DataTable<T>({
   }
   if (rows.length === 0 && empty) return <>{empty}</>
   return (
-    <div data-slot="data-table" className={cn('@container overflow-x-auto rounded-[var(--r-lg)] border border-hair bg-surface', className)}>
+    <div
+      ref={box}
+      data-slot="data-table"
+      className={cn('@container rounded-[var(--r-lg)] border border-hair bg-surface', maxHeight ? 'overflow-auto' : 'overflow-x-auto', className)}
+      style={maxHeight ? { maxHeight } : undefined}
+    >
       <table className="w-full border-collapse text-[14px] leading-5">
         <caption className="sr-only">{caption}</caption>
         <thead>
@@ -305,6 +331,7 @@ export function DataTable<T>({
                 style={c.width ? { width: c.width } : undefined}
                 className={cn(
                   'h-9 border-b border-hair bg-sunken px-4 text-[12px] leading-4 font-medium whitespace-nowrap text-ink-2',
+                  maxHeight && 'sticky top-0 z-[1]',
                   c.align === 'right' ? 'text-right' : 'text-left',
                   hide(c),
                 )}
@@ -355,12 +382,30 @@ export function DataTable<T>({
 
 /** A list on the left and the selected item's detail on the right. The detail
  *  stays in view while the list scrolls. Below 880px of pane width the two
- *  stack, detail first when something is selected. */
-export function SplitView({ list, detail, listWidth = 380, className }: { list: ReactNode; detail: ReactNode; listWidth?: number; className?: string }) {
+ *  stack in reading and focus order: `listHeader` (a search field, say), then
+ *  the list in a box of bounded height that scrolls itself, then the detail. */
+export function SplitView({
+  list,
+  listHeader,
+  detail,
+  listWidth = 380,
+  className,
+}: {
+  list: ReactNode
+  listHeader?: ReactNode
+  detail: ReactNode
+  listWidth?: number
+  className?: string
+}) {
   return (
     <div className={cn('@container', className)}>
-      <div className="flex flex-col-reverse gap-4 @min-[880px]:grid @min-[880px]:items-start" style={{ gridTemplateColumns: `${listWidth}px minmax(0, 1fr)` }}>
-        <div className="min-w-0">{list}</div>
+      <div className="flex flex-col gap-4 @min-[880px]:grid @min-[880px]:items-start" style={{ gridTemplateColumns: `${listWidth}px minmax(0, 1fr)` }}>
+        <div className="min-w-0">
+          {listHeader}
+          <div data-slot="split-list" className="max-h-[min(320px,40vh)] overflow-y-auto rounded-[var(--r-lg)] @min-[880px]:max-h-none @min-[880px]:overflow-visible">
+            {list}
+          </div>
+        </div>
         <div className="min-w-0 @min-[880px]:sticky @min-[880px]:top-[calc(var(--chrome-h)+12px)]">{detail}</div>
       </div>
     </div>

@@ -11,6 +11,7 @@ import type {
   Person,
   RawItem,
   Run,
+  RunDetail,
   Signal,
   SourceRun,
   StageEvent,
@@ -230,6 +231,13 @@ export class JobsDb {
   journey(rawItemId: string): Journey | null {
     const item = this.rawItem(rawItemId)
     return item ? { item, events: this.events(rawItemId), produced: this.produced(rawItemId) } : null
+  }
+
+  /** One run and its source runs, by id, whether or not it is among the snapshot's newest 200. */
+  runDetail(id: string): RunDetail | null {
+    const r = this.all('SELECT * FROM runs WHERE id = ?', id)[0]
+    if (!r) return null
+    return { run: runRow(r), sources: this.all('SELECT * FROM source_runs WHERE run_id = ? ORDER BY started_at DESC, source', id).map(sourceRunRow) }
   }
 
   opportunityRow(id: string): Opportunity | null {
