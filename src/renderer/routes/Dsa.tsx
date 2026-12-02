@@ -150,7 +150,7 @@ export function DsaList() {
       <section className="mt-8 flex flex-col gap-4" aria-label="Filters">
         <Input ref={search} placeholder="Search problems or patterns (press /)" value={f.q} onChange={(e) => set({ q: e.target.value })} aria-label="Search problems" />
         <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-          <div className="flex items-center gap-2" role="group" aria-label="Difficulty">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Difficulty">
             <span className="label">Level</span>
             {['easy', 'medium', 'hard'].map((d) => (
               <button key={d} type="button" className="chip capitalize" aria-pressed={f.diff === d} onClick={() => set({ diff: f.diff === d ? 'all' : d })}>
@@ -158,7 +158,7 @@ export function DsaList() {
               </button>
             ))}
           </div>
-          <div className="flex items-center gap-2" role="group" aria-label="Status">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Status">
             <span className="label">Status</span>
             {['none', 'attempted', 'solved', 'revisit'].map((s) => (
               <button key={s} type="button" className="chip capitalize" aria-pressed={f.status === s} onClick={() => set({ status: f.status === s ? 'all' : s })}>

@@ -54,6 +54,8 @@
   --p-red-600: #c8302f;
   --p-red-700: #b42a29;
   --p-red-400: #e8574e;
+  --p-red-350: #ec6a60; /* night accent text: AA on every night surface */
+  --p-red-300: #f0857b; /* night inline code on its wash */
   --p-on-red: #fbfaf7;
   /* status hues (always paired with a word) */
   --p-green-700: #24653c;
@@ -118,7 +120,7 @@
   --line: rgba(237, 234, 228, 0.1);
   --line-strong: rgba(237, 234, 228, 0.18);
   --edge: rgba(237, 234, 228, 0.4);
-  --accent: var(--p-red-400);
+  --accent: var(--p-red-350);
   --accent-fill: var(--p-red-600);
   --accent-fill-hover: var(--p-red-700);
   --on-accent: var(--p-on-red);
@@ -132,7 +134,7 @@
   --glass: rgba(24, 24, 28, 0.66);
   --lift: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -10px rgba(0, 0, 0, 0.6);
   --grid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20'%3E%3Ccircle cx='1' cy='1' r='1' fill='%23EDEAE4' fill-opacity='.07'/%3E%3C/svg%3E");
-  --code-inline: var(--p-red-400);
+  --code-inline: var(--p-red-300);
   --code-string: var(--p-green-300);
   --code-number: var(--p-blue-300);
   --selection: rgba(232, 87, 78, 0.28);
@@ -390,11 +392,8 @@
   progress {
     accent-color: var(--accent-fill);
   }
-  /* Thin scrollbars in the palette, so the browser default never shows. */
-  * {
-    scrollbar-width: thin;
-    scrollbar-color: var(--line-strong) transparent;
-  }
+  /* Scrollbars stay native: macOS overlay bars take no layout space and
+     follow color-scheme, which useTheme sets with the theme. */
   input::placeholder,
   textarea::placeholder {
     color: var(--text-2);

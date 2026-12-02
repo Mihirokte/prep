@@ -214,7 +214,7 @@ export default function Home() {
                 title={d.n >= 0 ? `${d.key}: ${d.n}` : undefined}
                 className={d.n < 0 ? 'invisible' : 'rounded-[3px]'}
                 style={{
-                  background: d.n > 2 ? 'var(--accent)' : d.n > 0 ? 'color-mix(in srgb, var(--accent) 50%, var(--bg-raised))' : 'var(--bg-hover)',
+                  background: d.n > 2 ? 'var(--text)' : d.n > 0 ? 'color-mix(in srgb, var(--text) 45%, var(--bg-raised))' : 'var(--bg-hover)',
                 }}
               />
             ))}

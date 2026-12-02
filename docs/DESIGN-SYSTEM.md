@@ -8,7 +8,8 @@ The source of truth is [`src/renderer/prep.css`](../src/renderer/prep.css) for t
 
 - **Calm and dense where data is dense; generous where you read.** Interface text is 14px. Lesson prose is 16px with a 1.7 line height in a 640px column.
 - **The accent means one thing:** the primary action, the current place and focus. It is never decoration. Status colours always come with a word.
-- **Elevation is mostly hairlines.** Cards and rows are a raised surface with a 1px line. Only floating surfaces (toolbar, palette, dialogs, popovers) get `--lift` or `--glass`.
+- **Elevation is mostly hairlines.** Cards and rows are a raised surface with a 1px line. Only floating surfaces get the effects: the toolbar is `--glass`, and dialogs, the palette and the Ask popover get `--lift`. Dialogs stay opaque because they carry reading. The verify audit allows soft shadow and blur on exactly the `.lift` and `.glass` classes.
+- **Browser surfaces are themed:** selection is an accent tint, the caret is the accent, and scrollbars stay native (macOS overlay bars take no layout space and follow `color-scheme`).
 - **Motion carries state:** hover, press, open and close. There are no entrance choreographies, and `prefers-reduced-motion` turns everything off.
 
 ## Tokens
@@ -25,7 +26,7 @@ There are three layers. Components use only the semantic and component layers, t
 | sunken | `#F8F6F2` | `#222228` | code, table heads, wells |
 | ink | `#1D1D21` | `#EDEAE4` | text |
 | ink-2 | `#5C5C64` | `#A09C95` | secondary text |
-| red | `#C8302F` | `#E8574E` | accent (text, focus, marks) |
+| red | `#C8302F` | `#E8574E` (marks, focus); `#EC6A60` for accent text | accent |
 | red fill | `#C8302F`, hover `#B42A29` | same | primary button fill |
 | on red | `#FBFAF7` | same | text on the fill |
 | green / amber / blue / crimson | `#24653C` / `#7A4D00` / `#2A5794` / `#A8221B` | `#71C08E` / `#E3A64F` / `#8FB0E6` / `#F2786C` | status |
@@ -89,7 +90,7 @@ Numbers in tables and figures use `tabular-nums` (`.num`).
 
 ### Contrast
 
-Every text pair passes WCAG AA, which `npm run verify:app` checks on every route by night and on every screen type by day. Measured pairs: ink on paper 14.9 (day) and 15.7 (night); ink-2 on paper 5.9 and 6.9; accent on paper 4.8 and 5.3; on-accent on the fill 5.1; status words on their 12% tints 4.4–6.6.
+Every text pair passes WCAG AA, which `npm run verify:app` checks on every route by night and on every screen type by day. Measured pairs: ink on paper 14.9 (day) and 15.7 (night); ink-2 on paper 5.9 and 6.9; accent text on paper 4.8 and 6.1; on-accent on the fill 5.1; status words on their 12% tints 4.4–6.6. The portfolio's night red `#E8574E` falls to 4.45:1 on the sunken surface, so night accent *text* uses `#EC6A60` (5.1:1 or more on every night surface) and night inline code uses `#F0857B` on its wash. `#E8574E` stays for marks and the focus ring.
 
 ## Components (`src/renderer/ui/`)
 
@@ -213,4 +214,4 @@ It pretty-prints objects and JSON strings, shows anything else as given, scrolls
 
 - **Sidebar** (`components/nav.tsx`): an area switch (**Prep** | **Jobs**) under the title-bar strip, then the current area's groups. On the phone it is a drawer, and Jobs is hidden there (the phone serves Prep only).
 - **Toolbar**: a frosted bar floating over the top of the content pane, with the sidebar toggle, back and forward, search (`⌘K`), assistant (`⌘J`) and the theme switch. Icons come from `ui/icons.tsx` and every button has an accessible name.
-- **Jobs area hook-up**: `App.tsx` loads `src/renderer/routes/jobs/index.tsx` when it exists, through `import.meta.glob`, so the build works before and after it lands. The module's default export renders `#/jobs...`, and gets `{ path }` (the hash after `#/jobs`). An optional `nav` export (`{ key, label, href }[]`) fills the sidebar. Until it exists, `#/jobs` shows a placeholder. Jobs pages render in a 1280px column.
+- **Jobs area hook-up**: `App.tsx` loads `src/renderer/routes/jobs/index.tsx` when it exists, through `import.meta.glob`, so the build works before and after it lands. The module's default export renders `#/jobs...` and gets `{ hash }`, the full location hash. An optional `nav` export (`{ label, href }[]`) fills the sidebar, where the entry whose `href` is the longest prefix of the hash is marked current. Until it exists, `#/jobs` shows a placeholder. Jobs pages render in a 1280px column.
