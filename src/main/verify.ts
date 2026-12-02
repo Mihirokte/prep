@@ -12,6 +12,7 @@ import { type AppHandles, startApp } from './app'
 import { bus } from './events'
 import { PROGRESS_KEY } from '../shared/progressMerge'
 import { TODOS_KEY } from '../shared/todos'
+import { prepareJobsHome, verifyJobs } from './jobs/verify'
 
 // End-to-end verification of the real app, run with `npm run verify:app`.
 // Uses a throwaway data directory, so the user's own store is never touched.
@@ -1258,6 +1259,7 @@ async function main() {
   // sandboxed parent (an agent shell, CI), Chromium's helper processes fail to
   // start theirs. Opt out for the test run only; the shipped app keeps it.
   if (process.env.PREP_VERIFY_NO_SANDBOX === '1') app.commandLine.appendSwitch('no-sandbox')
+  prepareJobsHome() // a synthetic JOBCRAWLER_HOME: the Jobs area never reads the real database here
   const h = await startApp({ userData, hidden: true, web: { port: 0, logins: [PHONE_LOGIN], hosts: ['127.0.0.1', 'localhost'] } })
   const win = h.window()!
   const errors: string[] = []
@@ -1281,6 +1283,7 @@ async function main() {
   const routes = routesOf(h.store.get())
   try {
     if (PHONE_ONLY) await phoneWeb(h, win, routes)
+    else if (process.env.PREP_VERIFY_JOBS === '1') await verifyJobs({ win, userData, visit, shot, check, js, audit: (theme) => new DesignAudit(theme) }) // Jobs checks only
     else if (ONLY) await assistantApi(h, seed)
     else {
       await auditSelfTest(win)
@@ -1288,6 +1291,7 @@ async function main() {
       await screens(win, h.store.get())
       await extraShots(win)
       await features(h, win)
+      await verifyJobs({ win, userData, visit, shot, check, js, audit: (theme) => new DesignAudit(theme) })
       await phoneWeb(h, win, routes)
       if (AGENT) {
         await assistantUi(h, win)
