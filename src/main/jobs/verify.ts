@@ -151,7 +151,10 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
 
   // The design audit over every Jobs route, night then day.
   for (const theme of ['night', 'day']) {
-    if (theme === 'day') await js(win, `localStorage.setItem('prep.theme', 'day'); document.documentElement.classList.remove('dark')`)
+    if (theme === 'day') {
+      await js(win, `localStorage.setItem('prep.theme', 'day'); document.documentElement.classList.remove('dark')`)
+      await sleep(400)
+    }
     const audit = kit.audit(`${theme}, Jobs`)
     for (const [, route, parts] of routes) {
       await visit(win, route)

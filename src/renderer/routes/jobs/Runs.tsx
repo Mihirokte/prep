@@ -24,13 +24,21 @@ const RUN_COLUMNS: Column<Run>[] = [
 ]
 
 const SOURCE_COLUMNS: Column<SourceRun>[] = [
-  { key: 'source', header: 'Source', cell: (r) => (isProblemSourceRun(r) ? <span className="text-danger">{r.source}</span> : r.source) },
+  {
+    key: 'source',
+    header: 'Source',
+    cell: (r) => (
+      <>
+        <span className={isProblemSourceRun(r) ? 'text-danger' : undefined}>{r.source}</span>
+        {r.errorText && <span className="label mt-0.5 block font-normal break-words select-text">{r.errorText}</span>}
+      </>
+    ),
+  },
   { key: 'group', header: 'Group', cell: (r) => r.group, width: '90px', hideBelow: 'sm' },
   { key: 'status', header: 'Status', cell: (r) => <Status status={r.status} />, width: '110px' },
   { key: 'fetched', header: 'Fetched', cell: (r) => r.fetched, align: 'right', width: '80px' },
   { key: 'errors', header: 'Errors', cell: (r) => (r.errors ? <span className="text-danger">{r.errors}</span> : 0), align: 'right', width: '72px' },
   { key: 'duration', header: 'Duration', cell: (r) => spanText(r.startedAt, r.finishedAt), align: 'right', width: '96px', hideBelow: 'sm' },
-  { key: 'error', header: 'Error', cell: (r) => <span className="label line-clamp-3 break-words">{r.errorText ?? ''}</span>, hideBelow: 'md' },
 ]
 
 export function Runs({ snapshot, id }: { snapshot: JobsSnapshot; id: string | null }) {
