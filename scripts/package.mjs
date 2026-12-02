@@ -1,4 +1,4 @@
-// Package dist/ + seed/ into out/Prep-darwin-<arch>/Prep.app.
+// Package dist/ + seed/ into out/Career-darwin-<arch>/Career.app.
 import { packager } from '@electron/packager'
 import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -13,8 +13,8 @@ const paths = await packager({
   overwrite: true,
   platform: 'darwin',
   arch: process.arch,
-  name: 'Prep',
-  executableName: 'Prep',
+  name: 'Career',
+  executableName: 'Career',
   appBundleId: 'info.mihirokte.prep',
   appCategoryType: 'public.app-category.education',
   darwinDarkModeSupport: true,
@@ -24,4 +24,4 @@ const paths = await packager({
   // Everything else (sources, node_modules, the verification entry) stays out.
   ignore: (p) => (p !== '' && !KEEP.some((re) => re.test(p))) || p.startsWith('/dist/verify'),
 })
-console.log(`packaged: ${paths.map((p) => join(p, 'Prep.app')).join(', ')}`)
+console.log(`packaged: ${paths.map((p) => join(p, 'Career.app')).join(', ')}`)

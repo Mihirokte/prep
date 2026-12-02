@@ -32,7 +32,7 @@ const ORIGIN = `${SCHEME}://app`
 const RENDERER_DIR = path.join(__dirname, '..', 'renderer')
 const PRELOAD = path.join(__dirname, '..', 'preload', 'index.cjs')
 const SEED = path.join(__dirname, '..', '..', 'seed', 'content.json')
-const BACKGROUND = '#212529' // dark body colour, so no flash on open
+const BACKGROUND = '#111114' // night paper, so no flash on open
 
 const CSP = [
   "default-src 'self'",
@@ -88,7 +88,8 @@ export interface AppHandles {
 const isHttp = (url: string) => /^https?:\/\//i.test(url)
 
 export function startApp(opts: StartOptions = {}): Promise<AppHandles> {
-  if (opts.userData) app.setPath('userData', opts.userData)
+  // The app was renamed Prep -> Career; keep reading the data folder it always had.
+  app.setPath('userData', opts.userData ?? path.join(app.getPath('appData'), 'Prep'))
   protocol.registerSchemesAsPrivileged([
     { scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
   ])

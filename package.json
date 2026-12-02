@@ -1,9 +1,9 @@
 {
   "name": "prep",
-  "productName": "Prep",
+  "productName": "Career",
   "private": true,
   "version": "1.0.0",
-  "description": "Interview study and practice, as a local Mac app",
+  "description": "Interview prep and job discovery, as a local Mac app",
   "type": "module",
   "main": "dist/main/index.cjs",
   "engines": {
