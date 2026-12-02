@@ -6,7 +6,8 @@ import { parseJson } from '../../shared/jobs'
 // Where Job Crawler keeps its data, mirroring jobcrawler/db.py: JOBCRAWLER_HOME
 // overrides ~/Library/Application Support/JobCrawler.
 
-export const DEFAULT_REPO = '/Users/mihirokte/projects/career/job-crawler'
+/** The job-crawler checkout Run now uses when settings.json names none: ~/projects/career/job-crawler. */
+export const defaultRepo = (home = os.homedir()): string => path.join(home, 'projects', 'career', 'job-crawler')
 
 export const expandTilde = (p: string, home = os.homedir()): string =>
   p === '~' ? home : p.startsWith('~/') ? path.join(home, p.slice(2)) : p

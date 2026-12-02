@@ -5,7 +5,7 @@
 // 4. The service: missing database, the link and reveal boundary.
 // 5. Run now: argv, run id from the first line, one at a time, Cancel -> 143.
 // Everything runs on invented data in a temp folder; nothing reads the real database.
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { groupProblems, nextScheduledRun, problemCount, runCounts, sourcesNeedingSetup, type RunState } from '../src/shared/jobs'
@@ -19,6 +19,22 @@ import { JobsService } from '../src/main/jobs/service'
 const results: [string, boolean, string][] = []
 const check = (name: string, ok: boolean, detail = '') => results.push([name, ok, detail])
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'prep-jobs-'))
+
+/** Text files under `roots` (relative to the project) whose contents include `needle`. */
+function sourceFilesContaining(needle: string, roots: string[]): string[] {
+  const project = process.cwd() // npm runs scripts from the project root
+  const text = /\.(ts|tsx|mjs|cjs|js|json|md|css|html|py|sh)$/
+  const out: string[] = []
+  const walk = (p: string) => {
+    const st = statSync(p, { throwIfNoEntry: false })
+    if (!st) return
+    if (st.isDirectory()) {
+      for (const name of readdirSync(p)) if (name !== 'node_modules' && name !== '__pycache__') walk(path.join(p, name))
+    } else if (text.test(p) && readFileSync(p, 'utf8').includes(needle)) out.push(path.relative(project, p))
+  }
+  for (const r of roots) walk(path.join(project, r))
+  return out
+}
 
 // ---- 1. links ----
 check('an https URL with a host is a web link', webLink(' https://jobs.example.com/a?b=1 ') === 'https://jobs.example.com/a?b=1')
@@ -191,7 +207,16 @@ const ok1 = await svc.open('javascript:alert(1)')
 const ok2 = await svc.open('https://Example.com')
 const ok3 = await svc.open('mailto:ada@example.com?body=x')
 check('open: only checked links reach the system', !ok1 && ok2 && !ok3 && opened.join() === 'https://example.com/')
-check('repo path defaults when settings.json is missing', svc.repoPath() === '/Users/mihirokte/projects/career/job-crawler')
+check('repo path defaults when settings.json is missing', svc.repoPath() === path.join(os.homedir(), 'projects', 'career', 'job-crawler'))
+// The default follows the home folder of whoever runs the app, not the author's.
+const realHome = process.env.HOME
+process.env.HOME = path.join(tmp, 'someone')
+const otherDefault = svc.repoPath()
+process.env.HOME = realHome
+check('the default repo path is built from the home folder', otherDefault === path.join(tmp, 'someone', 'projects', 'career', 'job-crawler'), otherDefault)
+const me = os.homedir()
+const leaks = me.length > 6 ? sourceFilesContaining(me, ['src', 'scripts', 'docs', 'README.md']) : []
+check('no source, script or doc embeds this machine\'s home folder', leaks.length === 0, leaks.join(', '))
 writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ jobs: { repoPath: '~/somewhere' } }))
 check('repo path comes from settings.json jobs.repoPath', svc.repoPath() === path.join(os.homedir(), 'somewhere'))
 svc.dispose()

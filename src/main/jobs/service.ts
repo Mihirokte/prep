@@ -4,7 +4,7 @@ import type { Journey, OpportunityDetail, RevealRef, RevealResult, RunState, Sna
 import { checkedLink } from '../../shared/jobsLinks'
 import { isMissing } from '../fsutil'
 import { type JobsDb, MissingDatabase, withDb } from './db'
-import { DEFAULT_REPO, dbFile, expandTilde, jobsHome, logsDir, rawDir, rawFile, revealRoots, revealTarget } from './paths'
+import { dbFile, defaultRepo, expandTilde, jobsHome, logsDir, rawDir, rawFile, revealRoots, revealTarget } from './paths'
 import { RunManager } from './runner'
 import { watchDatabase } from './watch'
 
@@ -98,9 +98,9 @@ export class JobsService {
     } catch (e) {
       if (!isMissing(e)) console.error('settings.json is unreadable; using the default Job Crawler path:', e)
     }
-    if (typeof configured !== 'string' || !configured.trim()) return DEFAULT_REPO
+    if (typeof configured !== 'string' || !configured.trim()) return defaultRepo()
     const p = expandTilde(configured.trim())
-    return path.isAbsolute(p) ? path.normalize(p) : DEFAULT_REPO
+    return path.isAbsolute(p) ? path.normalize(p) : defaultRepo()
   }
 
   // ---- the system boundary ----
