@@ -8,7 +8,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { groupProblems, nextScheduledRun, problemCount, runCounts, sourcesNeedingSetup, type RunState } from '../src/shared/jobs'
+import { groupByCompany, groupProblems, nextScheduledRun, problemCount, runCounts, sourcesNeedingSetup, type RunState } from '../src/shared/jobs'
 import { checkedLink, fallbackRoutes, isAllowedLink, linkTarget, mailtoLink, routeLink, webLink } from '../src/shared/jobsLinks'
 import { JobsDb, MissingDatabase, withDb } from '../src/main/jobs/db'
 import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from '../src/main/jobs/fixture'
@@ -34,6 +34,17 @@ function sourceFilesContaining(needle: string, roots: string[]): string[] {
   }
   for (const r of roots) walk(path.join(project, r))
   return out
+}
+
+// ---- 0. grouping ----
+{
+  const o = (id: string, companyId: string | null, companyName: string | null, fitScore: number | null, personId: string | null = null) =>
+    ({ id, companyId, companyName, personId, personName: personId ? 'Ada Founder' : null, fitScore }) as unknown as Parameters<typeof groupByCompany>[0][number]
+  const g = groupByCompany([o('a1', 'acme', 'Acme', 0.5), o('b1', 'beta', 'Beta', 0.9), o('a2', 'acme', 'Acme', 0.8), o('p1', null, null, 0.7, 'ada'), o('n1', null, null, null)])
+  check('opportunities group by company, best group first, roles by fit',
+    g.map((x) => `${x.name}:${x.opportunities.map((y) => y.id).join(',')}`).join(' ') === 'Beta:b1 Acme:a2,a1 Ada Founder:p1 Unknown company:n1',
+    JSON.stringify(g.map((x) => [x.name, x.bestFit])))
+  check('a group carries its best fit', g[1].bestFit === 0.8 && g[3].bestFit === null)
 }
 
 // ---- 1. links ----

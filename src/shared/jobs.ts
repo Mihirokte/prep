@@ -233,6 +233,30 @@ export const isProblemSourceRun = (r: SourceRun): boolean => r.status === 'faile
 
 export const displayCompany = (o: Opportunity): string => o.companyName ?? o.personName ?? 'Unknown company'
 
+export interface CompanyGroup {
+  key: string
+  name: string
+  bestFit: number | null
+  opportunities: Opportunity[]
+}
+
+/** Opportunities grouped by company (or founder, when there is no company yet):
+ *  groups ordered by their best fit, then name; roles inside a group by fit. */
+export function groupByCompany(rows: readonly Opportunity[]): CompanyGroup[] {
+  const groups = new Map<string, CompanyGroup>()
+  for (const o of rows) {
+    const name = displayCompany(o)
+    const key = o.companyId ?? (o.personId ? `person:${o.personId}` : `name:${name.toLowerCase()}`)
+    const g = groups.get(key) ?? { key, name, bestFit: null, opportunities: [] }
+    g.opportunities.push(o)
+    if (o.fitScore !== null && (g.bestFit === null || o.fitScore > g.bestFit)) g.bestFit = o.fitScore
+    groups.set(key, g)
+  }
+  const fit = (x: number | null) => x ?? -1
+  for (const g of groups.values()) g.opportunities.sort((a, b) => fit(b.fitScore) - fit(a.fitScore))
+  return [...groups.values()].sort((a, b) => fit(b.bestFit) - fit(a.bestFit) || a.name.localeCompare(b.name))
+}
+
 export function rawItemMatches(item: RawItem, query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true

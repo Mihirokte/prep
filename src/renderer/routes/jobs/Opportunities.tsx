@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { displayCompany, jsonDict, jsonStrings, localText, SEGMENTS, words, type JobsSnapshot, type Opportunity, type OpportunityDetail as Detail, type Segment } from '../../../shared/jobs'
+import { displayCompany, groupByCompany, jsonDict, jsonStrings, localText, SEGMENTS, words, type JobsSnapshot, type Opportunity, type OpportunityDetail as Detail, type Segment } from '../../../shared/jobs'
 import { fallbackRoutes, profileLink, routeLink } from '../../../shared/jobsLinks'
 import { jobsBridge } from '../../jobs/api'
 import { hrefs } from '../../jobs/route'
@@ -14,28 +14,41 @@ const fetchDetail = async (id: string): Promise<Detail | null> => (await jobsBri
 export function Opportunities({ snapshot, segment, id }: { snapshot: JobsSnapshot; segment: Segment; id: string | null }) {
   const rows = snapshot.opportunities.filter((o) => o.segment === segment)
   const selected = rows.find((o) => o.id === id) ?? rows[0] ?? null
+  const groups = groupByCompany(rows)
   const list = (
-    <ul className="divide-y divide-hair overflow-hidden rounded-[var(--r-lg)] border border-hair bg-surface">
-      {rows.map((o) => (
-        <li key={o.id}>
-          <a
-            href={hrefs.opportunity(segment, o.id)}
-            aria-current={o.id === selected?.id ? 'page' : undefined}
-            className={cn('flex items-center gap-3 px-4 py-2.5 no-underline hover:bg-wash', o.id === selected?.id && 'bg-[var(--bg-active)]')}
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-ink">{o.title}</span>
-              <span className="label block truncate">{displayCompany(o)}</span>
-            </span>
-            <FitScore score={o.fitScore} />
-          </a>
-        </li>
-      ))}
-    </ul>
+    <div className="overflow-hidden rounded-[var(--r-lg)] border border-hair bg-surface">
+      {groups.map((g) => {
+        const open = g.opportunities.some((o) => o.id === selected?.id)
+        return (
+          <details key={g.key} open={open || groups.length === 1} className="group border-b border-hair last:border-b-0">
+            <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-2.5 hover:bg-wash [&::-webkit-details-marker]:hidden">
+              <span aria-hidden className="label w-3 transition-transform group-open:rotate-90 motion-reduce:transition-none">›</span>
+              <span className="min-w-0 flex-1 truncate font-medium text-ink">{g.name}</span>
+              <span className="label num">{g.opportunities.length} {g.opportunities.length === 1 ? 'role' : 'roles'}</span>
+              <FitScore score={g.bestFit} />
+            </summary>
+            <ul className="divide-y divide-hair border-t border-hair">
+              {g.opportunities.map((o) => (
+                <li key={o.id}>
+                  <a
+                    href={hrefs.opportunity(segment, o.id)}
+                    aria-current={o.id === selected?.id ? 'page' : undefined}
+                    className={cn('flex items-center gap-3 py-2 pr-4 pl-10 no-underline hover:bg-wash', o.id === selected?.id && 'bg-[var(--bg-active)]')}
+                  >
+                    <span className="min-w-0 flex-1 truncate text-ink">{o.title}</span>
+                    <FitScore score={o.fitScore} />
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )
+      })}
+    </div>
   )
   return (
     <>
-      <PageHeader title="Opportunities" description="Roles and founders worth a look, best fit first. Dismissed and archived ones are hidden." />
+      <PageHeader title="Opportunities" description="Roles and founders worth a look, grouped by company, best fit first. Dismissed and archived ones are hidden." />
       <PageToolbar label="Segment">
         <nav aria-label="Segment" className="seg">
           {SEGMENTS.map((s) => (
