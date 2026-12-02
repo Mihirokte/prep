@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { useModel } from '../model/context'
 import { cn } from '../lib/utils'
 import type { Theme } from '../useTheme'
@@ -63,7 +63,7 @@ function Group({ label, children }: { label?: string; children: ReactNode }) {
   )
 }
 
-export function Sidebar({ hash, open, jobsNav }: { hash: string; open: boolean; jobsNav: NavEntry[] }) {
+export function Sidebar({ hash, open, jobsNav, navRef }: { hash: string; open: boolean; jobsNav: NavEntry[]; navRef?: Ref<HTMLElement> }) {
   const m = useModel()
   const area = isWebClient ? 'prep' : areaOf(hash)
   lastSeen[area] = hash || '#/'
@@ -72,9 +72,12 @@ export function Sidebar({ hash, open, jobsNav }: { hash: string; open: boolean; 
 
   return (
     <nav
+      ref={navRef}
       data-chrome
       aria-label="Sidebar"
       aria-hidden={!open}
+      // Closed, it is zero wide: inert keeps its links out of the tab order too.
+      inert={!open}
       className={cn(
         'relative h-full shrink-0 overflow-hidden border-r border-hair bg-chrome',
         'transition-[width] duration-[var(--dur-3)] ease-[var(--ease)]',
@@ -144,6 +147,7 @@ export function Sidebar({ hash, open, jobsNav }: { hash: string; open: boolean; 
 
 export function Toolbar({
   sidebarOpen,
+  toggleRef,
   narrow,
   onToggleSidebar,
   onSearch,
@@ -154,6 +158,7 @@ export function Toolbar({
   onToggleTheme,
 }: {
   sidebarOpen: boolean
+  toggleRef?: Ref<HTMLButtonElement>
   narrow: boolean
   onToggleSidebar: () => void
   onSearch: () => void
@@ -175,7 +180,7 @@ export function Toolbar({
       )}
     >
       <div className="no-drag flex items-center gap-0.5">
-        <button type="button" className="tool aria-pressed:bg-transparent aria-pressed:text-ink-2 aria-pressed:hover:bg-wash aria-pressed:hover:text-ink" onClick={onToggleSidebar} aria-label="Toggle sidebar" aria-pressed={sidebarOpen} title="Toggle sidebar (⌘⌥S)">
+        <button ref={toggleRef} type="button" className="tool aria-pressed:bg-transparent aria-pressed:text-ink-2 aria-pressed:hover:bg-wash aria-pressed:hover:text-ink" onClick={onToggleSidebar} aria-label="Toggle sidebar" aria-pressed={sidebarOpen} title="Toggle sidebar (⌘⌥S)">
           {narrow ? <IconMenu /> : <IconSidebar />}
         </button>
         <button type="button" className="tool" onClick={() => history.back()} aria-label="Back" title="Back (⌘[)">

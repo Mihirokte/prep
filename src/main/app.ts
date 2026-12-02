@@ -192,13 +192,10 @@ export function startApp(opts: StartOptions = {}): Promise<AppHandles> {
     const send = (ev: MenuEvent) => (BrowserWindow.getFocusedWindow() ?? win)?.webContents.send('menu', ev)
     const history = () => (BrowserWindow.getFocusedWindow() ?? win)?.webContents.navigationHistory
     Menu.setApplicationMenu(Menu.buildFromTemplate(menuTemplate({ send, history, dataDir })))
-    // The type credit lives here rather than in the sidebar: CC BY 3.0 asks for
-    // a reasonable attribution, and the About panel is where a Mac app keeps it.
     app.setAboutPanelOptions({
-      applicationName: 'Prep',
+      applicationName: 'Career',
       applicationVersion: app.getVersion(),
-      credits:
-        'Interface in the Bootstrap 5.3 style, set in the system font.',
+      credits: 'Interview prep and job discovery. Set in Inter.',
     })
 
     const windowFile = path.join(userData, 'window.json')
@@ -209,7 +206,7 @@ export function startApp(opts: StartOptions = {}): Promise<AppHandles> {
         minWidth: 760,
         minHeight: 560,
         show: false,
-        title: 'Prep',
+        title: 'Career',
         titleBarStyle: 'hiddenInset',
         trafficLightPosition: { x: 16, y: 13 },
         backgroundColor: BACKGROUND,

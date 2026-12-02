@@ -10,8 +10,10 @@ import {
   CommandList,
 } from '../ui/command'
 
-// Global search. Every record in the store is one entry; ⌘K is handled by the
-// App shell, which owns the open state (the sidebar and toolbar open it too).
+// Global search. Every record in the store is one entry, and on the Mac every
+// Jobs page (the shell passes the Jobs sidebar entries; the phone has none).
+// ⌘K is handled by the App shell, which owns the open state (the sidebar and
+// toolbar open it too).
 
 interface Entry {
   id: string
@@ -20,9 +22,10 @@ interface Entry {
   href: string
 }
 
-function buildIndex(m: Model): Entry[] {
+function buildIndex(m: Model, jobs: { label: string; href: string }[]): Entry[] {
   const out: Entry[] = []
   for (const a of m.homeAreas) out.push({ id: `a-${a.key}`, label: a.label, group: 'Areas', href: a.href })
+  for (const j of jobs) out.push({ id: `j-${j.href}`, label: j.label, group: 'Jobs', href: j.href })
   for (const c of m.courses)
     for (const ch of c.chapters)
       for (const l of ch.lessons)
@@ -37,9 +40,20 @@ function buildIndex(m: Model): Entry[] {
   return out
 }
 
-export default function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+const NO_JOBS: { label: string; href: string }[] = []
+
+export default function CommandPalette({
+  open,
+  onOpenChange,
+  jobs = NO_JOBS,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The Jobs pages to list (the Jobs sidebar entries); empty on the phone. */
+  jobs?: { label: string; href: string }[]
+}) {
   const m = useModel()
-  const index = useMemo(() => buildIndex(m), [m])
+  const index = useMemo(() => buildIndex(m, jobs), [m, jobs])
 
   // group entries, keeping Areas first
   const groups = useMemo(() => {
@@ -78,7 +92,7 @@ export default function CommandPalette({ open, onOpenChange }: { open: boolean; 
         </div>
       }
     >
-      <CommandInput placeholder="Search lessons, problems, patterns, companies" />
+      <CommandInput placeholder={jobs.length ? "Search lessons, problems, patterns, companies, Jobs pages" : "Search lessons, problems, patterns, companies"} />
       <CommandList className="px-2 pb-2">
         <CommandEmpty>No match.</CommandEmpty>
         {groups.map(([group, entries]) => (

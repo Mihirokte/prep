@@ -184,7 +184,11 @@ export function LessonPage({ courseKey, lessonId }: { courseKey: string; lessonI
                     e.preventDefault()
                     const el = document.getElementById(s.id)
                     const sc = root.current?.closest<HTMLElement>('[data-scroll]')
-                    if (el && sc) sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 72, behavior: 'smooth' })
+                    if (el && sc) {
+                      // Glide only when the reader has not asked the system for reduced motion.
+                      const behavior = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'
+                      sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 72, behavior })
+                    }
                   }}
                   className={cn(
                     '-ml-px block border-l-2 py-1.5 pl-4 text-[14px] leading-5 no-underline transition-colors duration-[var(--dur-1)]',

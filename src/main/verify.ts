@@ -8,6 +8,7 @@ import type { AgentResult, AskContext, TranscriptEntry } from '../shared/api'
 import { lintBlocks, parseCheck } from '../shared/blocks'
 import type { Content } from '../shared/types'
 import { buildHomeAreas } from '../renderer/areas'
+import { JOBS_SCREENS } from '../renderer/jobs/route'
 import { type AppHandles, startApp } from './app'
 import { bus } from './events'
 import { PROGRESS_KEY } from '../shared/progressMerge'
@@ -687,11 +688,29 @@ async function features(h: AppHandles, win: BrowserWindow) {
     c.courses.reduce((n, co) => n + co.chapters.reduce((m, ch) => m + ch.lessons.length, 0), 0) +
     c.areas.reduce((n, a) => n + a.drills.length, 0) +
     c.companies.length +
-    c.patterns.length
+    c.patterns.length +
+    JOBS_SCREENS.length // the Jobs pages, Mac only
   check(
     '⌘K palette lists every record and navigates',
     items === expected && landed.startsWith('#/'),
     `${items}/${expected} entries; "sliding window" + Enter landed on ${landed}`,
+  )
+  // The Jobs pages are in the same palette on the Mac.
+  await js(win, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))`)
+  await waitFor(() => js<boolean>(win, `!!document.querySelector('[cmdk-input]')`), Boolean, 5000, 'palette')
+  await js(
+    win,
+    `(() => { const i = document.querySelector('[cmdk-input]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })) })()`,
+  )
+  const jobsGroup = `[...document.querySelectorAll('[cmdk-group]')].find((g) => g.querySelector('[cmdk-group-heading]')?.textContent === 'Jobs')`
+  await waitFor(() => js<boolean>(win, `!!${jobsGroup}`), Boolean, 3000, 'the Jobs group').catch(() => false)
+  const jobsItems = await js<string[]>(win, `[...(${jobsGroup}?.querySelectorAll('[cmdk-item]') ?? [])].map((i) => i.textContent)`)
+  await js(win, `[...(${jobsGroup}?.querySelectorAll('[cmdk-item]') ?? [])].find((i) => i.textContent === 'Storage')?.click()`)
+  const jobsLanded = await waitFor(() => js<string>(win, 'location.hash'), (x) => x === '#/jobs/storage', 3000, 'palette navigation to Jobs').catch(() => js<string>(win, 'location.hash'))
+  check(
+    '⌘K palette lists every Jobs page and opens one',
+    jobsItems.join() === JOBS_SCREENS.map((s) => s.label).join() && jobsLanded === '#/jobs/storage',
+    `Jobs entries: ${jobsItems.join(', ') || 'none'}; Storage landed on ${jobsLanded}`,
   )
 
   // Assistant panel toggles with ⌘J.
@@ -754,6 +773,103 @@ async function features(h: AppHandles, win: BrowserWindow) {
     const res = await js<string>(win, `document.querySelector('article [role=tabpanel][data-state=active]')?.textContent?.slice(0, 80) ?? ''`)
     check('Resources lists reading or says there is none', /Further reading|Practice|No extra reading/.test(res), res.slice(0, 60))
   } else check('a lesson in the seed has its own check question', false, 'no lesson has a check block')
+}
+
+// ---- the shell: sidebar focus, reduced motion, native names ----
+
+/** What the app asked of the native shell, captured before startApp. */
+const native: { about: Electron.AboutPanelOptionsOptions | null; firstTitle: string | null } = { about: null, firstTitle: null }
+
+function captureNative() {
+  const setAbout = app.setAboutPanelOptions.bind(app)
+  app.setAboutPanelOptions = (o) => {
+    native.about = o
+    setAbout(o)
+  }
+  app.once('browser-window-created', (_e, w) => {
+    // The event fires inside the constructor; read the title once it has applied
+    // its options, before the page loads and sets its own.
+    setImmediate(() => {
+      native.firstTitle = w.getTitle()
+    })
+  })
+}
+
+async function shellChecks(win: BrowserWindow, c: Content) {
+  // The lesson outline needs the full pane, so the Assistant panel is closed here and reopened after.
+  const assistantOpen = `getComputedStyle(document.getElementById('assistant')).display !== 'none'`
+  const toggleAssistant = `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', metaKey: true, bubbles: true }))`
+  const hadAssistant = await js<boolean>(win, assistantOpen)
+  if (hadAssistant) await js(win, toggleAssistant)
+  try {
+    await shellChecksBody(win, c)
+  } finally {
+    if (hadAssistant && !(await js<boolean>(win, assistantOpen))) await js(win, toggleAssistant)
+  }
+}
+
+async function shellChecksBody(win: BrowserWindow, c: Content) {
+  check(
+    'the About panel and the window are named Career, with no Bootstrap credit',
+    native.about?.applicationName === 'Career' && !/bootstrap/i.test(native.about.credits ?? '') && native.firstTitle === 'Career',
+    `about ${JSON.stringify(native.about)}; first window title ${native.firstTitle}`,
+  )
+
+  // A closed desktop sidebar takes no keyboard focus, and closing it from
+  // inside hands focus to the toggle.
+  await visit(win, '#/')
+  const sidebar = `document.querySelector('nav[aria-label="Sidebar"]')`
+  const toggleSidebar = `window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', code: 'KeyS', metaKey: true, altKey: true, bubbles: true }))`
+  const wasOpen = await js<boolean>(win, `${sidebar}.getBoundingClientRect().width > 100`)
+  if (!wasOpen) await js(win, toggleSidebar)
+  await sleep(300)
+  await js(win, `${sidebar}.querySelector('a').focus()`)
+  await js(win, toggleSidebar)
+  await sleep(400)
+  const closed = await js<{ width: number; inert: boolean; active: string; focusable: string[] }>(
+    win,
+    `(() => { const nav = ${sidebar}; const active = document.activeElement?.getAttribute('aria-label') ?? document.activeElement?.tagName ?? ''
+      const focusable = [...nav.querySelectorAll('a, button')].filter((el) => { el.focus(); return document.activeElement === el }).map((el) => el.textContent.trim())
+      document.querySelector('button[aria-label="Toggle sidebar"]')?.focus()
+      return { width: Math.round(nav.getBoundingClientRect().width), inert: nav.inert, active, focusable } })()`,
+  )
+  check(
+    'a closed desktop sidebar is inert, takes no focus, and closing it from inside moves focus to the toggle',
+    closed.width === 0 && closed.inert && closed.focusable.length === 0 && closed.active === 'Toggle sidebar',
+    JSON.stringify(closed),
+  )
+  await js(win, toggleSidebar)
+  await sleep(400)
+  const reopened = await js<boolean>(win, `${sidebar}.getBoundingClientRect().width > 100 && !${sidebar}.inert`)
+  check('reopening the sidebar makes it reachable again', reopened)
+  await js(win, `document.activeElement?.blur()`)
+
+  // "On this page" jumps instead of gliding when the reader asks for reduced motion.
+  const lessons = c.courses.flatMap((co) => co.chapters.flatMap((ch) => ch.lessons.map((l) => ({ co: co.key, l }))))
+  const long = lessons.find((x) => (x.l.body.match(/^## /gm)?.length ?? 0) >= 4)
+  if (!long) {
+    check('a lesson in the seed has four sections', false)
+    return
+  }
+  win.webContents.debugger.attach('1.3')
+  try {
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] })
+    await visit(win, `#/study/${long.co}/${long.l.id}`)
+    await sleep(300)
+    const jump = await js<{ reduce: boolean; links: number; before: number; after: number }>(
+      win,
+      `(() => { const sc = document.querySelector('[data-scroll]'); const links = [...document.querySelectorAll('aside[aria-label="In this lesson"] a')]
+        const before = sc.scrollTop; links.at(-1)?.click(); return { reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, links: links.length, before, after: sc.scrollTop } })()`,
+    )
+    check(
+      'with reduced motion, an "On this page" link jumps to its section at once',
+      jump.reduce && jump.links >= 2 && jump.after - jump.before > 200,
+      JSON.stringify(jump),
+    )
+  } finally {
+    await win.webContents.debugger.sendCommand('Emulation.setEmulatedMedia', { features: [] })
+    win.webContents.debugger.detach()
+  }
 }
 
 // ---- assistant: real natural-language CRUD through agy ----
@@ -1260,6 +1376,7 @@ async function main() {
   // start theirs. Opt out for the test run only; the shipped app keeps it.
   if (process.env.PREP_VERIFY_NO_SANDBOX === '1') app.commandLine.appendSwitch('no-sandbox')
   prepareJobsHome() // a synthetic JOBCRAWLER_HOME: the Jobs area never reads the real database here
+  captureNative()
   const h = await startApp({ userData, hidden: true, web: { port: 0, logins: [PHONE_LOGIN], hosts: ['127.0.0.1', 'localhost'] } })
   const win = h.window()!
   const errors: string[] = []
@@ -1291,6 +1408,7 @@ async function main() {
       await screens(win, h.store.get())
       await extraShots(win)
       await features(h, win)
+      await shellChecks(win, h.store.get())
       await verifyJobs({ win, userData, visit, shot, check, js, audit: (theme) => new DesignAudit(theme) })
       await phoneWeb(h, win, routes)
       if (AGENT) {

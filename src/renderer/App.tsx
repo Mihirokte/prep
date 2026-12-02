@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
 import { Sidebar, Toolbar, NotFound, areaOf, type NavEntry } from './components/nav'
 import { useHashRoute } from './useHashRoute'
 import Assistant from './components/Assistant'
@@ -83,6 +83,14 @@ export default function App() {
     localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'open' : 'closed')
   }, [sidebarOpen])
 
+  // Closing the desktop sidebar makes it inert; if focus was in it, hand focus
+  // to the toggle rather than letting it drop to the page body.
+  const sidebarRef = useRef<HTMLElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  useLayoutEffect(() => {
+    if (!narrow && !sidebarOpen && sidebarRef.current?.contains(document.activeElement)) toggleRef.current?.focus()
+  }, [narrow, sidebarOpen])
+
   // A new page starts at the top; the content pane is the scroller, not the window.
   useEffect(() => {
     contentRef.current?.scrollTo({ top: 0 })
@@ -150,13 +158,14 @@ export default function App() {
           </div>
         </>
       ) : (
-        <Sidebar hash={hash} open={sidebarOpen} jobsNav={JOBS_NAV} />
+        <Sidebar hash={hash} open={sidebarOpen} jobsNav={JOBS_NAV} navRef={sidebarRef} />
       )}
 
       {/* The main column: the frosted toolbar floats over the top of the pane. */}
       <div className="relative flex min-w-0 flex-1 flex-col" data-area={areaOf(hash)}>
         <Toolbar
           sidebarOpen={narrow ? drawerOpen : sidebarOpen}
+          toggleRef={toggleRef}
           narrow={narrow}
           onToggleSidebar={() => (narrow ? setDrawerOpen((v) => !v) : setSidebarOpen((v) => !v))}
           onSearch={() => setPaletteOpen(true)}
@@ -182,7 +191,7 @@ export default function App() {
       </div>
 
       {isWebClient ? <Todos open={todosOpen} onClose={() => setTodosOpen(false)} /> : <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} jobs={isWebClient ? undefined : JOBS_NAV} />
       {!isWebClient && <SelectionAsk root={contentRef} hash={hash} />}
     </div>
   )
