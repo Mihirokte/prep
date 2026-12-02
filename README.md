@@ -1,25 +1,13 @@
-# Prep
+# Career
 
-A local Mac app for interview study and practice, in a plain Bootstrap 5.3
-look (light and dark, with the switch in the toolbar).
-Seven study areas — DSA plus six courses (low-level design, system design,
-architecture, AI engineering, production and ops, security). Each topic has
-one lesson; no two courses teach the same topic.
-Each topic has three tabs: Read, Resources (the links it cites, the course
-reading list, practice drills) and Questions (its own questions, or a set
-generated on demand). The 148 DSA problems are grouped by pattern; you write
-pseudocode or Python in the editor and press Verify for a review. 254 drills in
-total, local tests on all 148 problems
-(`scripts/author-tests.ts` and `scripts/author-structured.py` author them against the reference solutions; the
-judge handles linked lists, trees, graphs, in-place edits, design classes and answers with several valid forms); 29 pattern cards, each with a step-through
-walk-through of the real algorithm, mapped to every problem; a spaced-review
-deck built from the lessons' self-check cards; and company research with
-questions, answer sketches and variants. Progress is kept on disk. An
-assistant (⌘J) creates, reads, updates and deletes any record through
-natural-language commands, with a diff to approve and one-click undo.
+A local Mac app with two areas:
 
-Everything the app needs ships in this repository. It runs offline; only the
-assistant talks to anything else (a local CLI, see below).
+- **Prep**: interview study and practice. Seven study areas (DSA plus six courses: low-level design, system design, architecture, AI engineering, production and ops, security), 148 DSA problems with a Python editor and local tests, 29 pattern cards, spaced review, company research, and an assistant (⌘J) that edits any record through natural-language commands, with a diff to approve and one-click undo.
+- **Jobs**: the front end of [Job Crawler](https://github.com/Mihirokte/job-crawler) (private), which finds founding-engineer roles and early-stage companies every 4 hours and tracks applications sent in over Telegram. Jobs reads its database read-only (`~/Library/Application Support/JobCrawler/jobcrawler.db`, or `JOBCRAWLER_HOME`) and shows runs, problems, each item's journey through the pipeline, opportunities by segment with ways to apply, applications and storage. Run now starts the engine from `jobs.repoPath` in `settings.json` (default `~/projects/career/job-crawler`). Without Job Crawler installed, the area says so and the rest of the app is unaffected.
+
+The design system is in [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): night by default, day on the switch in the toolbar. The app was called Prep until December 2026; it still keeps its data in `~/Library/Application Support/Prep`.
+
+Everything Prep needs ships in this repository and runs offline; only the assistant talks to anything else (a local CLI, see below). The phone web server serves Prep only.
 
 ## Reading on your phone
 
@@ -68,7 +56,7 @@ If you already have Node, the same thing by hand:
 ```sh
 npm ci                 # dependencies (downloads Electron and Pyodide, ~200 MB)
 npm run package        # typecheck, build renderer + main, bundle → out/Prep-darwin-<arch>/Prep.app
-npm run install-app    # copy into /Applications (replaces an earlier Prep.app only)
+npm run install-app    # copy Career.app into /Applications (removes the pre-rename Prep.app)
 ```
 
 The app is built on your machine and never passes through a download, so

@@ -5,7 +5,7 @@ Updated: 2026-11-06
 ## Product direction
 
 - Keep one coherent technical SDE-2 preparation portal. Do not create alternative or agent-specific tracks.
-- Technical preparation only: no CV, resume, or behavioural-interview modules.
+- Technical preparation only in the Prep area: no CV, resume, or behavioural-interview modules. Job discovery and applications live in the separate Jobs area (Job Crawler).
 - Optimise for teaching, reading, recall, and deliberate practice. Avoid adding decorative or high-complexity UI without a learning benefit.
 - DSA, LLD, system design, architecture, operations, security, and AI engineering all belong in the same curriculum.
 
