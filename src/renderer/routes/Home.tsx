@@ -8,6 +8,7 @@ import { Bar } from '../components/ui'
 import { Button } from '../ui/button'
 import { pixelText } from '../components/pixelText'
 import { dueCards } from './Review'
+import { PageHeader, Section } from '../ui/layout'
 
 const DAY = 86400000
 
@@ -96,103 +97,133 @@ export default function Home() {
   const reference = m.homeAreas.filter((a) => a.kind !== 'problems' && a.kind !== 'study')
   const unit = (kind: string) => (kind === 'problems' ? 'solved' : 'read')
 
-  // Hierarchy: title (L), then what to do next (M, the focal point), then the
-  // progress ledger and reference lenses (S). Labels sit 8px above their list.
-  return (
-    <div className="mx-auto max-w-3xl pt-10">
-      <h1>Overview</h1>
+  const totals = useMemo(() => {
+    const lessons = m.courses.flatMap((c) => c.chapters.flatMap((ch) => ch.lessons))
+    const drills = m.areas.find((a) => a.key === 'dsa')?.drills ?? []
+    return {
+      read: lessons.filter((l) => progress.lessons[l.id]?.status === 'read').length,
+      lessons: lessons.length,
+      solved: drills.filter((d) => progress.problems[d.id]?.status === 'solved').length,
+      drills: drills.length,
+    }
+  }, [m, progress.lessons, progress.problems])
 
-      <section aria-label="Continue" className="mt-10">
-        <p className="label mb-2">Continue</p>
-        <div className="list">
-          {nextLesson && (
-            <a className="row !min-h-[72px] py-4" href={`#/study/${nextLesson.course.key}/${nextLesson.lesson.id}`}>
-              <span className="bullet" />
-              <span className="min-w-0 flex-1 truncate font-semibold text-[20px] leading-snug">{pixelText(nextLesson.lesson.title)}</span>
-              <span className="label">{nextLesson.course.label}</span>
-            </a>
-          )}
+  // Hierarchy: the title, then what to do next (the focal point: the next
+  // lesson gets the primary action), then the progress ledger and the
+  // reference lenses, then activity.
+  return (
+    <div className="mx-auto max-w-3xl">
+      <PageHeader
+        title="Overview"
+        description={`${totals.read} of ${totals.lessons} lessons read, ${totals.solved} of ${totals.drills} problems solved.`}
+      />
+
+      <section aria-label="Continue" className="grid gap-3 @min-[640px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        {nextLesson ? (
+          <a
+            className="group dot-grid flex min-h-[184px] flex-col justify-between rounded-[var(--r-lg)] border border-hair bg-surface p-5 no-underline transition-colors duration-[var(--dur-1)] hover:border-hair-strong"
+            href={`#/study/${nextLesson.course.key}/${nextLesson.lesson.id}`}
+          >
+            <span className="label">Next lesson · {nextLesson.course.label}</span>
+            <span className="mt-6 block text-[20px] leading-7 font-semibold tracking-[-0.015em] text-ink">{pixelText(nextLesson.lesson.title)}</span>
+            <span className="mt-4 flex items-center justify-between gap-4">
+              <span className="label num">{nextLesson.lesson.minutes} min</span>
+              <span className="inline-flex h-8 items-center rounded-[var(--r-sm)] bg-primary px-3 text-[14px] leading-5 font-medium text-primary-foreground transition-colors duration-[var(--dur-1)] group-hover:bg-[var(--accent-fill-hover)]">
+                Continue
+              </span>
+            </span>
+          </a>
+        ) : (
+          <div className="dot-grid flex min-h-[184px] flex-col justify-end rounded-[var(--r-lg)] border border-hair bg-surface p-5">
+            <span className="text-[20px] leading-7 font-semibold">Every lesson is read</span>
+            <span className="label mt-1">Review keeps them fresh.</span>
+          </div>
+        )}
+        <div className="list flex flex-col">
           {nextProblem && (
-            <a className="row !min-h-[72px] py-4" href={`#/drill/${nextProblem.id}`}>
-              <span className="bullet" />
-              <span className="min-w-0 flex-1 truncate font-semibold text-[20px] leading-snug">{pixelText(nextProblem.title)}</span>
-              <span className="label">DSA</span>
+            <a className="row flex-1 !items-start flex-col !gap-1 py-4" href={`#/drill/${nextProblem.id}`}>
+              <span className="label">Next problem · DSA</span>
+              <span className="min-w-0 max-w-full truncate font-medium text-ink">{pixelText(nextProblem.title)}</span>
             </a>
           )}
-          <a className="row !min-h-[72px] py-4" href="#/review">
-            <span className={due > 0 ? 'live-dot' : 'bullet'} />
-            <span className="min-w-0 flex-1 font-semibold text-[20px] leading-snug">Review</span>
-            <span className="label num">
+          <a className="row flex-1 !items-start flex-col !gap-1 py-4" href="#/review">
+            <span className="label flex items-center gap-2">
+              {due > 0 && <span className="live-dot" />}
+              Review
+            </span>
+            <span className="num font-medium text-ink">
               {due} due, {fresh} new
             </span>
           </a>
         </div>
       </section>
 
-      <section aria-label="Progress" className="mt-14">
-        <p className="label mb-2">Progress</p>
+      <Section title="Progress" aria-label="Progress" className="mt-12">
         <nav className="list" aria-label="Areas">
           {study.map((a) => {
-            const s = stat(a.key, a.kind)
+            const st = stat(a.key, a.kind)
             const seq = sequenceNumber.get(a.key)
             return (
-              <a key={a.key} href={a.href} className="row grid grid-cols-[24px_minmax(0,1fr)_minmax(0,200px)_136px] gap-x-4 no-underline">
+              <a key={a.key} href={a.href} className="row grid grid-cols-[24px_minmax(0,1fr)_minmax(0,180px)_120px] gap-x-4 no-underline max-[560px]:grid-cols-[24px_minmax(0,1fr)_88px]">
                 <span className="label num" aria-hidden="true">
                   {seq ? String(seq).padStart(2, '0') : ''}
                 </span>
-                <span className="min-w-0 truncate">{a.label}</span>
-                <Bar value={s.pct} label={`${a.label} progress`} className="!h-[6px]" />
+                <span className="min-w-0 truncate font-medium">{a.label}</span>
+                <Bar value={st.pct} label={`${a.label} progress`} className="max-[560px]:hidden" />
                 <span className="label num whitespace-nowrap text-right">
-                  {s.count} {unit(a.kind)}
+                  {st.count} {unit(a.kind)}
                 </span>
               </a>
             )
           })}
         </nav>
-      </section>
+      </Section>
 
       {reference.length > 0 && (
-        <section aria-label="Reference" className="mt-14">
-          <p className="label mb-2">Reference</p>
+        <Section title="Reference" aria-label="Reference">
           <nav className="list" aria-label="Reference">
             {reference.map((a) => {
-              const s = stat(a.key, a.kind)
+              const st = stat(a.key, a.kind)
               return (
-                <a key={a.key} href={a.href} className="row grid grid-cols-[24px_minmax(0,1fr)_auto] gap-x-4 no-underline">
-                  <span className="bullet" />
-                  <span className="min-w-0 truncate">{a.label}</span>
+                <a key={a.key} href={a.href} className="row grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 no-underline">
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{a.label}</span>
+                    <span className="label block truncate">{a.blurb}</span>
+                  </span>
                   <span className="label num text-right">
-                    {s.count} {a.kind === 'patterns' ? 'patterns' : Number(s.count) === 1 ? 'company' : 'companies'}
+                    {st.count} {a.kind === 'patterns' ? 'patterns' : Number(st.count) === 1 ? 'company' : 'companies'}
                   </span>
                 </a>
               )
             })}
           </nav>
-        </section>
+        </Section>
       )}
 
-      <section aria-label="Activity" className="mt-14">
-        <p className="label mb-2">Activity, last 14 weeks</p>
-        <div
-          className="grid grid-flow-col gap-1"
-          style={{ gridTemplateRows: 'repeat(7, 12px)', gridAutoColumns: '12px' }}
-          role="img"
-          aria-label="Activity grid"
-        >
-          {activity.days.map((d) => (
-            <span
-              key={d.key}
-              title={d.n >= 0 ? `${d.key}: ${d.n}` : undefined}
-              className={d.n < 0 ? 'invisible' : d.n === 0 ? 'border border-hair-strong' : 'border border-ink'}
-              style={{
-                background: d.n > 2 ? 'var(--ink)' : d.n > 0 ? 'color-mix(in srgb, var(--ink) 45%, transparent)' : 'transparent',
-              }}
-            />
-          ))}
+      <Section title="Activity" meta="last 14 weeks" aria-label="Activity">
+        <div className="overflow-x-auto rounded-[var(--r-lg)] border border-hair bg-surface p-4">
+          <div
+            className="grid w-fit grid-flow-col gap-[3px]"
+            style={{ gridTemplateRows: 'repeat(7, 12px)', gridAutoColumns: '12px' }}
+            role="img"
+            aria-label="Activity grid"
+          >
+            {activity.days.map((d) => (
+              <span
+                key={d.key}
+                title={d.n >= 0 ? `${d.key}: ${d.n}` : undefined}
+                className={d.n < 0 ? 'invisible' : 'rounded-[3px]'}
+                style={{
+                  background: d.n > 2 ? 'var(--accent)' : d.n > 0 ? 'color-mix(in srgb, var(--accent) 50%, var(--bg-raised))' : 'var(--bg-hover)',
+                }}
+              />
+            ))}
+          </div>
         </div>
-      </section>
+      </Section>
 
-      <div className="mt-14 flex flex-wrap gap-4 border-t border-hair pt-6">
+      <div className="mt-12 flex flex-wrap items-center gap-2 border-t border-hair pt-6">
+        <span className="label mr-2">Your progress file</span>
         <Button variant="secondary" size="sm" onClick={() => exportProgress(progress)}>
           Export
         </Button>

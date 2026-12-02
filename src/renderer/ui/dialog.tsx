@@ -4,7 +4,8 @@ import { Dialog as DialogPrimitive } from 'radix-ui'
 
 // The modal: a raised sheet with the soft --lift shadow and a 20px radius. It
 // rises 8px into place (200ms), closes faster than it opens, scrolls inside,
-// and becomes a bottom sheet under 820px. `glass` frosts it (the palette).
+// and becomes a bottom sheet under 820px. Dialogs carry reading, so they
+// are opaque; glass is kept for the toolbar.
 
 function Dialog({ ...props }: React.ComponentProps<typeof DialogPrimitive.Root>) {
   return <DialogPrimitive.Root data-slot="dialog" {...props} />
@@ -37,9 +38,8 @@ function DialogContent({
   children,
   showCloseButton = true,
   top,
-  glass,
   ...props
-}: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean; top?: boolean; glass?: boolean }) {
+}: React.ComponentProps<typeof DialogPrimitive.Content> & { showCloseButton?: boolean; top?: boolean }) {
   return (
     <DialogPortal data-slot="dialog-portal">
       <DialogOverlay />
@@ -53,8 +53,7 @@ function DialogContent({
       >
         <div
           className={cn(
-            'lift relative flex max-h-[72vh] flex-col overflow-hidden rounded-[var(--r-xl)] border border-hair max-[820px]:rounded-b-none',
-            glass ? 'glass' : 'bg-surface',
+            'lift relative flex max-h-[72vh] flex-col overflow-hidden rounded-[var(--r-xl)] border border-hair bg-surface max-[820px]:rounded-b-none',
             className,
           )}
         >

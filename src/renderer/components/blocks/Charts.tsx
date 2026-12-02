@@ -68,7 +68,7 @@ export function StackChart({ chart }: { chart: Chart }) {
         {chart.rows.map((r, i) => (
           <li key={r.label} className="flex items-baseline gap-3 border-t border-hair py-2 first:border-t-0">
             <span
-              className="mt-1.5 size-3 shrink-0 border border-ink"
+              className="mt-1 size-3 shrink-0 rounded-[3px]"
               style={{ background: `color-mix(in srgb, var(--ink) ${TONES[i % TONES.length] * 100}%, transparent)` }}
               aria-hidden="true"
             />
@@ -100,9 +100,9 @@ export function BarChart({ chart }: { chart: Chart }) {
             <span className="min-w-0 truncate" title={r.label}>
               {r.label}
             </span>
-            <div className="h-5 border border-hair-strong max-[640px]:col-span-2 max-[640px]:row-start-2">
+            <div className="h-2.5 overflow-hidden rounded-full bg-[var(--line)] max-[640px]:col-span-2 max-[640px]:row-start-2">
               <div
-                className="h-full bg-fill"
+                className="h-full rounded-full bg-ink"
                 style={{ width: seen ? `${(r.value / max) * 100}%` : '0%', transition: `width .7s var(--ease) ${i * 90}ms` }}
               />
             </div>

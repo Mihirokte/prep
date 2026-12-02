@@ -4,6 +4,7 @@ import { useAppSelector } from '../store'
 import { Difficulty, StatusDot } from '../components/ui'
 import Markdown, { InlineMarkdown } from '../components/Markdown'
 import { NotFound, BackLink } from '../components/nav'
+import { Badge } from '../ui/layout'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion'
 import { pixelText } from '../components/pixelText'
 import VizPlayer from '../viz/VizPlayer'
@@ -15,7 +16,7 @@ import { sceneForPattern } from '../viz'
 export function PatternIndex() {
   const { patternFamilies } = useModel()
   return (
-    <div className="mx-auto max-w-3xl pt-10">
+    <div className="mx-auto max-w-3xl pt-8">
       <h1>Patterns</h1>
 
       {patternFamilies.map((family) => (
@@ -110,12 +111,12 @@ export function PatternPage({ patternKey }: { patternKey: string }) {
   const scene = sceneForPattern(pat.key)
 
   return (
-    <div className="mx-auto max-w-3xl pt-2">
+    <div className="mx-auto max-w-3xl pt-8">
       <BackLink href="#/patterns">Patterns</BackLink>
 
       <div className="flex flex-wrap items-center gap-4">
         <h1>{pixelText(pat.name)}</h1>
-        {pat.canonical && <span className="chip">core 16</span>}
+        {pat.canonical && <Badge>core 16</Badge>}
       </div>
       <p className="mt-4 max-w-[62ch]">{pixelText(pat.essence)}</p>
 
@@ -125,9 +126,9 @@ export function PatternPage({ patternKey }: { patternKey: string }) {
         <h2 className="mb-4">Reach for it when</h2>
         <ul className="list">
           {pat.cues.map((cue) => (
-            <li key={cue} className="flex max-w-[70ch] gap-4 px-4 py-3">
-              <span aria-hidden="true" className="bullet mt-[12px]" />
-              <span>
+            <li key={cue} className="flex gap-4 px-4 py-3">
+              <span aria-hidden="true" className="bullet mt-[7px]" />
+              <span className="max-w-[70ch]">
                 <InlineMarkdown body={cue} />
               </span>
             </li>
@@ -135,7 +136,7 @@ export function PatternPage({ patternKey }: { patternKey: string }) {
         </ul>
       </section>
 
-      <Accordion type="multiple" className="mt-10 border-y-2 border-ink">
+      <Accordion type="multiple" className="mt-10 overflow-hidden rounded-[var(--r-lg)] border border-hair bg-surface">
         <AccordionItem value="mechanism">
           <AccordionTrigger>How it works</AccordionTrigger>
           <AccordionContent>
@@ -148,7 +149,7 @@ export function PatternPage({ patternKey }: { patternKey: string }) {
         <AccordionItem value="template">
           <AccordionTrigger>Code template</AccordionTrigger>
           <AccordionContent>
-            <pre className="notch overflow-x-auto border border-hair-strong bg-surface p-4 text-[16px] leading-6">{pat.template}</pre>
+            <pre className="overflow-x-auto rounded-[var(--r-md)] border border-hair bg-sunken p-4 text-[14px] leading-6">{pat.template}</pre>
             <p className="prose-col mt-4 flex flex-wrap items-baseline gap-x-3">
               <span className="label">Cost</span> {pixelText(pat.complexity)}
             </p>
@@ -160,7 +161,7 @@ export function PatternPage({ patternKey }: { patternKey: string }) {
           <AccordionContent>
             <ul className="prose-col">
               {pat.pitfalls.map((pit) => (
-                <li key={pit} className="relative my-2 pl-6 before:absolute before:left-1 before:top-3 before:size-1 before:bg-ink">
+                <li key={pit} className="relative my-2 pl-6 before:absolute before:left-1 before:top-3 before:size-1.5 before:rounded-full before:bg-ink-2">
                   <InlineMarkdown body={pit} />
                 </li>
               ))}

@@ -6,6 +6,7 @@ import type { Change } from '../../shared/ops'
 import type { SourceRef } from '../../shared/sources'
 import { cn } from '../lib/utils'
 import { Button } from '../ui/button'
+import { IconClose, IconSpark } from '../ui/icons'
 import Markdown from './Markdown'
 
 // The assistant: natural-language create / read / update / delete over every
@@ -282,31 +283,40 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
       }}
-      className={cn('h-full w-[420px] max-w-full shrink-0 flex-col border-l border-hair bg-paper', open ? 'flex' : 'hidden')}
+      className={cn('h-full w-[420px] max-w-full shrink-0 flex-col border-l border-hair bg-chrome', open ? 'flex' : 'hidden')}
     >
-      <div className="app-drag flex h-[52px] shrink-0 items-center gap-2 pl-4 pr-2">
-        <h2 className="text-[20px]">Assistant</h2>
+      <div className="app-drag flex h-[var(--chrome-h)] shrink-0 items-center gap-1 border-b border-hair pl-4 pr-2">
+        <IconSpark className="size-4 shrink-0 text-brand" />
+        <h2 className="ml-1.5 text-[16px] leading-6">Assistant</h2>
         <span className="flex-1" />
-        <Button variant="ghost" size="sm" className="no-drag" aria-pressed={showMemory} onClick={() => setShowMemory((v) => !v)}>
-          Memory
-        </Button>
         {status && status.undoable > 0 && (
           <Button variant="ghost" size="sm" className="no-drag" onClick={undo} disabled={busy}>
             Undo last change
           </Button>
         )}
-        <button type="button" className="tool no-drag" onClick={onClose} aria-label="Close">
-          Close
+        <button type="button" className="tool no-drag" aria-pressed={showMemory} onClick={() => setShowMemory((v) => !v)}>
+          Memory
+        </button>
+        <button type="button" className="tool no-drag" onClick={onClose} aria-label="Close" title="Close (⌘J)">
+          <IconClose />
         </button>
       </div>
 
-      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pb-4" aria-live="polite">
+      <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 pt-4 pb-4" aria-live="polite">
         {showMemory && <MemoryList key={items.length} />}
         {status && !status.agyPath && (
-          <p className="notch mb-4 border border-brand px-4 py-3">
+          <p className="mb-4 rounded-[var(--r-md)] border border-hair bg-[var(--accent-tint)] px-4 py-3 text-ink">
             The agy CLI was not found, so commands cannot run. Install it to ~/.local/bin, or set agent.agyPath in
             settings.json in the data folder.
           </p>
+        )}
+        {items.length === 0 && !busy && !showMemory && (
+          <div className="px-1 pt-2">
+            <p className="text-[16px] leading-6 font-semibold text-ink">Ask, or change the library</p>
+            <p className="label mt-2">
+              Ask about any lesson, problem or company, or ask for a change to them. A change comes back as a plan that you apply or discard, and Undo walks it back.
+            </p>
+          </div>
         )}
         <div className="flex flex-col gap-4">
           {items.map((it) => {
@@ -314,7 +324,7 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
               return (
                 <p
                   key={it.id}
-                  className="notch ml-8 self-end whitespace-pre-wrap border border-hair-strong bg-surface px-4 py-2"
+                  className="ml-10 self-end whitespace-pre-wrap rounded-[var(--r-lg)] rounded-br-[var(--r-xs)] border border-hair bg-surface px-4 py-2.5"
                 >
                   {it.text}
                 </p>
@@ -333,7 +343,7 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
                   key={it.id}
                   className={cn(
                     'whitespace-pre-wrap',
-                    it.kind === 'error' ? 'notch border border-brand px-4 py-3' : 'px-1 text-ink-2',
+                    it.kind === 'error' ? 'rounded-[var(--r-md)] border border-hair bg-[var(--accent-tint)] px-4 py-3 text-ink' : 'px-1 text-ink-2',
                   )}
                 >
                   {it.kind === 'error' && <span className="sr-only">Error: </span>}
@@ -403,7 +413,7 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
         <label htmlFor="assistant-input" className="sr-only">
           Command
         </label>
-        <div className="panel flex items-end gap-2 p-2 pl-3">
+        <div className="flex items-end gap-2 rounded-[var(--r-lg)] border border-hair-strong bg-surface p-2 pl-3 transition-colors duration-[var(--dur-1)] focus-within:border-brand">
           <textarea
             ref={inputRef}
             id="assistant-input"
@@ -412,16 +422,11 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
             onKeyDown={onKeyDown}
             placeholder="Ask or change anything..."
             rows={1}
-            className="field-sizing-content max-h-40 min-h-9 flex-1 resize-none bg-transparent py-1 leading-7 outline-none placeholder:text-ink-2"
+            className="field-sizing-content max-h-40 min-h-8 flex-1 resize-none bg-transparent py-1.5 leading-5 outline-none placeholder:text-ink-2"
           />
-          <button
-            type="submit"
-            disabled={busy || !text.trim()}
-            aria-label="Send"
-            className="notch inline-flex h-9 shrink-0 items-center justify-center bg-fill px-4 text-[14px] text-white rounded-md transition-colors hover:bg-[var(--fill-hover)] disabled:bg-wash disabled:text-ink-2"
-          >
+          <Button type="submit" size="sm" disabled={busy || !text.trim()} aria-label="Send">
             Send
-          </button>
+          </Button>
         </div>
       </form>
     </aside>

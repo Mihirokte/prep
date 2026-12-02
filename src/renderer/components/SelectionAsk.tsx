@@ -2,6 +2,7 @@ import { type KeyboardEvent, type RefObject, useCallback, useEffect, useRef, use
 import type { AgentResult, AskContext, MemoryDelta, TranscriptEntry } from '../../shared/api'
 import type { Change } from '../../shared/ops'
 import { Button } from '../ui/button'
+import { IconClose, IconSpark } from '../ui/icons'
 import { ChangeRow, Remembered } from './Assistant'
 import Markdown from './Markdown'
 import { pixelText } from './pixelText'
@@ -200,8 +201,9 @@ export default function SelectionAsk({ root, hash }: { root: RefObject<HTMLEleme
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => setOpen(true)}
         style={{ left: Math.min(anchor.x + 4, maxX - 64), top: anchor.bottom + 6 }}
-        className="notch fixed z-50 inline-flex h-8 items-center bg-fill px-3 text-[14px] text-white rounded-md transition-colors hover:bg-[var(--fill-hover)]"
+        className="lift fixed z-50 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[14px] leading-5 font-medium text-primary-foreground transition-colors duration-[var(--dur-1)] hover:bg-[var(--accent-fill-hover)]"
       >
+        <IconSpark className="size-3.5" />
         Ask
       </button>
     )
@@ -218,28 +220,29 @@ export default function SelectionAsk({ root, hash }: { root: RefObject<HTMLEleme
         }
       }}
       style={{ left, width: PANEL_W, ...(below ? { top: anchor.bottom + 8 } : { bottom: vh - anchor.top + 8 }) }}
-      className="panel cast-sm fixed z-50 flex max-h-[min(560px,70vh)] flex-col bg-paper"
+      className="lift fixed z-50 flex max-h-[min(560px,70vh)] flex-col overflow-hidden rounded-[var(--r-xl)] border border-hair bg-surface"
     >
-      <div className="flex shrink-0 items-center gap-2 border-b border-hair py-2 pl-4 pr-2">
-        <p className="label flex-1 !text-ink">Ask about this</p>
+      <div className="flex shrink-0 items-center gap-2 border-b border-hair py-1.5 pl-4 pr-1.5">
+        <IconSpark className="size-4 shrink-0 text-brand" />
+        <p className="flex-1 font-medium text-ink">Ask about this</p>
         <button type="button" className="tool" onClick={close} aria-label="Close">
-          Close
+          <IconClose />
         </button>
       </div>
 
       <div ref={logRef} className="min-h-0 flex-1 overflow-y-auto px-4 py-3" aria-live="polite">
-        <blockquote className="m-0 line-clamp-3 border-l-2 border-ink pl-3 text-ink-2">{pixelText(quote)}</blockquote>
+        <blockquote className="m-0 line-clamp-3 rounded-[var(--r-sm)] bg-sunken px-3 py-2 text-ink-2">{pixelText(quote)}</blockquote>
         <div className="mt-3 flex flex-col gap-3">
           {turns.map((t, i) => {
             if (t.kind === 'user')
               return (
-                <p key={i} className="notch ml-8 self-end whitespace-pre-wrap border border-hair-strong bg-surface px-3 py-2">
+                <p key={i} className="ml-8 self-end whitespace-pre-wrap rounded-[var(--r-lg)] rounded-br-[var(--r-xs)] border border-hair bg-sunken px-3 py-2">
                   {t.text}
                 </p>
               )
             if (t.kind === 'error')
               return (
-                <p key={i} className="notch whitespace-pre-wrap border border-brand px-3 py-2">
+                <p key={i} className="whitespace-pre-wrap rounded-[var(--r-md)] border border-hair bg-[var(--accent-tint)] px-3 py-2 text-ink">
                   <span className="sr-only">Error: </span>
                   {t.text}
                 </p>
@@ -316,10 +319,10 @@ export default function SelectionAsk({ root, hash }: { root: RefObject<HTMLEleme
           onKeyDown={onKeyDown}
           placeholder="Ask a question, or say what to change"
           rows={2}
-          className="field-sizing-content max-h-32 min-h-14 w-full resize-none border border-hair-strong bg-transparent px-3 py-2 leading-7 outline-none placeholder:text-ink-2 focus:border-ink"
+          className="field-sizing-content max-h-32 min-h-14 w-full resize-none rounded-[var(--r-sm)] border border-hair-strong bg-surface px-3 py-2 leading-6 outline-none transition-colors duration-[var(--dur-1)] placeholder:text-ink-2 focus:border-brand"
         />
         <div className="mt-2 flex items-center gap-3">
-          <p className="label flex-1">Enter sends. Shift+Enter adds a line.</p>
+          <p className="caption flex-1">Enter sends. Shift+Enter adds a line.</p>
           <Button type="submit" size="sm" disabled={busy || !text.trim()}>
             Send
           </Button>

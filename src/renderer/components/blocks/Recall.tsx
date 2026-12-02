@@ -64,9 +64,9 @@ export function CardFace({
   footnote?: ReactNode
 }) {
   return (
-    <div className="cast-sm">
-      <div className="panel px-8 py-6">
-        <p className=" font-semibold text-[20px] leading-snug">{q}</p>
+    <div>
+      <div className="panel px-6 py-5 sm:px-8 sm:py-6">
+        <p className="text-[20px] leading-7 font-semibold tracking-[-0.015em]">{q}</p>
         {open ? (
           <div className="rise mt-6 border-t border-hair pt-6">
             <p>{a}</p>
@@ -145,7 +145,7 @@ export function RecallDeck({ pairs }: { pairs: RecallPair[] }) {
             aria-selected={k === i}
             aria-label={`Card ${k + 1}`}
             onClick={() => setI(k)}
-            className={`h-2 w-6 border border-ink ${k === i ? 'bg-fill border-fill' : 'bg-transparent hover:border-brand'}`}
+            className={`h-1.5 rounded-full transition-[width,background-color] duration-[var(--dur-2)] ${k === i ? 'w-6 bg-ink' : 'w-3 bg-[var(--line-strong)] hover:bg-ink-2'}`}
           />
         ))}
       </div>

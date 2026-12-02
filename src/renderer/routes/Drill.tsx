@@ -9,6 +9,7 @@ import VizPlayer from '../viz/VizPlayer'
 import { sceneForPattern } from '../viz'
 import { Difficulty, ProblemNotes, ProblemStatusBar, StatusDot } from '../components/ui'
 import { NotFound, BackLink } from '../components/nav'
+import { IconBack, IconForward } from '../ui/icons'
 import { PatternChips } from './Patterns'
 import { Button } from '../ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
@@ -110,7 +111,7 @@ function HintLadder({ topic, patterns }: { topic?: string; patterns: Pattern[] }
             <p className="label mb-2 text-ink">
               {i + 1}. {h.title}
             </p>
-            <div className="[&_li]:relative [&_li]:pl-5 [&_li]:before:absolute [&_li]:before:left-1 [&_li]:before:top-3 [&_li]:before:size-1 [&_li]:before:bg-ink">{h.body}</div>
+            <div className="[&_li]:relative [&_li]:pl-5 [&_li]:before:absolute [&_li]:before:left-1 [&_li]:before:top-3 [&_li]:before:size-1.5 [&_li]:before:rounded-full [&_li]:before:bg-ink-2">{h.body}</div>
           </div>
         ))}
       </div>
@@ -153,14 +154,14 @@ function ApproachTab({ problem, patterns }: { problem: Problem; patterns: Patter
       {p?.template && (
         <section>
           <p className="label mb-3">Template</p>
-          <pre className="notch overflow-x-auto border border-hair-strong bg-surface p-4 text-[16px] leading-6">{p.template}</pre>
+          <pre className="overflow-x-auto rounded-[var(--r-md)] border border-hair bg-sunken p-4 text-[14px] leading-6">{p.template}</pre>
         </section>
       )}
       {problem.reference_solution && (
         <section>
           <p className="label mb-3">Reference solution</p>
           {reveal ? (
-            <pre className="notch rise overflow-x-auto border border-hair-strong bg-surface p-4 text-[16px] leading-6">{problem.reference_solution}</pre>
+            <pre className="rise overflow-x-auto rounded-[var(--r-md)] border border-hair bg-sunken p-4 text-[14px] leading-6">{problem.reference_solution}</pre>
           ) : (
             <Button variant="outline" onClick={() => setReveal(true)}>
               Reveal solution
@@ -309,11 +310,15 @@ function ProblemView({ drill, problem }: { drill: Drill; problem: Problem }) {
   const nav = (d: Drill | null, label: string) =>
     d ? (
       <a href={`#/drill/${d.id}`} className="tool no-underline" aria-label={`${label}: ${d.title}`} title={`${label}: ${d.title}`}>
+        {label === 'Previous' && <IconBack />}
         {label}
+        {label === 'Next' && <IconForward />}
       </a>
     ) : (
       <span className="tool" aria-disabled="true">
+        {label === 'Previous' && <IconBack />}
         {label}
+        {label === 'Next' && <IconForward />}
       </span>
     )
 
@@ -323,7 +328,7 @@ function ProblemView({ drill, problem }: { drill: Drill; problem: Problem }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* navigation bar: moving between problems, and the clock for this one */}
-      <div className="flex h-12 shrink-0 items-center gap-2 border-b border-hair px-3 sm:gap-6">
+      <div className="flex h-11 shrink-0 items-center gap-2 border-b border-hair px-3 sm:gap-4">
         <button type="button" className="tool" onClick={() => setPicker(true)}>
           Problems
         </button>
@@ -374,7 +379,7 @@ function ProblemView({ drill, problem }: { drill: Drill; problem: Problem }) {
               <div className="flex flex-col gap-8 py-4">
                 <Markdown body={problem.description_md} scope={`p-${problem.id}`} />
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="chip !border-0 !pl-0">{drill.topic}</span>
+                  <span className="label mr-2">{drill.topic}</span>
                   <PatternChips problemId={drill.id} />
                 </div>
                 <HintLadder topic={drill.topic} patterns={patterns} />
@@ -420,17 +425,17 @@ function ProblemView({ drill, problem }: { drill: Drill; problem: Problem }) {
           }}
           className="group relative hidden w-3 shrink-0 cursor-col-resize lg:block"
         >
-          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-hair-strong group-hover:w-[3px] group-hover:bg-[var(--fill-hover)]" />
+          <span className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-hair-strong group-hover:w-[3px] group-hover:bg-brand" />
         </div>
 
         {isWebClient ? (
           <section aria-label="Your code" className="shrink-0 border-t border-hair-strong px-4 pb-10 pt-4 sm:px-6">
             <p className="label text-ink">Your code (read only)</p>
-            <pre className="mt-3 max-h-[60vh] overflow-auto rounded-md border border-hair bg-surface p-3 text-[13px] leading-5">{savedCode ?? problem.starter_code}</pre>
+            <pre className="mt-3 max-h-[60vh] overflow-auto rounded-[var(--r-md)] border border-hair bg-sunken p-3 text-[12px] leading-5">{savedCode ?? problem.starter_code}</pre>
             <p className="mt-3 text-ink-2">Writing, running tests and tutor review happen on the Mac. Your status and notes sync both ways.</p>
           </section>
         ) : (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-hair pt-0 lg:border-l-0">
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-hair bg-surface pt-0 lg:border-l-0">
           <div className="flex h-11 shrink-0 items-center gap-3 border-b border-hair px-4">
             <span className="label text-ink">Pseudocode or Python</span>
             <span className="flex-1" />
@@ -462,7 +467,7 @@ function ProblemView({ drill, problem }: { drill: Drill; problem: Problem }) {
               }}
             />
           </div>
-          <div className="h-28 shrink-0 overflow-y-auto border-t border-hair-strong px-5 py-3" aria-live="polite">
+          <div className="h-28 shrink-0 overflow-y-auto border-t border-hair bg-sunken px-5 py-3" aria-live="polite">
             {outcome ? (
               <p className={cn(outcome.status === 'ok' ? 'text-ink' : 'text-danger')}>
                 {outcome.status === 'ok' ? outcome.message : outcome.status === 'timeout' ? 'Timed out. The runtime restarted.' : outcome.message}
@@ -504,7 +509,7 @@ function DrillView({ drill }: { drill: Drill }) {
   }, [m.courses, drill.id])
   return (
     <div className="prose-col flex flex-col gap-10 pt-2">
-      <p className="notch whitespace-pre-wrap border border-hair-strong bg-surface px-7 py-6 text-[16px] leading-7">{pixelText(drill.prompt)}</p>
+      <p className="whitespace-pre-wrap rounded-[var(--r-lg)] border border-hair bg-surface px-6 py-5 text-[16px] leading-7">{pixelText(drill.prompt)}</p>
       <ProblemStatusBar id={drill.id} />
       {prep.length > 0 && (
         <section>
@@ -524,7 +529,7 @@ function DrillView({ drill }: { drill: Drill }) {
         <ProblemNotes id={drill.id} />
       </section>
       {drill.solution && (
-        <Accordion type="single" collapsible className="border-y-2 border-ink">
+        <Accordion type="single" collapsible className="overflow-hidden rounded-[var(--r-lg)] border border-hair bg-surface">
           <AccordionItem value="sol" className="border-b-0">
             <AccordionTrigger>Show solution</AccordionTrigger>
             <AccordionContent className="pt-4">
@@ -558,7 +563,7 @@ export function DrillPage({ id }: { id: string }) {
         : { href: '#/', label: 'Overview' }
   const similar = m.relatedProblems(id, 6)
   return (
-    <div className="relative h-full overflow-y-auto px-4 pb-24 pt-2 sm:px-8 md:px-12">
+    <div className="relative h-full overflow-y-auto px-4 pb-24 pt-8 sm:px-8 md:px-12">
       <div className="mx-auto max-w-[640px]">
         <BackLink href={back.href}>{back.label}</BackLink>
         <div className="mb-6 flex flex-wrap items-baseline gap-x-6 gap-y-2">

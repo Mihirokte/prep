@@ -3,6 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 export type Theme = 'night' | 'day'
 
 const KEY = 'prep.theme'
+const NIGHT_PAPER = '#111114'
+const DAY_PAPER = '#F4F1EC'
 
 const read = (): Theme => (localStorage.getItem(KEY) === 'day' ? 'day' : 'night')
 
@@ -15,6 +17,8 @@ export function applyTheme(theme: Theme, animate = false) {
   }
   root.classList.toggle('dark', theme === 'night')
   root.style.colorScheme = theme === 'night' ? 'dark' : 'light'
+  // The phone's status bar and the window background follow the paper colour.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'night' ? NIGHT_PAPER : DAY_PAPER)
 }
 
 /** Set before first paint so the window never flashes the wrong theme. */

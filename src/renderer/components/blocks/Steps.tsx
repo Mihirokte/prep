@@ -59,8 +59,8 @@ export default function StepsBlock({ rows }: { rows: StepRow[] }) {
                 />
               )}
               <span
-                className={`z-10 flex size-12 items-center justify-center border-2 bg-paper text-[14px] transition-[border-color,color] duration-300 ${
-                  current ? 'border-brand text-brand' : on ? 'border-ink text-ink' : 'border-edge text-ink-2'
+                className={`z-10 flex size-12 items-center justify-center rounded-full border bg-surface text-[14px] font-medium transition-[border-color,color] duration-300 ${
+                  current ? 'border-brand text-brand' : on ? 'border-ink text-ink' : 'border-hair-strong text-ink-2'
                 }`}
               >
                 {ids[i]}

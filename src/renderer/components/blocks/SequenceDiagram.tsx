@@ -115,7 +115,7 @@ export default function SequenceDiagram({ chart }: { chart: string }) {
             {actors.map((a) => (
               <g key={a}>
                 <line x1={lay.lifeX(a)} y1={HEAD_H} x2={lay.lifeX(a)} y2={lay.height - 8} stroke="var(--hair-strong)" strokeDasharray="2 4" />
-                <rect x={lay.lifeX(a) - lay.colW / 2 + 8} y={6} width={lay.colW - 16} height={30} fill="var(--surface)" stroke="var(--ink)" strokeWidth={2} />
+                <rect x={lay.lifeX(a) - lay.colW / 2 + 8} y={6} width={lay.colW - 16} height={30} rx={8} fill="var(--surface)" stroke="var(--edge)" strokeWidth={1.25} />
                 <text x={lay.lifeX(a)} y={26} textAnchor="middle" fontSize={16}>
                   {wrapText(a, lay.colW - 28)[0]}
                 </text>
@@ -133,7 +133,7 @@ export default function SequenceDiagram({ chart }: { chart: string }) {
                 const w = Math.min(lay.colW * 1.6, Math.max(...r.lines.map((l) => l.length * 8)) + 24)
                 return (
                   <g key={i} opacity={opacity} style={{ transition: 'opacity .3s' }}>
-                    <rect x={x1 - w / 2} y={r.y} width={w} height={r.h - 4} fill="var(--paper)" stroke="var(--ink)" strokeWidth={1} strokeDasharray="3 3" />
+                    <rect x={x1 - w / 2} y={r.y} width={w} height={r.h - 4} rx={6} fill="var(--paper)" stroke="var(--edge)" strokeWidth={1} strokeDasharray="3 3" />
                     {r.lines.map((ln, k) => (
                       <text key={k} x={x1} y={r.y + 18 + k * LH - 2} textAnchor="middle" fontSize={16}>
                         {ln}

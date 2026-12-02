@@ -6,6 +6,7 @@ import { rateRecall, type RecallCard } from '../store/progressSlice'
 import { CardFace, cardId, parseRecall } from '../components/blocks/Recall'
 import { Button } from '../ui/button'
 import { pixelText } from '../components/pixelText'
+import { EmptyState, StatGrid, StatTile } from '../ui/layout'
 
 interface Card {
   id: string
@@ -86,25 +87,25 @@ export function ReviewPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl pt-10">
+    <div className="mx-auto max-w-3xl pt-8">
       <h1>Review</h1>
+      <p className="label mt-2">Cards from the lessons you have read. Each one comes back later the more often you get it right.</p>
 
-      {/* Key figures are M (24): important, but never as big as the title. */}
-      <dl className="mt-10 grid grid-cols-2 gap-x-8 gap-y-6 border-y border-hair py-6 sm:grid-cols-4">
-        {[
-          ['Available', available],
-          ['Started', seen],
-          ['Due', dueNow],
-          ['Learned', learned],
-        ].map(([k, v]) => (
-          <div key={k} className="flex flex-col gap-1">
-            <dt className="label">{k}</dt>
-            <dd className="num font-semibold text-[20px] leading-none">{v}</dd>
-          </div>
+      {/* Key figures are 20px: important, but never as big as the title. */}
+      <StatGrid className="mt-8">
+        {(
+          [
+            ['Available', available],
+            ['Started', seen],
+            ['Due', dueNow],
+            ['Learned', learned],
+          ] as const
+        ).map(([k, v]) => (
+          <StatTile key={k} label={k} value={v} />
         ))}
-      </dl>
+      </StatGrid>
 
-      <div className="mt-12">
+      <div className="mt-10">
         {card ? (
           <section aria-label="Review card">
             <div className="mb-2 flex items-center justify-between gap-4">
@@ -131,14 +132,11 @@ export function ReviewPage() {
             />
           </section>
         ) : (
-          <section className="border-y border-hair py-10">
-            <p className=" font-semibold text-[20px] leading-none">{queue.length === 0 ? 'Nothing due' : 'Session complete'}</p>
-            <p className="mt-4 text-ink-2">
-              {queue.length === 0
-                ? 'Every card is scheduled for later. Cards appear here after you reveal them at the end of a lesson.'
-                : `${done} card${done === 1 ? '' : 's'} reviewed. Cards come back after 1, 3, 7, 16 and 35 days as you get them right.`}
-            </p>
-          </section>
+          <EmptyState title={queue.length === 0 ? 'Nothing due' : 'Session complete'}>
+            {queue.length === 0
+              ? 'Every card is scheduled for later. Cards appear here after you reveal them at the end of a lesson.'
+              : `${done} card${done === 1 ? '' : 's'} reviewed. Cards come back after 1, 3, 7, 16 and 35 days as you get them right.`}
+          </EmptyState>
         )}
       </div>
     </div>

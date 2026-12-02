@@ -86,7 +86,7 @@ export function Difficulty({ value, className }: { value: string; className?: st
     <span className={cn('label inline-flex items-center gap-2 whitespace-nowrap', className)}>
       <span className="inline-flex gap-1" aria-hidden="true">
         {[1, 2, 3].map((k) => (
-          <span key={k} className={cn('size-[6px] border border-ink-2', k <= n && 'bg-ink-2')} />
+          <span key={k} className={cn('h-2.5 w-1 rounded-full bg-[var(--line-strong)]', k <= n && 'bg-ink-2')} />
         ))}
       </span>
       {value}

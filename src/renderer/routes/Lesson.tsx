@@ -53,7 +53,7 @@ export function LessonPage({ courseKey, lessonId }: { courseKey: string; lessonI
       let cur = ''
       for (const s of sections) {
         const el = document.getElementById(s.id)
-        if (el && el.getBoundingClientRect().top - scroller.getBoundingClientRect().top < 120) cur = s.id
+        if (el && el.getBoundingClientRect().top - scroller.getBoundingClientRect().top < 160) cur = s.id
       }
       setActive(cur)
     }
@@ -77,9 +77,10 @@ export function LessonPage({ courseKey, lessonId }: { courseKey: string; lessonI
     // one unit; without the outline the column is centered on its own.
     // The rail sits beside the column only when the pane (not the window) has
     // room: with the assistant open the pane is 420px narrower.
-    <div ref={root} className={cn('mx-auto grid max-w-[640px] gap-x-16 pt-2', sections.length > 1 && '@min-[904px]:w-fit @min-[904px]:max-w-none @min-[904px]:grid-cols-[640px_200px]')}>
-      <div aria-hidden="true" className="pointer-events-none sticky top-0 z-20 col-span-full -mt-2 mb-4 h-[2px]">
-        <div className="h-full bg-fill transition-[width] duration-150" style={{ width: `${pct}%` }} />
+    <div ref={root} className={cn('mx-auto grid max-w-[640px] gap-x-16', sections.length > 1 && '@min-[904px]:w-fit @min-[904px]:max-w-none @min-[904px]:grid-cols-[640px_200px]')}>
+      {/* Reading progress: a 2px accent rule just under the floating toolbar. */}
+      <div aria-hidden="true" className="pointer-events-none sticky top-[var(--chrome-h)] z-20 col-span-full mb-8 h-[2px]">
+        <div className="h-full rounded-full bg-brand transition-[width] duration-150" style={{ width: `${pct}%` }} />
       </div>
       <article className="min-w-0">
         <BackLink href={`#/study/${course.key}`}>
@@ -172,8 +173,8 @@ export function LessonPage({ courseKey, lessonId }: { courseKey: string; lessonI
       </article>
 
       {sections.length > 1 && (
-        <aside className="sticky top-6 hidden h-fit @min-[904px]:block" aria-label="In this lesson">
-          <p className="label mb-3">On this page</p>
+        <aside className="sticky top-[calc(var(--chrome-h)+32px)] hidden h-fit @min-[904px]:block" aria-label="In this lesson">
+          <p className="caption mb-3 font-medium">On this page</p>
           <ol className="border-l border-hair">
             {sections.map((s) => (
               <li key={s.id}>
@@ -183,11 +184,11 @@ export function LessonPage({ courseKey, lessonId }: { courseKey: string; lessonI
                     e.preventDefault()
                     const el = document.getElementById(s.id)
                     const sc = root.current?.closest<HTMLElement>('[data-scroll]')
-                    if (el && sc) sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 16, behavior: 'smooth' })
+                    if (el && sc) sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 72, behavior: 'smooth' })
                   }}
                   className={cn(
-                    '-ml-px block border-l-2 py-1.5 pl-4 text-[16px] leading-5 no-underline',
-                    active === s.id ? 'border-ink text-ink' : 'border-transparent text-ink-2 hover:text-brand',
+                    '-ml-px block border-l-2 py-1.5 pl-4 text-[14px] leading-5 no-underline transition-colors duration-[var(--dur-1)]',
+                    active === s.id ? 'border-brand text-ink' : 'border-transparent text-ink-2 hover:text-ink',
                   )}
                 >
                   {s.text}

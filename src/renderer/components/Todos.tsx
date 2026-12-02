@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTodos } from '../useSync'
 import { Button } from '../ui/button'
+import { IconClose } from '../ui/icons'
 import { cn } from '../lib/utils'
 
 /** The phone's to-do list: a full-screen sheet opened from the toolbar. It
@@ -37,7 +38,7 @@ export default function Todos({ open, onClose }: { open: boolean; onClose: () =>
           </Button>
         )}
         <button type="button" className="tool" onClick={onClose} aria-label="Close">
-          Close
+          <IconClose />
         </button>
       </div>
 
@@ -52,7 +53,7 @@ export default function Todos({ open, onClose }: { open: boolean; onClose: () =>
         <label htmlFor="todo-input" className="sr-only">
           New to-do
         </label>
-        <div className="panel flex items-center gap-2 p-2 pl-3">
+        <div className="flex items-center gap-2 rounded-[var(--r-lg)] border border-hair-strong bg-surface p-1.5 pl-3 transition-colors duration-[var(--dur-1)] focus-within:border-brand">
           <input
             ref={input}
             id="todo-input"
@@ -76,7 +77,7 @@ export default function Todos({ open, onClose }: { open: boolean; onClose: () =>
           {[...open1, ...done].map((t) => (
             <li key={t.id} className="flex items-center gap-1 border-b border-hair last:border-b-0">
               <label className="flex min-h-12 min-w-0 flex-1 items-center gap-3 py-2">
-                <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} className="size-5 shrink-0 accent-[var(--fill)]" />
+                <input type="checkbox" checked={t.done} onChange={() => toggle(t.id)} className="size-5 shrink-0 accent-[var(--accent-fill)]" />
                 <span className={cn('min-w-0 break-words', t.done && 'text-ink-2 line-through')}>{t.text}</span>
               </label>
               <button type="button" className="tool" onClick={() => remove(t.id)} aria-label={`Delete: ${t.text}`}>

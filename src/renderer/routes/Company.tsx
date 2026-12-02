@@ -1,4 +1,5 @@
 import { useModel } from '../model/context'
+import { StatusChip } from '../ui/layout'
 import { NotFound, BackLink } from '../components/nav'
 import type { AskedQuestion, Company, RoundPattern } from '../../shared/types'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
@@ -28,7 +29,7 @@ function PatternChips({ keys }: { keys: string[] }) {
 export function CompanyIndex() {
   const { companies } = useModel()
   return (
-    <div className="mx-auto max-w-3xl pt-10">
+    <div className="mx-auto max-w-3xl pt-8">
       <h1>Companies</h1>
       <div className="list mt-10">
         {companies.map((c) => {
@@ -68,7 +69,7 @@ function QuestionEntry({ item, n }: { item: AskedQuestion; n: number }) {
                     <p className="label mb-2">Variants they could ask</p>
                     <ul className="max-w-[70ch]">
                       {item.related.map((r) => (
-                        <li key={r} className="relative my-2 pl-6 before:absolute before:left-1 before:top-3 before:size-1 before:bg-ink">
+                        <li key={r} className="relative my-2 pl-6 before:absolute before:left-1 before:top-3 before:size-1.5 before:rounded-full before:bg-ink-2">
                           {pixelText(r)}
                         </li>
                       ))}
@@ -98,7 +99,7 @@ function RoundPatternRow({ item }: { item: RoundPattern }) {
             {pixelText(pat.name)}
           </a>
         </h3>
-        <span className={reported ? 'chip !bg-fill !text-white !border-fill' : 'chip'}>{reported ? 'From a reported question' : 'From the reported topics'}</span>
+        <StatusChip tone={reported ? 'accent' : 'neutral'}>{reported ? 'From a reported question' : 'From the reported topics'}</StatusChip>
         <span className="label num ml-auto">{pat.problemIds.length} drills</span>
       </div>
       <p className="mt-3 max-w-[70ch]">{pixelText(pat.essence)}</p>
@@ -114,7 +115,7 @@ export function CompanyPage({ companyKey }: { companyKey: string }) {
   const variantCount = c.questions.reduce((n, g) => n + g.questions.reduce((m, q) => m + (q.related?.length ?? 0), 0), 0)
 
   return (
-    <div className="mx-auto max-w-3xl pt-2">
+    <div className="mx-auto max-w-3xl pt-8">
       <BackLink href="#/companies">Companies</BackLink>
       <h1>{pixelText(c.name)}</h1>
       <p className="mt-4 max-w-[66ch] text-ink-2">{pixelText(c.descriptor)}</p>
@@ -182,7 +183,7 @@ export function CompanyPage({ companyKey }: { companyKey: string }) {
         <TabsContent value="notes">
           <ul className="max-w-[66ch]">
             {c.specialNotes.map((n) => (
-              <li key={n} className="relative my-3 pl-6 before:absolute before:left-1 before:top-3 before:size-1 before:bg-ink">
+              <li key={n} className="relative my-3 pl-6 before:absolute before:left-1 before:top-3 before:size-1.5 before:rounded-full before:bg-ink-2">
                 {pixelText(n)}
               </li>
             ))}

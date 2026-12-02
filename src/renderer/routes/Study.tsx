@@ -17,7 +17,7 @@ export function CoursePage({ courseKey }: { courseKey: string }) {
   const minutes = all.reduce((n, l) => n + l.minutes, 0)
 
   return (
-    <div className="mx-auto max-w-3xl pt-10">
+    <div className="mx-auto max-w-3xl pt-8">
       <h1>{course.label}</h1>
       <p className="label mt-4">
         {readAll}/{all.length} lessons read, about {Math.round(minutes / 6) / 10} h

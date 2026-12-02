@@ -108,7 +108,7 @@ export function DsaList() {
   const dirty = f.q || f.diff !== 'all' || f.status !== 'all'
 
   return (
-    <div className="pt-10">
+    <div className="pt-8">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
           <h1>DSA</h1>

@@ -9,10 +9,10 @@ interface Props {
   onChange: (code: string) => void
 }
 
-// The editor is drawn from the same tokens as the rest of the app: pixel face,
-// paper and ink, and no second hue. Structure comes from weight and tone:
-// keywords and definitions in bold ink, strings and numbers in secondary ink,
-// comments quieter still.
+// The editor is drawn from the design tokens: the system mono, paper and ink,
+// and two quiet syntax hues (--code-string, --code-number). Structure comes
+// mostly from weight: keywords and definitions in semibold ink, comments in
+// secondary ink.
 const theme = EditorView.theme({
   '&': { backgroundColor: 'transparent', color: 'var(--ink)', height: '100%' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', overflow: 'auto', lineHeight: '24px' },
@@ -20,31 +20,32 @@ const theme = EditorView.theme({
   '.cm-line': { padding: '0 20px' },
   '.cm-gutters': { backgroundColor: 'transparent', color: 'var(--ink-2)', border: 'none', borderRight: '1px solid var(--hair)' },
   '.cm-gutterElement': { padding: '0 12px 0 16px' },
-  '.cm-activeLine': { backgroundColor: 'var(--wash)' },
+  '.cm-activeLine': { backgroundColor: 'var(--bg-hover)' },
   '.cm-activeLineGutter': { backgroundColor: 'transparent', color: 'var(--ink)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--accent)', borderLeftWidth: '2px' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground, .cm-selectionBackground, ::selection': {
-    backgroundColor: 'var(--hair-strong)',
+    backgroundColor: 'var(--selection)',
   },
-  '.cm-selectionMatch': { backgroundColor: 'var(--wash)' },
+  '.cm-selectionMatch': { backgroundColor: 'var(--bg-hover)' },
   '&.cm-focused .cm-matchingBracket': { backgroundColor: 'transparent', outline: '1px solid var(--accent)' },
-  '.cm-foldPlaceholder': { backgroundColor: 'var(--wash)', border: 'none', color: 'var(--ink-2)' },
+  '.cm-foldPlaceholder': { backgroundColor: 'var(--bg-hover)', border: 'none', color: 'var(--ink-2)' },
   // No icons: code folding chevrons and autocomplete type badges are hidden.
   '.cm-foldGutter': { display: 'none !important' },
   '.cm-completionIcon': { display: 'none !important' },
-  '.cm-tooltip': { backgroundColor: 'var(--surface)', border: '2px solid var(--ink)', borderRadius: '0' },
-  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--wash)', color: 'var(--accent)' },
+  '.cm-tooltip': { backgroundColor: 'var(--bg-raised)', border: '1px solid var(--line-strong)', borderRadius: '8px', overflow: 'hidden' },
+  '.cm-tooltip-autocomplete > ul > li': { padding: '2px 10px' },
+  '.cm-tooltip-autocomplete > ul > li[aria-selected]': { backgroundColor: 'var(--bg-active)', color: 'var(--text)' },
   '.cm-panels': { backgroundColor: 'var(--surface)', color: 'var(--ink)' },
   '.cm-searchMatch': { backgroundColor: 'var(--hair-strong)' },
   '.cm-searchMatch.cm-searchMatch-selected': { backgroundColor: 'var(--hair-strong)', outline: '1px solid var(--accent)' },
 })
 
 const highlight = HighlightStyle.define([
-  { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.moduleKeyword], color: 'var(--ink)', fontWeight: '700' },
-  { tag: [t.string, t.special(t.string), t.docString], color: 'var(--ink-2)' },
-  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--ink-2)' },
-  { tag: [t.number, t.integer, t.float, t.bool, t.null, t.atom], color: 'var(--ink-2)', textDecoration: 'underline dotted' },
-  { tag: [t.definition(t.variableName), t.function(t.definition(t.variableName)), t.definition(t.className)], color: 'var(--ink)', fontWeight: '700' },
+  { tag: [t.keyword, t.controlKeyword, t.operatorKeyword, t.definitionKeyword, t.moduleKeyword], color: 'var(--ink)', fontWeight: '600' },
+  { tag: [t.string, t.special(t.string), t.docString], color: 'var(--code-string)' },
+  { tag: [t.comment, t.lineComment, t.blockComment], color: 'var(--ink-2)', fontStyle: 'italic' },
+  { tag: [t.number, t.integer, t.float, t.bool, t.null, t.atom], color: 'var(--code-number)' },
+  { tag: [t.definition(t.variableName), t.function(t.definition(t.variableName)), t.definition(t.className)], color: 'var(--ink)', fontWeight: '600' },
   { tag: [t.function(t.variableName), t.className, t.typeName], color: 'var(--ink)' },
   { tag: [t.standard(t.variableName), t.standard(t.function(t.variableName))], color: 'var(--ink-2)' },
   { tag: [t.propertyName, t.attributeName], color: 'var(--ink)' },

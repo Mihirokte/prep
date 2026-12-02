@@ -303,7 +303,7 @@ function toRect(p: Placed, dir: 'LR' | 'TB') {
 }
 
 function NodeShape({ kind, x, y, w, h }: { kind: Kind; x: number; y: number; w: number; h: number }) {
-  const base = { x, y, width: w, height: h, strokeWidth: 2, stroke: 'var(--ink)' }
+  const base = { x, y, width: w, height: h, rx: 8, strokeWidth: 1.25, stroke: 'var(--edge)' }
   switch (kind) {
     case 'actor':
       return <rect {...base} fill="var(--paper)" strokeDasharray="4 4" />
@@ -311,27 +311,27 @@ function NodeShape({ kind, x, y, w, h }: { kind: Kind; x: number; y: number; w: 
       return (
         <g>
           <rect {...base} fill="var(--surface)" />
-          <rect x={x + 5} y={y + 5} width={w - 10} height={h - 10} fill="none" stroke="var(--hair-strong)" strokeWidth={1} />
+          <rect x={x + 5} y={y + 5} width={w - 10} height={h - 10} rx={5} fill="none" stroke="var(--hair-strong)" strokeWidth={1} />
         </g>
       )
     case 'store':
       return (
         <g>
           <rect {...base} fill="var(--surface)" />
-          <path d={`M${x} ${y + 7}H${x + w}M${x} ${y + h - 7}H${x + w}`} stroke="var(--ink)" strokeWidth={1} />
+          <path d={`M${x} ${y + 7}H${x + w}M${x} ${y + h - 7}H${x + w}`} stroke="var(--edge)" strokeWidth={1} />
         </g>
       )
     case 'tool':
       return (
         <g>
           <rect {...base} fill="var(--surface)" />
-          <rect x={x} y={y} width={10} height={10} fill="var(--ink)" />
+          <rect x={x + 6} y={y + 6} width={6} height={6} rx={3} fill="var(--accent)" />
         </g>
       )
     case 'gate': {
       const c = 8
       const pts = `${x + c},${y} ${x + w - c},${y} ${x + w},${y + c} ${x + w},${y + h - c} ${x + w - c},${y + h} ${x + c},${y + h} ${x},${y + h - c} ${x},${y + c}`
-      return <polygon points={pts} fill="var(--surface)" stroke="var(--ink)" strokeWidth={2} />
+      return <polygon points={pts} fill="var(--surface)" stroke="var(--edge)" strokeWidth={1.25} strokeLinejoin="round" />
     }
     default:
       return <rect {...base} fill="var(--surface)" />
@@ -422,7 +422,7 @@ export default function FlowDiagram({ spec, fallback }: { spec: FlowSpec; fallba
               return (
                 <g key={p.node.id}>
                   <NodeShape kind={p.node.kind} x={r.x} y={r.y} w={r.w} h={r.h} />
-                  {isEnd && <rect x={r.x - 4} y={r.y - 4} width={r.w + 8} height={r.h + 8} fill="none" stroke="var(--accent)" strokeWidth={1} strokeDasharray="2 2" />}
+                  {isEnd && <rect x={r.x - 4} y={r.y - 4} width={r.w + 8} height={r.h + 8} rx={11} fill="none" stroke="var(--accent)" strokeWidth={1} strokeDasharray="2 3" />}
                   {p.lines.map((ln, k) => (
                     <text key={k} x={r.x + r.w / 2} y={top + k * lineH - 4} textAnchor="middle" fontSize={16}>
                       {ln}

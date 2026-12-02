@@ -8,7 +8,7 @@ function Command({ className, ...props }: React.ComponentProps<typeof CommandPri
   return <CommandPrimitive data-slot="command" className={cn('flex h-full w-full flex-col overflow-hidden text-ink', className)} {...props} />
 }
 
-/** The palette: a frosted sheet near the top of the window. */
+/** The palette: a raised sheet near the top of the window. */
 function CommandDialog({
   title = 'Search',
   description = 'Jump to anything',
@@ -24,7 +24,7 @@ function CommandDialog({
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description}</DialogDescription>
       </DialogHeader>
-      <DialogContent top glass className={cn('p-0', className)} showCloseButton={showCloseButton}>
+      <DialogContent top className={cn('p-0', className)} showCloseButton={showCloseButton}>
         <Command
           className={cn(
             '[&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pt-3 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:text-[12px] [&_[cmdk-group-heading]]:leading-4 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-ink-2',

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { Sidebar, Toolbar, NotFound } from './components/nav'
+import { useEffect, useRef, useState, type ComponentType } from 'react'
+import { Sidebar, Toolbar, NotFound, areaOf, type NavEntry } from './components/nav'
 import { useHashRoute } from './useHashRoute'
 import Assistant from './components/Assistant'
 import CommandPalette from './components/CommandPalette'
@@ -18,8 +18,37 @@ import Todos from './components/Todos'
 import { isWebClient } from './platform'
 import { NARROW, useMedia } from './useMedia'
 import { useProgressSync } from './useSync'
+import { EmptyState } from './ui/layout'
 
-const ROUTES: { re: RegExp; render: (m: RegExpExecArray) => React.ReactNode; wide?: boolean }[] = [
+/** The Jobs area, when its module exists (worker B's src/renderer/routes/jobs/index.tsx).
+ *  The default export renders every #/jobs route from the full hash; `nav` fills
+ *  the sidebar. Until it lands, #/jobs shows a placeholder. */
+interface JobsModule {
+  default: ComponentType<{ hash: string }>
+  nav?: NavEntry[]
+}
+const jobsModule: JobsModule | null = Object.values(import.meta.glob<JobsModule>('./routes/jobs/index.tsx', { eager: true }))[0] ?? null
+const JOBS_NAV: NavEntry[] = jobsModule?.nav ?? [{ label: 'Overview', href: '#/jobs' }]
+
+function JobsPlaceholder() {
+  return (
+    <div className="pt-8">
+      <h1>Jobs</h1>
+      <EmptyState title={isWebClient ? 'Jobs is on the Mac only' : 'The Jobs area is on its way'} className="mt-8">
+        {isWebClient
+          ? 'Open the Mac app to see runs, opportunities and applications.'
+          : 'Runs, opportunities and applications from Job Crawler will show here.'}
+      </EmptyState>
+    </div>
+  )
+}
+
+type Layout = 'column' | 'data' | 'wide'
+
+const JobsArea = jobsModule && !isWebClient ? jobsModule.default : null
+
+const ROUTES: { re: RegExp; render: (m: RegExpExecArray) => React.ReactNode; layout?: Layout }[] = [
+  { re: /^#\/jobs(\/.*)?$/, render: (m) => (JobsArea ? <JobsArea hash={m[0]} /> : <JobsPlaceholder />), layout: 'data' },
   { re: /^#\/study\/([^/]+)\/([^/]+)$/, render: (m) => <LessonPage courseKey={m[1]} lessonId={m[2]} /> },
   { re: /^#\/study\/([^/]+)$/, render: (m) => <CoursePage courseKey={m[1]} /> },
   { re: /^#\/dsa\/?$/, render: () => <DsaList /> },
@@ -28,7 +57,7 @@ const ROUTES: { re: RegExp; render: (m: RegExpExecArray) => React.ReactNode; wid
   { re: /^#\/pattern\/([^/]+)$/, render: (m) => <PatternPage patternKey={m[1]} /> },
   { re: /^#\/companies\/?$/, render: () => <CompanyIndex /> },
   { re: /^#\/company\/([^/]+)$/, render: (m) => <CompanyPage companyKey={m[1]} /> },
-  { re: /^#\/drill\/(.+)$/, render: (m) => <DrillPage id={m[1]} />, wide: true },
+  { re: /^#\/drill\/(.+)$/, render: (m) => <DrillPage id={m[1]} />, layout: 'wide' },
   { re: /^#\/?$/, render: () => <Home /> },
 ]
 
@@ -49,16 +78,6 @@ export default function App() {
   useProgressSync()
   const contentRef = useRef<HTMLDivElement>(null)
   const [theme, toggleTheme] = useTheme()
-
-  // Modals grow out of the point that opened them.
-  useEffect(() => {
-    const mark = (e: PointerEvent) => {
-      document.documentElement.style.setProperty('--ox', String(e.clientX))
-      document.documentElement.style.setProperty('--oy', String(e.clientY))
-    }
-    window.addEventListener('pointerdown', mark, true)
-    return () => window.removeEventListener('pointerdown', mark, true)
-  }, [])
 
   useEffect(() => {
     localStorage.setItem(SIDEBAR_KEY, sidebarOpen ? 'open' : 'closed')
@@ -107,15 +126,16 @@ export default function App() {
   }, [])
 
   let view: React.ReactNode = <NotFound />
-  let wide = false
+  let layout: Layout = 'column'
   for (const r of ROUTES) {
     const m = r.re.exec(hash)
     if (m) {
       view = r.render(m)
-      wide = Boolean(r.wide)
+      layout = r.layout ?? 'column'
       break
     }
   }
+  const wide = layout === 'wide'
 
   return (
     <div className="flex h-full min-h-0">
@@ -126,14 +146,15 @@ export default function App() {
             className={cn('fixed inset-y-0 left-0 z-40 transition-transform duration-200 ease-[var(--ease)]', drawerOpen ? 'translate-x-0' : '-translate-x-full')}
             {...(drawerOpen ? {} : { inert: true })}
           >
-            <Sidebar hash={hash} open />
+            <Sidebar hash={hash} open jobsNav={JOBS_NAV} />
           </div>
         </>
       ) : (
-        <Sidebar hash={hash} open={sidebarOpen} />
+        <Sidebar hash={hash} open={sidebarOpen} jobsNav={JOBS_NAV} />
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      {/* The main column: the frosted toolbar floats over the top of the pane. */}
+      <div className="relative flex min-w-0 flex-1 flex-col" data-area={areaOf(hash)}>
         <Toolbar
           sidebarOpen={narrow ? drawerOpen : sidebarOpen}
           narrow={narrow}
@@ -148,10 +169,15 @@ export default function App() {
         {/* relative: absolutely positioned descendants (screen-reader labels) are
             contained and clipped here; otherwise they extend the window's own
             scroll range and scrollIntoView shifts the whole shell. */}
-        <div ref={contentRef} data-scroll className={cn('relative min-h-0 flex-1', wide ? 'overflow-hidden' : 'overflow-y-auto')}>
+        <div ref={contentRef} data-scroll className={cn('relative min-h-0 flex-1 pt-[var(--chrome-h)]', wide ? 'overflow-hidden' : 'overflow-y-auto')}>
           {/* Balance: the column is centered in the pane, so the weight sits on
-              the pane's axis rather than piling up against the sidebar. */}
-          {wide ? <div className="h-full">{view}</div> : <div className="@container mx-auto w-full max-w-[1024px] px-4 pb-24 pt-2 sm:px-8 md:px-12">{view}</div>}
+              the pane's axis rather than piling up against the sidebar. Data
+              screens get a wider column than reading screens. */}
+          {wide ? (
+            <div className="h-full">{view}</div>
+          ) : (
+            <div className={cn('@container mx-auto w-full px-4 pb-24 sm:px-8 md:px-12', layout === 'data' ? 'max-w-[1280px]' : 'max-w-[1024px]')}>{view}</div>
+          )}
         </div>
       </div>
 
