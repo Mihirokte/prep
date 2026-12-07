@@ -17,7 +17,7 @@ minutes: 0
 
 ## The Problem
 
-A modern language-model training run reads tokens at hundreds of thousands of samples per second across dozens of workers. JSONL on disk dies at the first cold-cache page fault: the JSON parser is slow, the document boundaries are not addressable, and seeking to "sample 4,217,884" requires scanning the file. Even Parquet, which compresses well, is a poor fit because the trainer does not want columns; it wants a flat token stream with $O(1)$ random access.
+A language-model training run reads tokens continuously across many dataloader workers. JSONL on disk dies at the first cold-cache page fault: the JSON parser is slow, the document boundaries are not addressable, and seeking to "sample 4,217,884" requires scanning the file. Even Parquet, which compresses well, is a poor fit because the trainer does not want columns; it wants a flat token stream with $O(1)$ random access.
 
 HDF5 fits because it offers a chunked, resizable, integer-only dataset whose chunks are page-cache friendly at read time. The trainer asks for a slice of `tokens[3_200_000 : 3_208_192]` and HDF5 copies the requested hyperslab from the page cache into a freshly allocated NumPy array. The cost is one open file handle and a chunk-sized page-cache footprint per worker, which is negligible compared to the cost of decoding JSONL.
 
@@ -51,7 +51,7 @@ At training time each worker opens its share of HDF5 files in `swmr=True` mode a
 
 ### Sliding-window dataloader
 
-The dataloader is the only stage that knows about training-sequence length. It picks a random start index in the global token stream, reads `window_size + 1` tokens, and returns `(input, target) = (tokens[:-1], tokens[1:])`. Document boundaries are not enforced: a window may straddle two documents, with an explicit `boundary_token_id` between them so the model learns to use the separator. This is the standard packing rule; it is also the rule a beginner forgets, ending up with a corpus that is 8 percent training boundary tokens and 92 percent natural text.
+The dataloader is the only stage that knows about training-sequence length. It picks a random start index in the global token stream, reads `window_size + 1` tokens, and returns `(input, target) = (tokens[:-1], tokens[1:])`. Document boundaries are not enforced: a window may straddle two documents, with an explicit `boundary_token_id` between them so the model learns to use the separator. This is the standard packing rule; it is also the rule a beginner forgets, ending up with windows that silently run one document into the next.
 
 ## Build It
 
@@ -75,13 +75,13 @@ The script exits zero and prints batch checksums.
 
 Four patterns scale this lesson to a real training run.
 
-**Chunk size equals the typical read.** The trainer reads `window_size + 1` tokens per sample. Set the HDF5 chunk to a multiple of `window_size` and reads are page-cache aligned. Mismatched chunks halve the throughput because every sample touches two chunks.
+**Chunk size equals the typical read.** The trainer reads `window_size + 1` tokens per sample. Set the HDF5 chunk to a multiple of `window_size` and reads are page-cache aligned. Mismatched chunks cost throughput because more samples touch two chunks instead of one.
 
 **Token count in attributes, not in the dataset.** The trailing slice of the dataset may be partially full because the chunk size does not divide the document boundary. Store the real `token_count` as an HDF5 attribute on the dataset and have the reader truncate at that value. Without this the reader walks off the end into zero-padded tokens and the model learns to predict zero.
 
 **Sharded sha256 with parallel verification.** Each shard has its own sha256 over the token bytes. The trainer can verify all shards in parallel before training starts. A wrong sha256 fails the run early, not on epoch three after sixteen hours.
 
-**`swmr=True` on both sides, with `libver="latest"` on the writer.** Single-Writer-Multiple-Reader mode requires the writer to open with `libver="latest"`, create every dataset up front, then set `file.swmr_mode = True`. After that the writer must call `dataset.flush()` after each resize so reader workers (opened with `swmr=True`) see consistent data. Skipping `libver="latest"` or enabling SWMR after structural changes is a common source of "file is locked" failures.
+**SWMR on both sides, set up differently.** Single-Writer-Multiple-Reader mode requires the latest file format, so the writer opens with `libver="latest"`, creates every group, dataset and attribute up front, then sets `file.swmr_mode = True`; new datasets cannot be created after the switch. The writer calls `dataset.flush()` after each resize so readers see the new data. Readers open with `h5py.File(path, "r", libver="latest", swmr=True)` (the `swmr` argument only applies in read mode) and call `dataset.refresh()` before reading new data ([h5py SWMR docs](https://docs.h5py.org/en/stable/swmr.html)). If shards are written and closed before training starts, as in this lesson's pipeline, readers do not need SWMR at all.
 
 ## Use It
 
@@ -103,13 +103,13 @@ Source: [AI Engineering from Scratch, phase 19, 43-hdf5-tokenized-corpus](https:
 Q: Why store the tokenized corpus in a resizable, chunked HDF5 dataset rather than JSONL?
 A: HDF5 offers chunked, integer-only, cache-friendly reads with O(1) random access; JSONL forces the parser onto every hot-path read. The dataloader wants a flat token stream with addressable slices; HDF5 supplies that natively.
 Q: What is the right rule for sizing the HDF5 chunk vs the trainer's window_size?
-A: Set chunk to a multiple of window_size so each sample lands inside one or two chunks and reads stay page-cache aligned. Mismatched chunks halve throughput because every sample straddles two chunks instead of one.
+A: Set chunk to a multiple of window_size so each sample lands inside one or two chunks and reads stay page-cache aligned. Mismatched chunks cost throughput because more samples straddle two chunks instead of one.
 Q: Why is token_count stored as an HDF5 attribute and not implied from dataset shape?
 A: The trailing chunk may be partially full; without the explicit attribute the reader walks past the real end into zero-padded tokens and the model learns to predict zero. The chunked layout sometimes leaves trailing slots; the attribute carries the truth.
 Q: What does the writer accomplish by buffering tokens to chunk_size before each resize?
 A: Writes are contiguous and chunk-aligned, avoiding the fragmentation that follows one-token-at-a-time resizes. Buffer-then-extend at chunk size is the only way to keep HDF5 chunks contiguous on disk.
-Q: Why is swmr=True opened on the reader side, not on the writer side?
-A: Single-Writer-Multiple-Reader mode lets dataloader workers share the file safely; the writer needs no special mode because it writes one shard per process. Mixing the two modes is the most common cause of 'file is locked' failures.
+Q: Why is swmr=True passed on the reader side, not on the writer side?
+A: In h5py the swmr argument only applies when opening in read mode; readers use it so dataloader workers can read a file another process is writing. The writer enables SWMR differently: it opens with libver='latest', creates its datasets and attributes, then sets file.swmr_mode = True and flushes after each write.
 Q: What does the boundary token id exist to make explicit?
 A: Document boundaries within a packed window so the model is not silently trained on cross-document concatenation. Without an explicit boundary the trainer learns boundaries as noise; with it the boundary becomes a usable separator.
 ```

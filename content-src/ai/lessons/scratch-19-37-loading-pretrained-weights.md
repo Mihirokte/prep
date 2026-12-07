@@ -18,7 +18,7 @@ minutes: 0
 
 ## The Problem
 
-Published weights are not packaged for your architecture. They carry the names the original implementation used. The pretrained file has `transformer.h.0.attn.c_attn.weight` of shape `(2304, 768)`; your model expects `blocks.0.attn.qkv.weight` of shape `(2304, 768)` (which is the same matrix in a different layout convention) or your model uses `nn.Linear` which stores the matrix transposed. The same parameter shows up with three subtly different identities (name, shape, byte layout) and the loader has to reconcile all three.
+Published weights are not packaged for your architecture. They carry the names the original implementation used. The pretrained file has `h.0.attn.c_attn.weight` of shape `(768, 2304)` (no `transformer.` prefix in the published `model.safetensors`); your model expects `blocks.0.attn.qkv.weight`, and because it uses `nn.Linear`, which stores the matrix as `(out_features, in_features)`, it expects `(2304, 768)`: the same matrix, transposed. The same parameter shows up with three subtly different identities (name, shape, byte layout) and the loader has to reconcile all three.
 
 A loader that copies blindly puts the right tensor in the wrong place and you get a model that generates nonsense. A loader that refuses to copy when the shape differs but logs nothing leaves you guessing which tensor failed to land. The loader in this lesson is explicit: every assignment is logged, every shape is checked, and a `LoadReport` summarizes hits, misses, and shape mismatches so you can read what happened.
 
@@ -38,7 +38,7 @@ The name mapper is just a function from string to string. The shape check is one
 
 ### The GPT-2 naming convention
 
-Published GPT-2 weights live under names like:
+Published GPT-2 weights live under names like the following (checked against the header of [`openai-community/gpt2` model.safetensors](https://huggingface.co/openai-community/gpt2/tree/main), December 2026):
 
 | Pretrained name | Shape | Meaning |
 |-----------------|-------|---------|
@@ -59,7 +59,7 @@ Published GPT-2 weights live under names like:
 | `ln_f.weight` | (768,) | Final LayerNorm scale |
 | `ln_f.bias` | (768,) | Final LayerNorm shift |
 
-Two surprises to plan for. The `c_attn`, `c_proj`, `c_fc` linears are stored with the matrix transposed relative to what `nn.Linear.weight` expects. The loader transposes during assignment. The LM head is not in the file at all; the model relies on weight tying with `wte`, so the head is set by aliasing once `wte` lands.
+Three surprises to plan for. The `c_attn`, `c_proj`, `c_fc` linears are stored with the matrix transposed relative to what `nn.Linear.weight` expects. The loader transposes during assignment. The LM head is not in the file at all; the model relies on weight tying with `wte`, so the head is set by aliasing once `wte` lands. The real file also carries one tensor per block that is not a weight, `h.N.attn.bias` of shape `(1, 1, 1024, 1024)`, the causal-mask buffer; the loader should report it as unexpected and skip it.
 
 ### The local naming convention
 
@@ -88,7 +88,7 @@ The mapping is a fixed function. The lesson ships it as a dict that the loader i
 
 ### The stub fixture
 
-Real GPT-2 weights are 0.5 GB. The demo does not download them; it generates a small safetensors fixture at first run, with the exact GPT-2 naming convention and shapes appropriate to a 12-block model at d_model 192 instead of 768. The fixture has the right structure to exercise every code path in the loader. Swap the fixture for the real file and the loader works without modification.
+Real GPT-2 small weights are about 0.5 GB (548 MB for `model.safetensors`). The demo does not download them; it generates a small safetensors fixture at first run, with the exact GPT-2 naming convention and shapes for a 4-block model at d_model 192 with a 256-token vocabulary instead of GPT-2's 12 blocks, d_model 768 and 50,257 tokens. The fixture has the right structure to exercise every code path in the loader. Swap the fixture for the real file and the loader works without modification.
 
 ## Build It
 

@@ -51,7 +51,7 @@ Where `p_n` is the modified n-gram precision (clipped count of generated n-grams
 ```math
 \text{BP} = \begin{cases} 1 & \text{if generated length} > \text{reference length} \\ \exp(1 - r/g) & \text{otherwise, where } r \text{ is reference length and } g \text{ is generated} \end{cases}
 ```
-Smoothing is needed for small samples where some `p_n` is zero. The implementation uses Chen and Cherry "method 1" (add 1 to numerator and denominator for any zero count), which is the safest default for low-count regimes.
+Smoothing is needed for small samples where some `p_n` is zero. The implementation uses a simple add-one rule: when an n-gram order has zero clipped matches, it adds 1 to both the numerator and the denominator of that precision. This belongs to the family surveyed by [Chen and Cherry (2014)](https://aclanthology.org/W14-3346/), though it matches neither of their first two methods exactly: their "smoothing 1" replaces a zero match count with a small epsilon, and their "smoothing 2" (from Lin and Och, 2004) adds 1 to numerator and denominator for every order from 2 to N.
 
 ### Synthetic eval suite
 
@@ -94,9 +94,9 @@ Output: the before/after metric table shows retrieval improving from near-random
 
 Each metric maps directly onto a production benchmark:
 
-- **Retrieval.** MS-COCO 5K val and Flickr30K are R@K problems on the same similarity matrix. ImageNet zero-shot uses that matrix too, with one prompt embedding per class, but it reports top-1 classification accuracy, which is R@1 over class prompts. Replace the synthetic eval with the real files and the function signature is unchanged.
-- **VQA.** VQA v2, GQA, OK-VQA use the same exact-match shape (with soft-acc instead of single-answer EM for VQA v2).
-- **BLEU-4.** MS-COCO captioning, NoCaps, Flickr30K captioning all use BLEU-4 plus CIDEr and METEOR. Adding CIDEr is one more function.
+- **Retrieval.** MS-COCO 5K test and Flickr30K are R@K problems on the same similarity matrix. ImageNet zero-shot uses that matrix too, with one prompt embedding per class, but it reports top-1 classification accuracy, which is R@1 over class prompts. Replace the synthetic eval with the real files and the function signature is unchanged.
+- **VQA.** VQA v2, GQA, OK-VQA use the same exact-match shape (with the VQA soft accuracy instead of single-answer EM for VQA v2 and OK-VQA; GQA reports plain accuracy).
+- **BLEU-4.** MS-COCO captioning, NoCaps, Flickr30K captioning report BLEU-4 alongside CIDEr and METEOR; NoCaps treats CIDEr and SPICE as its primary metrics ([Agrawal et al., 2019](https://arxiv.org/abs/1812.08658)). Adding CIDEr is one more function.
 
 For real benchmarks, swap `build_eval_suite` for a real loader and keep the function bodies. The math is benchmark-agnostic.
 
@@ -162,5 +162,6 @@ A: VQA exact match: a predicted answer id is compared directly to a reference id
 
 - VQA v2 paper for the soft-accuracy formula and dataset statistics.
 - CIDEr paper for TF-IDF-weighted n-gram captioning.
-- BLEU original (Papineni et al., 2002) for the smoothing variants.
+- BLEU original (Papineni et al., 2002) for the metric definition and brevity penalty.
+- Chen and Cherry (2014), "A Systematic Comparison of Smoothing Techniques for Sentence-Level BLEU", for the smoothing variants.
 - MS-COCO captioning eval scripts for the canonical reference implementation.

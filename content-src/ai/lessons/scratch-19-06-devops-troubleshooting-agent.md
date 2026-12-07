@@ -4,7 +4,7 @@ chapter: ai-capstone-projects
 title: Capstone 06: DevOps Troubleshooting Agent for Kubernetes
 minutes: 0
 ---
-> AWS's DevOps Agent went GA, Resolve AI published its K8s playbooks, NeuBird demoed semantic monitoring, and Metoro tied AI SRE to per-service SLOs. The production shape is settled: an alert webhook fires, an agent reads telemetry, walks a graph of K8s objects, ranks root-cause hypotheses, and posts a Slack brief with approval buttons. Read-only by default. Every remediation gated by a human. This capstone is that agent, evaluated on 20 synthetic incidents and compared against AWS's Agent on three shared cases.
+> AWS's DevOps Agent went GA in March 2026 ([AWS blog](https://aws.amazon.com/blogs/mt/announcing-general-availability-of-aws-devops-agent/)), Resolve AI published a Kubernetes troubleshooting walkthrough, and NeuBird and Metoro sell AI SRE agents (Metoro's is built for Kubernetes). The production shape is settled: an alert webhook fires, an agent reads telemetry, walks a graph of K8s objects, ranks root-cause hypotheses, and posts a Slack brief with approval buttons. Read-only by default. Every remediation gated by a human. This capstone is that agent, evaluated on 20 synthetic incidents and compared against AWS's Agent on three shared cases.
 
 **Prerequisites:** The Building blocks chapter (LLM engineering), the Tools & Protocols chapter (tools and MCP), the Agent Engineering chapter (agents), the Autonomous Systems chapter (autonomous), the Infrastructure & Production chapter (infrastructure), the Ethics, Safety & Alignment chapter (safety)
 **Phases exercised:** P11 · P13 · P14 · P15 · P17 · P18
@@ -37,7 +37,7 @@ PagerDuty / Alertmanager webhook
            |                             |
            v                             v
    K8s knowledge graph              telemetry slices
-     (Neo4j / kuzu)              Prometheus, Loki, Tempo
+     (Neo4j)                     Prometheus, Loki, Tempo
    ownership + scheduling          last 15m, scoped
            |
            v
@@ -56,17 +56,17 @@ PagerDuty / Alertmanager webhook
 ## Stack
 
 - Observability sources: Prometheus, Loki, Tempo, kube-state-metrics
-- Knowledge graph: Neo4j (managed) or kuzu (embedded) of K8s objects + telemetry edges
+- Knowledge graph: Neo4j of K8s objects + telemetry edges (the embedded Kùzu database was archived in October 2025, [kuzudb/kuzu](https://github.com/kuzudb/kuzu))
 - Agent: LangGraph with per-tool allow-list, read-only by default
 - Tool transport: FastMCP over StreamableHTTP; separate server for destructive tools behind approval gate
-- Models: Claude Sonnet 4.7 for root-cause reasoning, Gemini 2.5 Flash for log summarization
+- Models: Claude Sonnet 5.5 for root-cause reasoning, Gemini 4 Hydrogen for log summarization (as of December 2026, [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview), [Gemini models](https://aistudio.google.com/docs/models))
 - Remediation: ArgoCD rollback webhook, PagerDuty escalate, Slack approval card
 - Audit: append-only structured log (considered, executed, approved, outcome)
 - Deployment: K8s deployment with its own narrow RBAC role; separate namespace
 
 ## Build It
 
-1. **Graph ingestion.** Sync kube-state-metrics into Neo4j/kuzu every 30s. Nodes: Pod, Deployment, Node, Service, PVC, HPA. Edges: OWNED_BY, SCHEDULED_ON, EXPOSES, MOUNTS, SCALES. Telemetry overlay edges: OBSERVED_BY (a Pod is observed by a Prometheus series).
+1. **Graph ingestion.** Sync kube-state-metrics into Neo4j every 30s. Nodes: Pod, Deployment, Node, Service, PVC, HPA. Edges: OWNED_BY, SCHEDULED_ON, EXPOSES, MOUNTS, SCALES. Telemetry overlay edges: OBSERVED_BY (a Pod is observed by a Prometheus series).
 
 2. **Alert receiver.** FastAPI endpoint that accepts PagerDuty or Alertmanager webhooks. Extract the affected object(s) and SLO breach.
 
@@ -138,7 +138,7 @@ A: 20 scenarios covering OOMKill, DNS flap, HPA thrash, PVC fill, and more.
 
 2. Add a "near-miss" audit that flags any command the agent *considered* that would have been destructive without approval. Measure the near-miss rate over one week.
 
-3. Swap the hypothesis model from Claude Sonnet 4.7 to a self-hosted Llama 3.3 70B. Measure RCA accuracy delta and dollar per incident.
+3. Swap the hypothesis model from Claude Sonnet 5.5 to a self-hosted Llama 3.3 70B. Measure RCA accuracy delta and dollar per incident.
 
 4. Build a causal filter: distinguish correlated telemetry spikes from a true root cause. Train a small classifier on the 20-scenario labels.
 
@@ -158,11 +158,11 @@ A: 20 scenarios covering OOMKill, DNS flap, HPA thrash, PVC fill, and more.
 
 ## Further Reading
 
-- [AWS DevOps Agent GA](https://aws.amazon.com/blogs/mt/announcing-general-availability-of-aws-devops-agent/): the canonical 2026 reference
+- [AWS DevOps Agent GA](https://aws.amazon.com/blogs/mt/announcing-general-availability-of-aws-devops-agent/): the canonical 2026 reference (GA announced March 31, 2026)
 - [Resolve AI K8s troubleshooting](https://resolve.ai/blog/kubernetes-troubleshooting-in-resolve-ai) — the competitor reference
-- [NeuBird semantic monitoring](https://www.neubird.ai) — semantic-graph approach
-- [Metoro AI SRE](https://metoro.io) — SLO-first production framing
+- [NeuBird](https://neubird.ai) — AI SRE / production ops agent
+- [Metoro AI SRE](https://metoro.io) — AI SRE agent for Kubernetes
 - [kube-state-metrics](https://github.com/kubernetes/kube-state-metrics) — the cluster-state source
 - [LangGraph](https://langchain-ai.github.io/langgraph/) — reference agent orchestrator
-- [FastMCP](https://github.com/jlowin/fastmcp) — Python MCP server framework
+- [FastMCP](https://github.com/PrefectHQ/fastmcp) — Python MCP server framework (now under PrefectHQ)
 - [ArgoCD rollback](https://argo-cd.readthedocs.io/en/stable/user-guide/commands/argocd_app_rollback/) — the gated remediation target

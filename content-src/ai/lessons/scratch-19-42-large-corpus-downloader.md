@@ -48,7 +48,7 @@ The downloader writes two files per shard: the shard itself and a `.partial.json
 
 MinHash estimates the Jaccard similarity of two sets in fixed space. For a document the set is the shingles (overlapping n-grams) of its text. The signature is `k` minimum hash values, one per independent hash function. Two documents with Jaccard similarity `s` have a probability `s` of agreeing on any single component of the signature.
 
-LSH then groups the `k` components into `b` bands of `r` rows each, where `k = b * r`. Two documents collide in at least one band with probability `1 - (1 - s^r)^b`, which is a sharp threshold around the value of `s` you tune `(b, r)` to. The threshold for typical corpus dedup is `s = 0.8`, which the LSH research literature reaches with `k = 128`, `b = 32`, `r = 4`.
+LSH then groups the `k` components into `b` bands of `r` rows each, where `k = b * r`. Two documents collide in at least one band with probability `1 - (1 - s^r)^b`, which is a sharp threshold around the value of `s` you tune `(b, r)` to. The threshold for typical corpus dedup is `s = 0.8`. The banding threshold sits near `(1/b)^(1/r)`, so a small configuration such as `k = 128`, `b = 32`, `r = 4` lands near 0.42, far too loose. Lee et al. (2022), targeting Jaccard 0.8, used 5-gram shingles and `k = 9,000` hashes split into `b = 450` bands of `r = 20` rows ([arXiv:2107.06499](https://arxiv.org/abs/2107.06499)).
 
 ### Shard manifest as a contract
 
@@ -138,8 +138,8 @@ A: The link between the duplicate and the keeper it collided with, plus an audit
 
 ## Further Reading
 
-- [RFC 7233](https://datatracker.ietf.org/doc/html/rfc7233) - HTTP Range requests, the resume protocol
-- [Zstandard format specification](https://datatracker.ietf.org/doc/html/rfc8478) - frame format that makes streaming decompression safe
+- [RFC 9110, section 14](https://www.rfc-editor.org/rfc/rfc9110#section-14) - HTTP Range requests, the resume protocol (RFC 9110 obsoleted RFC 7233 in June 2022)
+- [Zstandard format specification (RFC 8878)](https://www.rfc-editor.org/rfc/rfc8878) - frame format that makes streaming decompression safe (RFC 8878 obsoleted RFC 8478 in February 2021)
 - [MinHash](https://en.wikipedia.org/wiki/MinHash) - the signature family this lesson uses
 - [Locality-sensitive hashing](https://en.wikipedia.org/wiki/Locality-sensitive_hashing) - the banding scheme behind the dedup threshold
 - [HDF5 Tokenized Corpus](#/study/ai/scratch-19-43-hdf5-tokenized-corpus) - the HDF5 tokenized corpus the downloader feeds

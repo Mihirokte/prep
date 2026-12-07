@@ -4,20 +4,20 @@ chapter: ai-capstone-projects
 title: Capstone 09: Code Migration Agent (Repo-Level Language / Runtime Upgrade)
 minutes: 0
 ---
-> Amazon's MigrationBench (Java 8 to 17) and Google's App Engine Py2-to-Py3 migrator set the 2026 bar. Moderne's OpenRewrite does deterministic AST rewrites at scale. Grit targets the same problem with codemod-style DSL. The production pattern combines both: a deterministic substrate for safe rewrites plus an agent layer for the ambiguous cases, a sandbox for per-branch builds, and a test harness that flips green before the PR opens. The capstone is to migrate 50 real repos and publish a pass rate with a failure taxonomy.
+> Amazon's MigrationBench (Java 8 to 17 and 21) and its Poly-MigrationBench extension (.NET, Node.js, Python) set the 2026 bar ([AWS blog](https://aws.amazon.com/blogs/devops/amazon-introduces-two-benchmark-datasets-for-evaluating-ai-agents-ability-on-code-migration/)). Moderne's OpenRewrite does deterministic AST rewrites at scale. GritQL targets the same problem with a codemod-style query language. The production pattern combines both: a deterministic substrate for safe rewrites plus an agent layer for the ambiguous cases, a sandbox for per-branch builds, and a test harness that flips green before the PR opens. The capstone is to migrate 50 real repos and publish a pass rate with a failure taxonomy.
 
 **Prerequisites:** The NLP, Foundations to Advanced chapter (NLP), the Transformers Deep Dive chapter (transformers), the Building blocks chapter (LLM engineering), the Tools & Protocols chapter (tools), the Agent Engineering chapter (agents), the Autonomous Systems chapter (autonomous), the Infrastructure & Production chapter (infrastructure)
 **Phases exercised:** P5 · P7 · P11 · P13 · P14 · P15 · P17
 
 ## Problem
 
-Large-scale code migration is one of the cleanest production applications of 2026 coding agents. The ground truth is obvious (does the test suite pass after the migration?), the rewards are real (a Java-8 fleet migration is a headcount-scale project), and the benchmarks are public (MigrationBench 50-repo subset). Moderne's OpenRewrite handles the deterministic side. The agent layer handles everything OpenRewrite recipes cannot: ambiguous rewrites, build-system drift, long-tail syntax, transitive dependency breakage.
+Large-scale code migration is one of the cleanest production applications of 2026 coding agents. The ground truth is obvious (does the test suite pass after the migration?), the rewards are real (a Java-8 fleet migration is a headcount-scale project), and the benchmarks are public (MigrationBench ships 5,102 Java 8 Maven repos plus a curated 300-repo subset; this capstone samples 50 from the subset). Moderne's OpenRewrite handles the deterministic side. The agent layer handles everything OpenRewrite recipes cannot: ambiguous rewrites, build-system drift, long-tail syntax, transitive dependency breakage.
 
-You will build an agent that takes a Java 8 repo (or Python 2 repo) and produces a green-CI migrated branch. You will measure pass rate, test-coverage preservation, cost per repo, and build a failure taxonomy. The side-by-side against a deterministic-only baseline tells you where the agent's value actually lives.
+You will build an agent that takes a Java 8 repo (or an older-Python repo) and produces a green-CI migrated branch. You will measure pass rate, test-coverage preservation, cost per repo, and build a failure taxonomy. The side-by-side against a deterministic-only baseline tells you where the agent's value actually lives.
 
 ## Concept
 
-The pipeline has two layers. The **deterministic substrate** (OpenRewrite for Java, libcst for Python) runs the bulk of mechanical rewrites safely: imports, method signatures, null-safety edits, try-with-resources, deprecated API replacements. It is fast and produces auditable diffs. The **agent layer** (OpenAI Agents SDK or LangGraph over Claude Opus 4.7 and GPT-5.4-Codex) handles cases the recipes cannot: build-file upgrades (Maven/Gradle/pyproject), transitive dependency conflicts, test flakes, custom annotations.
+The pipeline has two layers. The **deterministic substrate** (OpenRewrite for Java, libcst for Python) runs the bulk of mechanical rewrites safely: imports, method signatures, null-safety edits, try-with-resources, deprecated API replacements. It is fast and produces auditable diffs. The **agent layer** (OpenAI Agents SDK or LangGraph over Claude Opus 4.7 and GPT-5.4) handles cases the recipes cannot: build-file upgrades (Maven/Gradle/pyproject), transitive dependency conflicts, test flakes, custom annotations.
 
 Each repo gets a Daytona sandbox with the target runtime preinstalled. The agent iterates: run build, classify failures, apply fix, rerun. Hard limits: 30 minutes per repo, $8 per repo, 20 agent turns. If all tests pass and coverage drops by no more than 2 percentage points, the branch opens a PR. If not, the repo gets filed under a failure class with evidence.
 
@@ -29,13 +29,13 @@ target repo
       |
       v
 OpenRewrite / libcst deterministic recipes
-   (safe, fast, auditable, ~70-80% of fixes)
+   (safe, fast, auditable, the mechanical bulk)
       |
       v
 Daytona sandbox per branch
       |
       v
-agent loop (Claude Opus 4.7 / GPT-5.4-Codex):
+agent loop (Claude Opus 4.7 / GPT-5.4):
    - run build -> capture failures
    - classify failures (build, test, lint)
    - apply fix (patch or retry recipe)
@@ -55,17 +55,17 @@ file under failure class + attach repro
 ## Stack
 
 - Deterministic substrate: OpenRewrite (Java) or libcst (Python)
-- Agent: OpenAI Agents SDK or LangGraph over Claude Opus 4.7 + GPT-5.4-Codex
-- Sandbox: Daytona devcontainers per branch, pre-installed target runtime (Java 17 / Python 3.12)
+- Agent: OpenAI Agents SDK or LangGraph over Claude Opus 4.7 + GPT-5.4 (there is no GPT-5.4-Codex; GPT-5.3-Codex is deprecated as of December 2026, [OpenAI models](https://developers.openai.com/api/docs/models/gpt-5.3-codex))
+- Sandbox: Daytona devcontainers per branch, pre-installed target runtime (Java 17 / Python 3.13)
 - Build systems: Maven, Gradle, uv (Python)
-- Benchmarks: Amazon MigrationBench 50-repo subset (Java 8 to 17), Google App Engine Py2-to-Py3 repos
+- Benchmarks: Amazon MigrationBench (Java 8 Maven repos to Java 17, [GitHub](https://github.com/amazon-science/MigrationBench)) and Poly-MigrationBench's 83 Python repos to Python 3.13 ([GitHub](https://github.com/amazon-science/Poly-MigrationBench))
 - Test harness: parallel runner, coverage via Jacoco (Java) or coverage.py (Python)
 - Observability: Langfuse + trace bundle per repo with every diff chunk
 - Dashboard: failure-taxonomy dashboard with per-class counts and exemplar diffs
 
 ## Build It
 
-1. **Recipe pass.** Run OpenRewrite (Java) or libcst (Python) recipes first. Catch the 70-80% of migrations that are mechanical. Commit as "recipe" commit.
+1. **Recipe pass.** Run OpenRewrite (Java) or libcst (Python) recipes first. Catch the migrations that are mechanical, and record what fraction they cover for your fleet. Commit as "recipe" commit.
 
 2. **Build trial.** Daytona sandbox: install target runtime, run the build. If green, skip to tests. If red, hand off to agent.
 
@@ -79,7 +79,7 @@ file under failure class + attach repro
 
 7. **Failure taxonomy.** For each failed repo, tag with a class: `dep_upgrade_required`, `build_tool_drift`, `custom_annotation`, `test_flake`, `syntax_edge_case`, `budget_exhausted`. Build a dashboard.
 
-8. **50-repo run.** Execute across the MigrationBench subset. Report per-class pass rate, cost-per-repo, coverage-preservation, and a compare-vs-deterministic-only baseline.
+8. **50-repo run.** Execute across a 50-repo sample of the MigrationBench subset. Report per-class pass rate, cost-per-repo, coverage-preservation, and a compare-vs-deterministic-only baseline.
 
 ## Use It
 ```
@@ -99,7 +99,7 @@ $ migrate legacy-java-service --target java17
 
 | Weight | Criterion | How it is measured |
 |:-:|---|---|
-| 25 | MigrationBench pass rate | 50-repo subset pass@1 |
+| 25 | MigrationBench pass rate | 50-repo sample, pass@1 |
 | 20 | Test-coverage preservation | Mean coverage delta vs base |
 | 20 | Cost per migrated repo | $/repo on passing runs |
 | 20 | Agent / deterministic-tool integration | Fraction of fixes that OpenRewrite handled vs agent authored |
@@ -112,7 +112,7 @@ Source: [AI Engineering from Scratch, phase 19, 09-code-migration-agent](https:/
 
 ```recall
 Q: Why does the pipeline combine a deterministic substrate with an agent layer rather than using just one?
-A: OpenRewrite or libcst handles 70-80% of mechanical rewrites safely and cheaply, leaving the agent for the ambiguous long tail.
+A: OpenRewrite or libcst handles the mechanical bulk of rewrites safely and cheaply, leaving the agent for the ambiguous long tail.
 Q: What signal does the pipeline use as ground truth for a successful migration?
 A: Green CI in the sandbox without a coverage regression beyond a small threshold.
 Q: Which budget caps does the agent loop enforce per repo?
@@ -155,10 +155,10 @@ A: The fraction of fixes handled by OpenRewrite versus authored by the agent lay
 ## Further Reading
 
 - [Amazon MigrationBench](https://aws.amazon.com/blogs/devops/amazon-introduces-two-benchmark-datasets-for-evaluating-ai-agents-ability-on-code-migration/) — the canonical 2026 benchmark
-- [Moderne.io OpenRewrite platform](https://www.moderne.io) — the deterministic substrate reference
+- [Moderne OpenRewrite platform](https://moderne.ai) — the deterministic substrate reference
 - [OpenRewrite documentation](https://docs.openrewrite.org) — recipe authoring
-- [Grit.io](https://www.grit.io) — alternate codemod DSL
+- [GritQL](https://docs.grit.io) — alternate codemod query language (Honeycomb acquired Grit in April 2025 and [GritQL now lives under Biome](https://biomejs.dev/blog/gritql-under-biome-umbrella/))
 - [OpenAI sandboxed migration cookbook](https://developers.openai.com/cookbook/examples/agents_sdk/sandboxed-code-migration/sandboxed_code_migration_agent) — the Agents SDK reference
-- [Google App Engine Py2 to Py3 migrator](https://cloud.google.com/appengine) — alternate migration benchmark
+- [Poly-MigrationBench](https://github.com/amazon-science/Poly-MigrationBench) — .NET, Node.js and Python migration benchmark
 - [libcst](https://github.com/Instagram/LibCST) — Python deterministic substrate
 - [Daytona sandboxes](https://daytona.io) — reference per-branch sandbox

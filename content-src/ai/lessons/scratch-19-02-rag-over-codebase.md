@@ -4,7 +4,7 @@ chapter: ai-capstone-projects
 title: Capstone 02: RAG over Codebase (Cross-Repo Semantic Search)
 minutes: 0
 ---
-> Every serious engineering org in 2026 runs an internal code search that understands meaning, not just strings. Sourcegraph Amp, Cursor's codebase answers, Augment's enterprise graph, Aider's repomap, Pinterest's internal MCP — same shape. Ingest many repos, parse with tree-sitter, embed function- and class-level chunks, hybrid-search, re-rank, answer with citations. This capstone asks you to build one that handles 2M lines of code across 10 repos and survives incremental re-indexing on every git push.
+> Every serious engineering org in 2026 runs an internal code search that understands meaning, not just strings. Amp, Cursor's codebase answers, Augment's enterprise graph, Aider's repomap, Pinterest's internal MCP ecosystem — same shape. Ingest many repos, parse with tree-sitter, embed function- and class-level chunks, hybrid-search, re-rank, answer with citations. This capstone asks you to build one that handles 2M lines of code across 10 repos and survives incremental re-indexing on every git push.
 
 **Prerequisites:** The NLP, Foundations to Advanced chapter (NLP foundations), the Transformers Deep Dive chapter (transformers), the Building blocks chapter (LLM engineering), the Tools & Protocols chapter (tools), the Infrastructure & Production chapter (infrastructure)
 **Phases exercised:** P5 · P7 · P11 · P13 · P17
@@ -17,9 +17,9 @@ You learn this by indexing a real fleet — not one tutorial repo — and measur
 
 ## Concept
 
-An AST-aware ingestion pipeline parses each file with tree-sitter, extracts function and class nodes, and chunks at node boundaries rather than fixed token windows. Each chunk gets three representations: a dense embedding (Voyage-code-3 or nomic-embed-code), sparse BM25 terms, and a short natural-language summary. The summary adds a third retrievable modality — users ask "how is X authorized" and the summary mentions "authz", even if the code only has `check_permission`.
+An AST-aware ingestion pipeline parses each file with tree-sitter, extracts function and class nodes, and chunks at node boundaries rather than fixed token windows. Each chunk gets three representations: a dense embedding (voyage-code-4 or nomic-embed-code), sparse BM25 terms, and a short natural-language summary. The summary adds a third retrievable modality — users ask "how is X authorized" and the summary mentions "authz", even if the code only has `check_permission`.
 
-Retrieval is hybrid. A query fires both dense and BM25 searches, merges top-k, and hands the union to a cross-encoder re-ranker (Cohere rerank-3 or bge-reranker-v2-gemma-2b). The re-ranked list goes to a long-context synthesizer (Claude Sonnet 4.7 with prompt caching, or Llama 3.3 70B self-hosted) with instructions to cite every claim by file and line range. Answers without citations are rejected by a post-filter.
+Retrieval is hybrid. A query fires both dense and BM25 searches, merges top-k, and hands the union to a cross-encoder re-ranker (Cohere rerank-v5.0 or BAAI bge-reranker-v2-gemma). The re-ranked list goes to a long-context synthesizer (Claude Sonnet 5.5 with prompt caching, or Llama 3.3 70B self-hosted) with instructions to cite every claim by file and line range. Answers without citations are rejected by a post-filter.
 
 Incremental freshness is the infrastructure problem. Git push triggers a diff: which files changed, which symbols changed. Only affected chunks re-embed. Affected cross-file symbol edges (imports, method calls) get recomputed. The index stays consistent without reprocessing 2M lines each commit.
 
@@ -38,12 +38,12 @@ git push --> webhook --> ingest worker (LlamaIndex Workflow)
             +------> Qdrant / pgvector <----+
                             |
                             v
-                      symbol graph (Neo4j / kuzu)
+                      symbol graph (Neo4j)
                             |
   query --> LangGraph agent (retrieve -> rerank -> synth)
                             |
                             v
-                 Claude Sonnet 4.7 1M context
+                 Claude Sonnet 5.5 1M context
                             |
                             v
                  answer + file:line citations
@@ -52,14 +52,14 @@ git push --> webhook --> ingest worker (LlamaIndex Workflow)
 ## Stack
 
 - Parsing: tree-sitter with 17 language grammars (Python, TS, Rust, Go, Java, C++, etc.)
-- Dense embeddings: Voyage-code-3 (hosted) or nomic-embed-code-v1.5 (self-host), bge-code-v1 fallback
-- Sparse index: Tantivy (Rust) with BM25F, field-weighted on symbol name vs body
-- Vector DB: Qdrant 1.12 with hybrid search, or pgvector + pgvectorscale for teams under 50M vectors
-- Chunk summary model: Claude Haiku 4.5 or Gemini 2.5 Flash, prompt-cached
-- Re-ranker: Cohere rerank-3 or bge-reranker-v2-gemma-2b self-hosted
+- Dense embeddings: voyage-code-4 or voyage-code-3 (hosted, [Voyage models](https://docs.voyageai.com/docs/embeddings), as of December 2026) or nomic-embed-code (self-host), bge-code-v1 fallback
+- Sparse index: Tantivy (Rust) BM25, with per-field query boosts on symbol name vs body (Tantivy's BM25 scorer itself is not configurable, [Tantivy architecture notes](https://github.com/quickwit-oss/tantivy/blob/main/ARCHITECTURE.md))
+- Vector DB: Qdrant 1.20 with hybrid search (latest release as of December 2026, [Qdrant releases](https://github.com/qdrant/qdrant/releases)), or pgvector + pgvectorscale for teams under 50M vectors
+- Chunk summary model: Claude Haiku 4.5 or Gemini 4 Hydrogen, prompt-cached (Gemini 2.5 Flash is deprecated as of December 2026, [Gemini models](https://aistudio.google.com/docs/models))
+- Re-ranker: Cohere rerank-v5.0 (as of December 2026, [Cohere rerank docs](https://docs.cohere.com/docs/rerank)) or BAAI bge-reranker-v2-gemma self-hosted
 - Orchestration: LlamaIndex Workflows for ingestion, LangGraph for query agent
-- Synthesizer: Claude Sonnet 4.7 (1M context) with prompt caching
-- Symbol graph: Neo4j (managed) or kuzu (embedded) for import and call edges
+- Synthesizer: Claude Sonnet 5.5 (1M context) with prompt caching (as of December 2026, [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview))
+- Symbol graph: Neo4j for import and call edges (the embedded Kùzu database was archived in October 2025, [kuzudb/kuzu](https://github.com/kuzudb/kuzu))
 - Observability: Langfuse spans per retrieval + synthesis step
 
 ## Build It
@@ -68,13 +68,13 @@ git push --> webhook --> ingest worker (LlamaIndex Workflow)
 
 2. **Chunk summarizer.** Batch chunks into Haiku 4.5 calls with prompt caching on the system preamble. Prompt: "Summarize this function in one sentence, naming its public contract and side effects." Store summary alongside the chunk.
 
-3. **Embedding pool.** Two parallel queues: dense (Voyage-code-3 batch 128) and summary (same model, but on the summary string). Write vectors to Qdrant with payload `{repo, path, start_line, end_line, symbol, kind}`.
+3. **Embedding pool.** Two parallel queues: dense (voyage-code-4 batch 128) and summary (same model, but on the summary string). Write vectors to Qdrant with payload `{repo, path, start_line, end_line, symbol, kind}`.
 
-4. **BM25 index.** Field-weighted Tantivy index: symbol name weight 4, symbol body weight 1, summary weight 2. Enables "find the function named X" queries alongside "find the function that does X".
+4. **BM25 index.** Field-boosted Tantivy index: symbol name boost 4, symbol body boost 1, summary boost 2. Enables "find the function named X" queries alongside "find the function that does X".
 
-5. **Symbol graph.** For each chunk, record edges: imports (this file uses symbol Y from repo Z), calls (this function calls method M on class C), inheritance. Store in kuzu. Used at query time to expand retrieval across repo boundaries.
+5. **Symbol graph.** For each chunk, record edges: imports (this file uses symbol Y from repo Z), calls (this function calls method M on class C), inheritance. Store in Neo4j. Used at query time to expand retrieval across repo boundaries.
 
-6. **Query agent.** LangGraph with three nodes. `retrieve` fires dense + BM25 in parallel, deduplicates by (repo, path, symbol). `rerank` runs the cross-encoder on top-50 and keeps top-10. `synth` calls Claude Sonnet 4.7 with the reranked chunks in context, caches the system prompt, requires file:line citations.
+6. **Query agent.** LangGraph with three nodes. `retrieve` fires dense + BM25 in parallel, deduplicates by (repo, path, symbol). `rerank` runs the cross-encoder on top-50 and keeps top-10. `synth` calls Claude Sonnet 5.5 with the reranked chunks in context, caches the system prompt, requires file:line citations.
 
 7. **Citation enforcement.** Parse the model output; any claim without a `(repo/path:start-end)` anchor gets flagged for re-ask or dropped. Return cited-only answer to the user.
 
@@ -86,8 +86,8 @@ git push --> webhook --> ingest worker (LlamaIndex Workflow)
 ```
 $ code-rag ask "how is S3 multipart abort wired into our retry budget?"
 [retrieve]  12 chunks dense + 7 chunks bm25, 16 unique after dedup
-[rerank]    top-5 kept (cohere rerank-3)
-[synth]     claude-sonnet-4.7, cache hit rate 68%, 2.1s
+[rerank]    top-5 kept (cohere rerank-v5.0-fast)
+[synth]     claude-sonnet-5-5, cache hit rate 68%, 2.1s
 answer:
   Multipart aborts are triggered by `AbortMultipartOnFail` in
   services/uploader/retry.go:122-148, which decrements the per-bucket
@@ -133,7 +133,7 @@ A: Citation faithfulness.
 ===DEEPER===
 ## Exercises
 
-1. Swap Voyage-code-3 for nomic-embed-code self-hosted. Measure the MRR@10 delta. Report whether the gap closes with re-ranking enabled.
+1. Swap voyage-code-4 for nomic-embed-code self-hosted. Measure the MRR@10 delta. Report whether the gap closes with re-ranking enabled.
 
 2. Inject 20% generated code (LLM-produced boilerplate) into the corpus and re-evaluate. Observe retrieval poisoning. Add a "generated" flag to the payload and down-weight those hits.
 
@@ -150,18 +150,18 @@ A: Citation faithfulness.
 | AST-aware chunking | "Function-level splits" | Cutting code at tree-sitter node boundaries instead of fixed token windows |
 | Hybrid search | "Dense + sparse" | Run BM25 and vector search in parallel, merge top-k, rerank |
 | Cross-encoder rerank | "Second-stage rank" | Model that scores each (query, candidate) pair together, more accurate than cosine |
-| Prompt caching | "Cached system prompt" | 2026 Claude / OpenAI feature that discounts repeat prefix tokens up to 90% |
+| Prompt caching | "Cached system prompt" | Claude / OpenAI feature that bills repeat prefix tokens at a fraction of the input price: 10% on most Claude models and GPT-5.4, 5% on Claude Opus 5.5 and Sonnet 5.5 (as of December 2026, [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview), [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4)) |
 | Symbol graph | "Code graph" | Edges for imports, calls, inheritance across files and repos |
 | Citation faithfulness | "Grounded answer rate" | Fraction of claims a user can verify by clicking the anchor and reading the referenced span |
 | Incremental re-index | "Push-to-search time" | Wall-clock from git push to the changed symbols being queryable |
 
 ## Further Reading
 
-- [Sourcegraph Amp](https://ampcode.com) — production cross-repo code intelligence
+- [Amp](https://ampcode.com) — coding agent from the team that spun out of Sourcegraph in December 2025
 - [Sourcegraph Cody RAG architecture](https://sourcegraph.com/blog/how-cody-understands-your-codebase) — the reference deep-dive for this capstone
 - [Aider repo-map](https://aider.chat/docs/repomap.html) — tree-sitter ranked repo view
 - [Augment Code enterprise graph](https://www.augmentcode.com) — commercial symbol-graph RAG
-- [Qdrant hybrid search docs](https://qdrant.tech/documentation/concepts/hybrid-queries/) — reference implementation
-- [Voyage AI code embeddings](https://docs.voyageai.com/docs/embeddings) — Voyage-code-3 details
-- [Cohere rerank-3](https://docs.cohere.com/reference/rerank) — cross-encoder reference
-- [Pinterest MCP internal search](https://medium.com/pinterest-engineering) — internal-platform reference
+- [Qdrant hybrid search docs](https://qdrant.tech/documentation/search/hybrid-queries/) — reference implementation
+- [Voyage AI code embeddings](https://docs.voyageai.com/docs/embeddings) — voyage-code-4 and voyage-code-3 details
+- [Cohere rerank](https://docs.cohere.com/reference/rerank) — cross-encoder reference
+- [Building an MCP ecosystem at Pinterest](https://medium.com/pinterest-engineering/building-an-mcp-ecosystem-at-pinterest-d881eb4c16f1) — internal-platform reference

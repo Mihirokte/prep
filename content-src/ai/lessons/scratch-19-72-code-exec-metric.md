@@ -20,7 +20,7 @@ minutes: 0
 
 Inline `exec` is a security and stability hazard. A generated `while True: pass` blocks the eval forever. A generated `import shutil; shutil.rmtree('/')` is exactly as catastrophic as it sounds. The fix is to spawn a fresh Python interpreter per candidate, pass the code on stdin, write the assertion results to stdout, and kill the process if it overruns. The host eval process keeps running.
 
-Real evals like HumanEval, MBPP, BigCodeBench, and LiveCodeBench all use a subprocess sandbox. Some layer Docker on top. We stop at the subprocess for a reason: it is portable, it is stdlib, and it catches the failure modes that matter for educational eval. Production deployments add seccomp, network isolation, and a read-only filesystem. The next lesson on hardening lives outside this track.
+Reference harnesses keep candidate code out of the evaluator's own process. HumanEval, BigCodeBench, and LiveCodeBench each run a candidate in a separate child process (`multiprocessing.Process`) with a timeout; HumanEval also disables destructive functions with a `reliability_guard` ([human-eval execution.py](https://github.com/openai/human-eval/blob/master/human_eval/execution.py)). BigCodeBench additionally ships a Docker evaluation image and a remote E2B sandbox option ([BigCodeBench README](https://github.com/bigcode-project/bigcodebench)). We stop at the subprocess for a reason: it is portable, it is stdlib, and it catches the failure modes that matter for educational eval. Production deployments add seccomp, network isolation, and a read-only filesystem. The next lesson on hardening lives outside this track.
 
 ## The shape of a code-exec task
 
@@ -68,7 +68,7 @@ The subprocess can flood stdout, exhausting host memory. The runner streams stdo
 
 ## Pass-at-k
 
-Pass-at-k is the unbiased estimator used by HumanEval and friends. Given `n` independent samples per task and `c` of them passing, the probability that a sample of size `k` from the `n` contains at least one passing solution is:
+Pass-at-k is the unbiased estimator introduced with HumanEval ([Chen et al., 2021](https://arxiv.org/abs/2107.03374)). Given `n` independent samples per task and `c` of them passing, the probability that a sample of size `k` from the `n` contains at least one passing solution is:
 ```
 pass_at_k(n, c, k) = 1 - C(n - c, k) / C(n, k)
 ```
@@ -105,7 +105,7 @@ Read `main.py` top to bottom. The runner template is the load-bearing piece. Sta
 
 ## Going further
 
-Once the subprocess shape works, the next concern is portability. Different Python versions handle SIGKILL differently on Windows. The cleanest fix is to put the runner in a Docker image. The next thing after that is replacing assertion strings with real unit test files so the eval matches what production CI does. Stop calling assertion strings tests at that point; they are toy tests and they have toy failure modes.
+Once the subprocess shape works, the next concern is portability. Kill semantics differ across platforms: on POSIX `Popen.kill()` sends SIGKILL, while on Windows it is an alias for `terminate()` ([Python subprocess docs](https://docs.python.org/3/library/subprocess.html)). The cleanest fix is to put the runner in a Docker image. The next thing after that is replacing assertion strings with real unit test files so the eval matches what production CI does. Stop calling assertion strings tests at that point; they are toy tests and they have toy failure modes.
 
 Source: [AI Engineering from Scratch, phase 19, 72-code-exec-metric](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/19-capstone-projects/72-code-exec-metric), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 

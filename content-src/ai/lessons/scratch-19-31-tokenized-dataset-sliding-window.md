@@ -45,7 +45,7 @@ A stride of `T` produces non-overlapping windows. A stride of `T // 2` produces 
 
 ## The Dataset class
 
-A PyTorch Dataset has two required methods. `__len__` returns the number of examples. `__getitem__` returns one example as a pair of tensors. Our Dataset stores the encoded id stream and the stride. Indexing into it computes the start of the window on the fly so the memory cost is one copy of the id stream regardless of how many examples the stride produces.
+A map-style PyTorch Dataset must implement `__getitem__`, which returns one example (here a pair of tensors), and should implement `__len__`, which returns the number of examples and which the default DataLoader samplers rely on ([PyTorch source](https://github.com/pytorch/pytorch/blob/main/torch/utils/data/dataset.py)). Our Dataset stores the encoded id stream and the stride. Indexing into it computes the start of the window on the fly so the memory cost is one copy of the id stream regardless of how many examples the stride produces.
 ```mermaid
 sequenceDiagram
     participant Trainer
@@ -70,7 +70,7 @@ The seed contract in this lesson is simple. `epoch_seed = base_seed + epoch_inde
 
 ## Batch sampler
 
-The default sampler in PyTorch picks indices uniformly at random with replacement disabled. That is what we want for pretraining. For finetuning on a small dataset the contract is the same. The DataLoader assembles a batch by calling `__getitem__` `B` times and stacking the results. Because every example is the same length by construction, no padding logic is needed.
+With `shuffle=True`, the DataLoader uses a `RandomSampler`, which by default draws a shuffled permutation of the indices without replacement (with `shuffle=False` it uses a `SequentialSampler`). That is what we want for pretraining. For finetuning on a small dataset the contract is the same. The DataLoader assembles a batch by calling `__getitem__` `B` times and stacking the results. Because every example is the same length by construction, no padding logic is needed.
 
 The lesson keeps `num_workers=0` for simplicity. In a production run the workers parallelize the `__getitem__` calls. With our pipeline that is mostly a no-op because the work is just a slice of an in-memory tensor, but the same Dataset API supports workers cleanly.
 

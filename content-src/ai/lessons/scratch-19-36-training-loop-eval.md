@@ -51,7 +51,7 @@ Weight decay regularizes weight tensors but not normalization scales or biases. 
 
 ### Warmup plus cosine schedule
 
-Warmup ramps the learning rate from zero to the target over a few hundred steps so the optimizer state has time to populate. Cosine decay drops the learning rate back toward zero over the remaining steps so the final phase fine tunes the weights at a small step size. The combination is the most common schedule in open weights LLM training because it removes most of the brittle moments in the first thousand steps and the last thousand steps.
+Warmup ramps the learning rate from zero to the target over a few hundred steps so the optimizer state has time to populate. Cosine decay drops the learning rate back toward zero over the remaining steps so the final phase fine tunes the weights at a small step size. The combination is a standard schedule in open weights LLM training (Llama 2, for example, used 2,000 warmup steps followed by cosine decay to 10 percent of the peak rate, [arXiv:2307.09288](https://arxiv.org/abs/2307.09288)) because it removes most of the brittle moments in the first thousand steps and the last thousand steps.
 
 ### Held out evaluation
 
@@ -89,7 +89,7 @@ Output: per step loss line, eval loss every probe step, a generated sample every
 
 Three patterns turn the textbook loop into something you can leave running overnight.
 
-**Gradient norm clipping is non negotiable.** A bad batch (anomalous data, an LR spike, a numerical edge case) produces a huge gradient that wipes out hours of training. `torch.nn.utils.clip_grad_norm_(params, max_norm=1.0)` after `backward` and before `step` keeps the optimizer in a safe range. The clipping value is a free parameter; one is the default that survives most setups.
+**Gradient norm clipping is non negotiable.** A bad batch (anomalous data, an LR spike, a numerical edge case) produces a huge gradient that wipes out hours of training. `torch.nn.utils.clip_grad_norm_(params, max_norm=1.0)` after `backward` and before `step` keeps the optimizer in a safe range. The clipping value is a free parameter; one is a common default (Llama 2 also used gradient clipping of 1.0 together with AdamW weight decay of 0.1).
 
 **Resumable JSONL logging, not pickled state.** Per step loss records as `{"step": int, "train_loss": float, "lr": float}` lines in JSONL are durable: any crash leaves a readable artifact, you can grep, you can plot with thirty lines of Python, and you can resume training by reading the last step. Pickled state ties you to the exact module layout that produced the file, which is brittle across refactors.
 

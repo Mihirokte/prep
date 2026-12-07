@@ -19,7 +19,7 @@ minutes: 0
 
 A training run that ran clean yesterday produces a loss curve that goes vertical at step 8,217. The culprit is a single batch whose gradient norm is 4,200, twenty times the previous peak. Without clipping the optimizer applies a step that resets every learning the model had done in the previous hour. With a global L2 clip at norm 1.0, the same batch contributes a unit-norm update; the loss stays on its trend line; the run survives.
 
-Mixed-precision training pushes throughput by 2-3x by computing the forward pass and most of the backward pass in FP16. The cost is that FP16 has a narrow exponent range. A typical gradient that overflows in FP16 evaluates to Inf, which propagates through subsequent layers as NaN, which sets every weight to NaN at the next optimizer step. PyTorch's GradScaler solves this by multiplying the loss by a large scaling factor before the backward pass and dividing the gradients by the same factor before the optimizer step. If any gradient is Inf or NaN at unscale time, the scaler skips the step and halves the scaling factor; if the previous N steps were clean, the scaler doubles the factor. Over the course of training the factor finds the highest value the FP16 range allows.
+Mixed-precision training raises throughput by computing the forward pass and most of the backward pass in FP16; NVIDIA reports up to 3x overall speedup on Tensor Core GPUs for the most arithmetically intense models ([NVIDIA mixed precision guide](https://docs.nvidia.com/deeplearning/performance/mixed-precision-training/)). The cost is that FP16 has a narrow exponent range. A typical gradient that overflows in FP16 evaluates to Inf, which propagates through subsequent layers as NaN, which sets every weight to NaN at the next optimizer step. PyTorch's GradScaler solves this by multiplying the loss by a large scaling factor before the backward pass and dividing the gradients by the same factor before the optimizer step. If any gradient is Inf or NaN at unscale time, the scaler skips the step and halves the scaling factor; if the previous N steps were clean, the scaler doubles the factor. Over the course of training the factor finds the highest value the FP16 range allows.
 
 The build problem is wiring the two correctly. Clip before unscale and the threshold is on scaled gradients; clip after unscale and the order of operations on the GradScaler matters. The right order is: `scaler.scale(loss).backward()`, then `scaler.unscale_(optimizer)`, then `clip_grad_norm_`, then `scaler.step(optimizer)`, then `scaler.update()`. Any other order produces a silently broken loop.
 
@@ -44,9 +44,9 @@ The global L2 norm is the Euclidean norm of the concatenated gradient vector, no
 
 ### autocast and GradScaler
 
-`torch.amp.autocast(device_type)` is the context manager that selectively runs eligible operations (most matmul-class operations) in FP16. `torch.amp.GradScaler(device_type)` is the helper that scales the loss before backward and inverse-scales the gradients before the optimizer step. The two are designed together; using one without the other is a configuration error the test should catch.
+`torch.amp.autocast(device_type)` is the context manager that selectively runs eligible operations (most matmul-class operations) in lower precision: FP16 by default on CUDA, BF16 by default on CPU. `torch.amp.GradScaler(device_type)` is the helper that scales the loss before backward and inverse-scales the gradients before the optimizer step. The device-specific forms `torch.cuda.amp.autocast`, `torch.cpu.amp.autocast`, `torch.cuda.amp.GradScaler` and `torch.cpu.amp.GradScaler` are deprecated in favour of these `torch.amp` calls ([PyTorch AMP docs](https://docs.pytorch.org/docs/stable/amp.html)). The two are designed together; using one without the other is a configuration error the test should catch.
 
-The lesson uses CPU autocast because that is what runs in CI; the same pattern transfers verbatim to CUDA by changing `device_type="cpu"` to `device_type="cuda"`. The GradScaler on CPU is a stub (CPU autocast already operates in BF16 by default and does not need loss scaling), but the lesson includes the call sites so the wiring is identical to the GPU loop.
+The lesson uses CPU autocast because that is what runs in CI; the same pattern transfers verbatim to CUDA by changing `device_type="cpu"` to `device_type="cuda"`. CPU autocast defaults to BF16, which does not need loss scaling, so the CPU scaler has little to do in this demo. The lesson still constructs `torch.amp.GradScaler("cpu")` and keeps every call site so the wiring is identical to the GPU loop.
 
 ### NaN and Inf detection
 
@@ -54,7 +54,7 @@ The detection happens in two places. First, the loss itself is checked with `tor
 
 ### Scaling factor diagnostics
 
-The scaling factor is the GradScaler's internal state. Every step the lesson reads `scaler.get_scale()` and logs it next to the learning rate and gradient norm. A healthy run shows the scaling factor climbing in powers of two until it saturates near `2^17` or `2^18`. A misbehaving run shows the factor oscillating between high and low values, which is the signal that the model's gradients are sometimes in range and sometimes not. The diagnostic is invisible without logging.
+The scaling factor is the GradScaler's internal state. Every step the lesson reads `scaler.get_scale()` and logs it next to the learning rate and gradient norm. With PyTorch's defaults the factor starts at `2^16` (65536), doubles after every 2,000 consecutive clean steps and halves on every skip ([GradScaler defaults](https://docs.pytorch.org/docs/stable/amp.html)). A healthy run shows the factor climbing in powers of two and then holding steady. A misbehaving run shows the factor oscillating between high and low values, which is the signal that the model's gradients are sometimes in range and sometimes not. The diagnostic is invisible without logging.
 
 ## Build It
 
@@ -78,7 +78,7 @@ Four patterns elevate the loop to a production training step.
 
 **Skip counter as an alert, not a log line.** A handful of skipped steps per training run is healthy. Hundreds of skips per epoch are a hard alert: the model is in a regime FP16 cannot hold and the loop is silently failing. The lesson tracks a 1,000-step rolling skip rate and would, in production, page on a rate above 5 percent.
 
-**Clip threshold lives in the config.** `max_norm = 1.0` is the modern default for language-model training. Sweep it on a small model first; larger thresholds let the model recover from genuinely difficult batches; smaller thresholds bound the worst case at the cost of a noisier loss curve. The threshold belongs in the same YAML or JSON config as the schedule from lesson 44.
+**Clip threshold lives in the config.** `max_norm = 1.0` is a common choice for language-model training; LLaMA, for example, was trained with gradient clipping of 1.0 ([Touvron et al., 2023](https://arxiv.org/abs/2302.13971)). Sweep it on a small model first; larger thresholds let the model recover from genuinely difficult batches; smaller thresholds bound the worst case at the cost of a noisier loss curve. The threshold belongs in the same YAML or JSON config as the schedule from lesson 44.
 
 **Norm log goes to a CSV with the schedule.** The CSV columns are `step, lr, grad_l2_pre_clip, grad_l2_post_clip, loss, skipped, skip_reason, scaler_scale`. A reviewer who opens the file sees the schedule, the gradient story, the scaling factor, and the skip outcome (with its reason) in one row. Splitting the columns across files is a recipe for misaligned analyses.
 
@@ -90,7 +90,7 @@ Production patterns:
 
 - **Autocast device matches optimizer device.** `torch.amp.autocast(device_type="cuda")` for GPU training; `torch.amp.autocast(device_type="cpu")` for CPU. Mixing devices produces a silent type error that surfaces as a loss curve that looks fine but a model that is not learning.
 - **Loss check before backward.** `torch.isfinite(loss).all()` is one tensor reduction; the cost is negligible and the savings on a NaN loss are an entire training step. Always run it.
-- **`set_to_none=True` in `zero_grad`.** Sets gradients to `None` instead of zero, which lets the optimizer skip computation for unaffected parameter groups. The setting is a free throughput improvement and a slight bug-surface reduction.
+- **`set_to_none=True` in `zero_grad`.** Sets gradients to `None` instead of zero; it has been the default since PyTorch 2.0, so keep it unless you have a reason to override it. The PyTorch docs say it lowers memory use and can modestly improve performance, and that `torch.optim` optimizers skip the step for a parameter whose gradient is `None` ([Optimizer.zero_grad](https://docs.pytorch.org/docs/stable/generated/torch.optim.Optimizer.zero_grad.html)).
 
 ## Ship It
 

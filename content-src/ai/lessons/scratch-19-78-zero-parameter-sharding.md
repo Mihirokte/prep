@@ -85,14 +85,14 @@ Three patterns harden ZeRO enough to ship.
 
 **Mixed precision is the point.** ZeRO is a mixed-precision technique; the fp32 master copy is what is sharded. Running ZeRO without mixed precision pays the memory tax on the fp32 master without the corresponding fp16 forward win. Production runs always pair ZeRO with autocast or bf16 weights.
 
-**Stage 1 is a near-free win.** The comm is identical to DDP by bandwidth. The memory savings are linear in N. The only cost is the bookkeeping for the optimiser shard. Production stacks default to stage 1 unless gradient or parameter memory is also a problem. Stage 2 shards gradients at no extra bandwidth; only stage 3 shards the parameters themselves, and it trades per-layer comm for that memory.
+**Stage 1 is a near-free win.** The comm is identical to DDP by bandwidth. The memory savings are linear in N. The only cost is the bookkeeping for the optimiser shard. DeepSpeed leaves ZeRO off unless you ask for it (`zero_optimization.stage` defaults to 0, [DeepSpeed config docs](https://www.deepspeed.ai/docs/config-json/)), so stage 1 is the cheapest stage to turn on first while gradient and parameter memory are not yet a problem. Stage 2 shards gradients at no extra bandwidth; only stage 3 shards the parameters themselves, and it trades per-layer comm for that memory.
 
 ## Use It
 
 Production patterns:
 
-- **DeepSpeed ZeRO.** The reference implementation. `deepspeed_config.json` selects stage 1/2/3 and partition sizes.
-- **PyTorch FSDP.** The PyTorch-native equivalent. `ShardingStrategy.SHARD_GRAD_OP` is ZeRO-2; `FULL_SHARD` is ZeRO-3.
+- **DeepSpeed ZeRO.** The reference implementation. The `zero_optimization` block of the DeepSpeed JSON config selects stage 0/1/2/3 and bucket sizes such as `reduce_bucket_size` and `allgather_bucket_size`.
+- **PyTorch FSDP.** The PyTorch-native equivalent. `ShardingStrategy.SHARD_GRAD_OP` is ZeRO-2; `FULL_SHARD` is ZeRO-3 ([Accelerate FSDP guide](https://huggingface.co/docs/accelerate/usage_guides/fsdp)).
 - **HuggingFace Accelerate.** Wraps both DeepSpeed and FSDP under a uniform config.
 
 ## Ship It

@@ -73,7 +73,7 @@ The implementation is `main.py` plus a tests dir.
 5. Output truncation with a clear `truncated` flag and a marker line in the captured stream.
 6. Demo at the bottom: a sequence of legitimate and adversarial calls. Each is shown with its result.
 
-The sandbox uses `subprocess.run` with `shell=False` by default and `capture_output=True`. The wall-clock timeout uses the `timeout` argument; on `TimeoutExpired`, the sandbox kills the process group and synthesizes a SandboxResult.
+The sandbox uses `subprocess.run` with `shell=False` by default and `capture_output=True`. The wall-clock timeout uses the `timeout` argument; when it expires, `subprocess.run` kills and waits for the child before re-raising `TimeoutExpired` ([Python docs](https://docs.python.org/3/library/subprocess.html)), and the sandbox catches it and synthesizes a SandboxResult. Grandchildren the command spawned are not killed by this; reaching them needs `start_new_session=True` plus `os.killpg`.
 
 ## Why this is not a real sandbox
 
@@ -91,7 +91,7 @@ The demo creates a temp directory, drops a clean file into it, then runs a batte
 
 ## How this composes with the rest of Track A
 
-[Verification Gates](#/study/ai/scratch-14-38-verification-gates) produced the gate chain. Lesson 26 is the executor that runs after a gate ALLOW. [Capstone Lesson 27: Eval Harness with Fixture Tasks](#/study/ai/scratch-19-27-eval-harness-fixture-tasks)'s eval harness compares the sandbox results against the expected exit-code per task. [OpenTelemetry GenAI: Tracing Tool Calls End-to-End](#/study/ai/scratch-13-20-opentelemetry-genai) emits a `gen_ai.tool.execution` span around each `Sandbox.run` invocation. [Capstone 01: Terminal-Native Coding Agent](#/study/ai/scratch-19-01-terminal-native-coding-agent)'s end-to-end demo wires a real coding agent through both layers.
+[Verification Gates](#/study/ai/scratch-14-38-verification-gates) produced the gate chain. Lesson 26 is the executor that runs after a gate ALLOW. [Capstone Lesson 27: Eval Harness with Fixture Tasks](#/study/ai/scratch-19-27-eval-harness-fixture-tasks)'s eval harness compares the sandbox results against the expected exit-code per task. [OpenTelemetry GenAI: Tracing Tool Calls End-to-End](#/study/ai/scratch-13-20-opentelemetry-genai) emits a `gen_ai.execute_tool` span (named `execute_tool {gen_ai.tool.name}`, [OTel GenAI conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md)) around each `Sandbox.run` invocation. [Capstone 01: Terminal-Native Coding Agent](#/study/ai/scratch-19-01-terminal-native-coding-agent)'s end-to-end demo wires a real coding agent through both layers.
 
 Source: [AI Engineering from Scratch, phase 19, 26-sandbox-runner-denylist](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/19-capstone-projects/26-sandbox-runner-denylist), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
@@ -107,7 +107,7 @@ A: The sandbox never spawned the subprocess; the call was refused before exec. T
 Q: Why does the sandbox prefer shell=False by default and refuse shell metacharacters?
 A: Shell parsing exposes the entire shell DSL to the model, which is the surface the sandbox is trying to shrink. shell=True turns argv into a shell-interpreted string. Pipes, redirects, command substitution, and globbing all become available. The sandbox cannot meaningfully refuse a payload once shell parsing runs.
 Q: You want to add a per-process memory limit to the sandbox. The lesson's sandbox does not implement this. What is the correct next step?
-A: Use os.setrlimit(RLIMIT_AS) in a preexec_fn passed to subprocess.run. subprocess.run accepts preexec_fn (POSIX) or a similar mechanism. setrlimit(RLIMIT_AS) caps the address space of the child. The sandbox in this lesson does not ship this; lesson 29's end-to-end demo discusses how to layer container-level limits on top.
+A: Use os.setrlimit(RLIMIT_AS) in a preexec_fn passed to subprocess.run. subprocess.run accepts preexec_fn (POSIX only, and not safe when the parent process runs threads). setrlimit(RLIMIT_AS) caps the address space of the child. The sandbox in this lesson does not ship this; lesson 29's end-to-end demo discusses how to layer container-level limits on top.
 Q: The model invokes the sandbox with argv=['cat', 'src/./src/main.py']. The file exists under project_root. Should the call pass the path jail?
 A: Yes: realpath collapses src/./src to src and the resolved path is inside project_root. realpath normalises the path. The sandbox does not blanket-refuse . tokens; it checks the resolved target. This is intentional: legitimate paths sometimes go through . legitimately.
 ```

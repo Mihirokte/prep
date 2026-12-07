@@ -4,7 +4,7 @@ chapter: ai-capstone-projects
 title: Sharded Checkpoint and Atomic Resume
 minutes: 0
 ---
-> A 70B-parameter training job is paused by a node failure every few hours. The checkpoint format decides whether you lose 30 minutes or 30 hours. A sharded checkpoint writes every rank's shard in parallel and records ownership in a manifest. Resume loads each rank's shard from its own file, reconstructs the state on the same world size, and the optimiser steps as if nothing happened. Atomic write keeps a half-finished checkpoint from poisoning the next resume.
+> Large training jobs get interrupted every few hours: Meta reports 419 unexpected interruptions in a 54-day window of Llama 3 405B pre-training on 16K GPUs ([Llama 3 paper](https://arxiv.org/abs/2407.21783)). The checkpoint format decides whether you lose 30 minutes or 30 hours. A sharded checkpoint writes every rank's shard in parallel and records ownership in a manifest. Resume loads each rank's shard from its own file, reconstructs the state on the same world size, and the optimiser steps as if nothing happened. Atomic write keeps a half-finished checkpoint from poisoning the next resume.
 
 **Prerequisites:** The Capstone Projects chapter Track C lessons 42-49
 
@@ -83,19 +83,19 @@ Output: 4 shard files plus manifest written, then reloaded with byte-equal verif
 
 Three patterns harden the checkpoint enough to ship.
 
-**Async write.** Production stacks issue the checkpoint write on a separate thread or process so training continues. The barrier is at next checkpoint: do not start the next save until the previous one is complete. DeepSpeed's `async_io` flag does exactly this. The lesson keeps the write synchronous so the steps are visible.
+**Async write.** Production stacks issue the checkpoint write on a separate thread or process so training continues. The barrier is at next checkpoint: do not start the next save until the previous one is complete. PyTorch's `torch.distributed.checkpoint.async_save` does exactly this and returns a future you wait on before the next save. The lesson keeps the write synchronous so the steps are visible.
 
 **Local fast disk first, then async upload.** Write to local NVMe (fast) then async-upload to S3 or GCS. The two-tier pattern keeps the in-cluster checkpoint fast for resume while shipping a durable copy off-cluster for archive. The manifest carries the local path; an upload manifest carries the remote path.
 
-**Rotation matters.** Production runs keep the last K checkpoints (typically 3-5) and rotate the oldest. Without rotation the disk fills mid-run and the next checkpoint fails. With rotation the next save deletes the oldest first, freeing the budget.
+**Rotation matters.** Production runs keep the last K checkpoints and rotate the oldest. Without rotation the disk fills mid-run and the next checkpoint fails. With rotation the next save deletes the oldest first, freeing the budget.
 
 ## Use It
 
 Production patterns:
 
-- **DeepSpeed checkpointing.** `deepspeed.save_checkpoint(tag=step)` writes per-rank files and a `latest` file pointing at the active tag.
-- **PyTorch FSDP checkpointing.** `torch.distributed.checkpoint` saves sharded state with a `Planner` that decides per-rank layout.
-- **NeMo.** Wraps DeepSpeed and FSDP with a uniform `save_to_checkpoint` API that adds metadata.
+- **DeepSpeed checkpointing.** `model_engine.save_checkpoint(save_dir, tag=step)` writes per-rank files and, by default (`save_latest=True`), a `latest` file pointing at the active tag ([DeepSpeed engine source](https://github.com/deepspeedai/DeepSpeed/blob/master/deepspeed/runtime/engine.py)).
+- **PyTorch FSDP checkpointing.** `torch.distributed.checkpoint` saves sharded state with a `SavePlanner` that decides per-rank layout, writing per-rank `.distcp` files plus a `.metadata` file.
+- **NeMo.** Uses Megatron Core distributed checkpointing (`dist_checkpointing.save` and `dist_checkpointing.load`), which saves from all ranks in parallel and can reload under a different parallel layout ([NeMo distributed checkpoint guide](https://docs.nvidia.com/nemo-framework/user-guide/latest/nemotoolkit/checkpoints/dist_ckpt.html)).
 
 ## Ship It
 
@@ -117,7 +117,7 @@ A: Partial or corrupted writes; verifying the hash on load catches truncated sha
 Q: Why does the load path reject a world_size mismatch loudly?
 A: Resuming a 4-rank shard layout on 8 ranks silently misassigns shards; loud rejection forces the operator to use the cross-world-size rebalance path. The cross-world-size rebalance is a separate operation; silently splicing wrong sized shards corrupts state.
 Q: Why does production rotate checkpoints (keep last K)?
-A: Without rotation the disk fills mid-run and the next checkpoint fails; rotation deletes the oldest before writing the new one, bounding disk usage. Real runs keep 3-5 recent checkpoints; the oldest is dropped before each new save so the disk budget is fixed.
+A: Without rotation the disk fills mid-run and the next checkpoint fails; rotation deletes the oldest before writing the new one, bounding disk usage. Keeping a fixed number K of recent checkpoints and dropping the oldest before each new save keeps the disk budget fixed.
 ```
 
 ===DEEPER===

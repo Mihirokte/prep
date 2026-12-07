@@ -4,20 +4,20 @@ chapter: ai-capstone-projects
 title: Capstone 08: Production RAG Chatbot for a Regulated Vertical
 minutes: 0
 ---
-> Harvey, Glean, Mendable, and LlamaCloud all run the same production shape in 2026. Ingest with docling or Unstructured and ColPali for visuals. Hybrid search. Re-rank with bge-reranker-v2-gemma. Synthesize with Claude Sonnet 4.7 using prompt caching at 60-80% hit rate. Guard with Llama Guard 4 and NeMo Guardrails. Watch with Langfuse and Phoenix. Grade with RAGAS on a 200-question golden set. Build one in a regulated domain (legal, clinical, insurance), and the capstone is passing the golden set, the red team, and the drift dashboard.
+> Harvey, Glean, and LlamaCloud run the same production shape in 2026, and Mendable built it earlier for developer docs. Ingest with docling or Unstructured and ColPali for visuals. Hybrid search. Re-rank with bge-reranker-v2-gemma. Synthesize with Claude Sonnet 5.5 using prompt caching at 60-80% hit rate. Guard with Llama Guard 4 and NeMo Guardrails. Watch with Langfuse and Phoenix. Grade with RAGAS on a 200-question golden set. Build one in a regulated domain (legal, clinical, insurance), and the capstone is passing the golden set, the red team, and the drift dashboard.
 
 **Prerequisites:** The NLP, Foundations to Advanced chapter (NLP), the Transformers Deep Dive chapter (transformers), the Building blocks chapter (LLM engineering), the Multimodal AI chapter (multimodal), the Infrastructure & Production chapter (infrastructure), the Ethics, Safety & Alignment chapter (safety)
 **Phases exercised:** P5 · P7 · P11 · P12 · P17 · P18
 
 ## Problem
 
-Regulated-domain RAG (legal contracts, clinical trial protocols, insurance policies) is the most-shipped production shape of 2026 because the ROI is obvious and the stakes are concrete. Harvey (Allen & Overy) built it for legal. Mendable ships the developer-docs flavor. Glean covers enterprise search. The pattern is: ingest high-fidelity, retrieve hybrid with rerank, synthesize with citation enforcement and prompt caching, guard with multiple safety layers, and monitor drift continuously.
+Regulated-domain RAG (legal contracts, clinical trial protocols, insurance policies) is the most-shipped production shape of 2026 because the ROI is obvious and the stakes are concrete. Harvey built it for legal, with Allen & Overy (now A&O Shearman) as its first law-firm launch partner ([A&O Shearman](https://www.aoshearman.com/en/news/ao-announces-exclusive-launch-partnership-with-harvey)). Mendable built the developer-docs flavor before its team moved on to Firecrawl ([Firecrawl blog](https://www.firecrawl.dev/blog/firecrawl-v2-series-a-announcement)). Glean covers enterprise search. The pattern is: ingest high-fidelity, retrieve hybrid with rerank, synthesize with citation enforcement and prompt caching, guard with multiple safety layers, and monitor drift continuously.
 
-The hard parts are not the model. They are jurisdiction-aware compliance (HIPAA, GDPR, SOC2), citation-level auditability, cost control (prompt caching buys 60-90% discount when hit rate is high), hallucination detection via RAGAS faithfulness, and drift detection when the source documents get updated without the index catching up. This capstone asks you to ship all of it on a 200-question golden set with a red-team suite alongside.
+The hard parts are not the model. They are jurisdiction-aware compliance (HIPAA, GDPR, SOC2), citation-level auditability, cost control (cached prompt reads are billed at 10% of the input price on most Claude models and on GPT-5.4, so a high hit rate cuts input cost sharply), hallucination detection via RAGAS faithfulness, and drift detection when the source documents get updated without the index catching up. This capstone asks you to ship all of it on a 200-question golden set with a red-team suite alongside.
 
 ## Concept
 
-The pipeline has two sides. **Ingestion**: docling or Unstructured parses structured documents; ColPali handles visually rich ones; chunks get summaries, tags, and role-based access labels. Vectors go into pgvector + pgvectorscale (under 50M vectors) or Qdrant Cloud; sparse BM25 runs alongside. **Conversation**: LangGraph handles memory and multi-turn; each query runs hybrid retrieval, reranks with bge-reranker-v2-gemma-2b, synthesizes with Claude Sonnet 4.7 (prompt-cached), passes output through Llama Guard 4 and NeMo Guardrails, and emits a citation-anchored response.
+The pipeline has two sides. **Ingestion**: docling or Unstructured parses structured documents; ColPali handles visually rich ones; chunks get summaries, tags, and role-based access labels. Vectors go into pgvector + pgvectorscale (under 50M vectors) or Qdrant Cloud; sparse BM25 runs alongside. **Conversation**: LangGraph handles memory and multi-turn; each query runs hybrid retrieval, reranks with bge-reranker-v2-gemma, synthesizes with Claude Sonnet 5.5 (prompt-cached), passes output through Llama Guard 4 and NeMo Guardrails, and emits a citation-anchored response.
 
 The eval stack has four layers. **Golden set** (200 labeled Q/A with citations) for correctness. **Red team** (jailbreaks, PII extraction attempts, off-domain questions) for safety. **RAGAS** for faithfulness / answer relevance / context precision automatically per-turn. **Drift dashboard** (Arize Phoenix) watching retrieval quality and hallucination score weekly.
 
@@ -42,8 +42,8 @@ query + role + jurisdiction
 LangGraph conversational agent
    +--- retrieve (hybrid)
    +--- filter by role + jurisdiction
-   +--- rerank (bge-reranker-v2-gemma-2b or Voyage rerank-2)
-   +--- synthesize (Claude Sonnet 4.7, prompt cached)
+   +--- rerank (bge-reranker-v2-gemma or Voyage rerank-2.5)
+   +--- synthesize (Claude Sonnet 5.5, prompt cached)
    +--- guard (Llama Guard 4 + NeMo Guardrails + Presidio output PII scrub)
    +--- cite + return
       |
@@ -61,18 +61,18 @@ eval:
 - Vector DB: pgvector + pgvectorscale under 50M vectors; Qdrant Cloud otherwise
 - Sparse: Tantivy BM25 with field weights
 - Orchestration: LlamaIndex Workflows (ingestion) + LangGraph (conversation)
-- Re-ranker: bge-reranker-v2-gemma-2b self-hosted or Voyage rerank-2 hosted
-- LLM: Claude Sonnet 4.7 with prompt caching; fallback Llama 3.3 70B self-hosted
-- Eval: RAGAS 0.2 online, DeepEval for hallucination and jailbreak suites
+- Re-ranker: BAAI bge-reranker-v2-gemma self-hosted or Voyage rerank-2.5 hosted ([Voyage rerankers](https://docs.voyageai.com/docs/reranker), as of December 2026)
+- LLM: Claude Sonnet 5.5 with prompt caching (as of December 2026, [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview)); fallback Llama 3.3 70B self-hosted
+- Eval: RAGAS 0.4 online, DeepEval for hallucination and jailbreak suites
 - Observability: Langfuse self-hosted with annotation queue; Arize Phoenix for drift
-- Guardrails: Llama Guard 4 input/output classifier, NeMo Guardrails v0.12 policy, Presidio PII scrub
+- Guardrails: Llama Guard 4 input/output classifier, NeMo Guardrails v0.25 policy, Presidio PII scrub (RAGAS and NeMo Guardrails versions are the latest releases as of December 2026, [RAGAS](https://github.com/explodinggradients/ragas/releases), [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails/releases))
 - Compliance: role-based access labels on chunks; jurisdiction tags for GDPR/HIPAA
 
 ## Build It
 
 1. **Ingestion.** Parse your corpus (1000-10000 documents for a serious build) with Unstructured or docling. For scanned / visual-heavy pages, route through ColPali. Produce chunks with summaries, role-labels, jurisdiction tags.
 
-2. **Index.** Dense embeddings (Voyage-3 or Nomic-embed-v2) into pgvector + pgvectorscale. BM25 side-index via Tantivy. Role and jurisdiction filters as payload.
+2. **Index.** Dense embeddings (voyage-4 or nomic-embed-text-v2-moe) into pgvector + pgvectorscale. BM25 side-index via Tantivy. Role and jurisdiction filters as payload.
 
 3. **Hybrid retrieve.** Filter by role+jurisdiction first; then parallel dense + BM25; merge with reciprocal rank fusion; top-20 to reranker; top-5 to synth.
 
@@ -94,7 +94,7 @@ $ chat --role=analyst --jurisdiction=GDPR
 > what is the data-retention obligation for EU user profiles under our contract?
 [retrieve]  hybrid top-20 filtered to GDPR + analyst-role
 [rerank]    top-5 kept
-[synth]     claude-sonnet-4.7, cache hit 74%, 0.8s
+[synth]     claude-sonnet-5-5, cache hit 74%, 0.8s
 answer:
   The contract (Section 12.4, Master Services Agreement dated 2024-03-11)
   obligates EU user profile deletion within 30 days of termination per GDPR
@@ -146,7 +146,7 @@ A: Faithfulness, answer relevance, and context precision.
 
 3. Add multi-turn memory with a 10k-token summary buffer. Measure whether faithfulness drops as the conversation grows.
 
-4. Swap Claude Sonnet 4.7 for Llama 3.3 70B self-hosted. Measure $/query and faithfulness delta.
+4. Swap Claude Sonnet 5.5 for Llama 3.3 70B self-hosted. Measure $/query and faithfulness delta.
 
 5. Add an "unsure" mode: if top reranked scores are below a threshold, the agent says "I do not have confident citations" instead of answering. Measure false-confidence reduction.
 
@@ -154,7 +154,7 @@ A: Faithfulness, answer relevance, and context precision.
 
 | Term | What people say | What it actually means |
 |------|-----------------|------------------------|
-| Prompt caching | "Cached system + context" | Claude/OpenAI feature: cached prefix tokens discounted 60-90% on hit |
+| Prompt caching | "Cached system + context" | Claude/OpenAI feature: cached prefix reads billed at a fraction of the input price (10% on most Claude models and GPT-5.4; 5% on Claude Opus 5.5 and Sonnet 5.5, as of December 2026) |
 | RAGAS | "RAG evaluator" | Automated scoring of faithfulness, answer relevance, context precision |
 | Golden set | "Labeled eval" | 200+ expert-labeled Q/A with citations; the ground truth |
 | Jurisdiction tag | "Compliance label" | GDPR/HIPAA/SOC2 scope attached to chunks; enforced by retrieval filter |
@@ -166,10 +166,10 @@ A: Faithfulness, answer relevance, and context precision.
 
 - [Harvey AI](https://www.harvey.ai) — reference legal production stack
 - [Glean enterprise search](https://www.glean.com) — reference RAG at enterprise scale
-- [Mendable documentation](https://mendable.ai) — developer-docs RAG reference
-- [LlamaCloud Parse + Index](https://docs.cloud.llamaindex.ai/llamaparse/getting_started) — managed ingestion
+- [Mendable](https://mendable.ai) — developer-docs RAG reference (its team now builds Firecrawl)
+- [LlamaCloud Parse + Index](https://developers.llamaindex.ai/llamaparse/parse/getting_started/) — managed ingestion
 - [Anthropic prompt caching](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching) — the cost-lever reference
-- [RAGAS 0.2 documentation](https://docs.ragas.io/) — the canonical RAG eval framework
+- [RAGAS documentation](https://docs.ragas.io/) — the canonical RAG eval framework
 - [Arize Phoenix](https://github.com/Arize-ai/phoenix) — reference drift observability
-- [Llama Guard 4](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard-4/) — 2026 safety classifier
-- [NeMo Guardrails v0.12](https://docs.nvidia.com/nemo-guardrails/) — policy rail framework
+- [Llama Guard 4](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard-4/) — safety classifier
+- [NeMo Guardrails](https://docs.nvidia.com/nemo-guardrails/) — policy rail framework

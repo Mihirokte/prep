@@ -18,7 +18,7 @@ minutes: 0
 
 ## What perplexity tells you
 
-Perplexity is the exponentiated average negative log-likelihood per token. Lower is better. A perplexity of one means the model assigns probability one to every actual token. A perplexity of the vocabulary size means the model is uniform and learnt nothing. Real numbers fall in between: a strong 2026 base model on WikiText-103 sits around eight to twelve. A bad one on the same text sits at fifty plus.
+Perplexity is the exponentiated average negative log-likelihood per token. Lower is better. A perplexity of one means the model assigns probability one to every actual token. A perplexity of the vocabulary size means the model is uniform and learnt nothing. Real numbers fall in between, and they are only comparable across models that share a tokenizer and an evaluation protocol, because perplexity is measured per token.
 
 The harness does not compute log-probabilities itself. Those come from the model adapter. The harness aggregates: it takes a list of per-token log-probabilities, a list of token counts per sequence, and returns corpus perplexity.
 ```python
@@ -40,15 +40,15 @@ Expected calibration error groups predictions by their confidence into a fixed n
 5. **Weight** each gap by bin size / N.
 6. **ECE** = sum of weighted gaps.
 
-The standard formulation uses ten equal-width bins on `[0, 1]`. The implementation supports any positive integer count. We expose a `bins` parameter so the runner can choose between the publishing convention (10) and the comparison convention (15).
+Ten equal-width bins on `[0, 1]` is a common choice; [Guo et al. (2017)](https://arxiv.org/abs/1706.04599), the paper that brought ECE into wide use for deep networks, reported ECE with 15 bins. The implementation supports any positive integer count. We expose a `bins` parameter so the runner can pick 10, 15 or another value, as long as every compared model uses the same one.
 
-ECE is biased by bin count and sample size. With ten bins and a hundred predictions, you cannot distinguish 0.02 ECE from random noise. The implementation returns the number of populated bins along with the ECE so the runner can refuse to report a single number on too few samples.
+ECE is biased by bin count and sample size. With ten bins and a hundred predictions, small differences in ECE are within sampling noise. The implementation returns the number of populated bins along with the ECE so the runner can refuse to report a single number on too few samples.
 
 ## What Brier score does that ECE does not
 
 ECE only cares about average gaps. A model that is overconfident on half the bins and underconfident on the other half can have low ECE while being poorly calibrated locally. The Brier score measures squared error against the true outcome per prediction, so it penalises spread directly.
 
-For binary outcomes, Brier is `mean((p_i - y_i)^2)`. It decomposes into reliability, resolution, and uncertainty. We compute the score and the decomposition. The runner reports the scalar but logs the decomposition for the dashboard.
+For binary outcomes, Brier is `mean((p_i - y_i)^2)`. It decomposes into reliability, resolution, and uncertainty (Murphy, 1973). We compute the score and the decomposition. The runner reports the scalar but logs the decomposition for the dashboard.
 ```python
 def brier(p, y):
     return float(np.mean((p - y) ** 2))
@@ -106,7 +106,7 @@ Read `main.py` top to bottom. The function ordering goes scalar to vector to rep
 
 ## Going further
 
-Calibration is the most ignored axis in published eval. Most leaderboards report a single accuracy number and call it done. A model that wins on accuracy and loses on Brier is a worse production deployment than a model that scores a few points lower on accuracy but reliably reports its uncertainty. Once you have the calibration plumbing in place, add temperature scaling on a held-out validation slice, recompute ECE, and watch the gap shrink. That is a separate lesson, but the floor lives here.
+Calibration is often left out of published eval. Many leaderboards report a single accuracy number and call it done; HELM is one exception, reporting calibration alongside accuracy and five other metrics ([Liang et al., 2022](https://arxiv.org/abs/2211.09110)). A model that wins on accuracy and loses on Brier is a worse production deployment than a model that scores a few points lower on accuracy but reliably reports its uncertainty. Once you have the calibration plumbing in place, add temperature scaling on a held-out validation slice, recompute ECE, and watch the gap shrink. That is a separate lesson, but the floor lives here.
 
 Source: [AI Engineering from Scratch, phase 19, 73-perplexity-calibration](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/19-capstone-projects/73-perplexity-calibration), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 

@@ -11,13 +11,13 @@ minutes: 0
 
 ## Problem
 
-Coding agents became the dominant AI application category in 2026. Claude Code (Anthropic), Cursor 3 with Composer 2 and Agent Tabs (Cursor), Amp (Sourcegraph), OpenCode (112k stars), Factory Droids, and Google Jules all ship variations of the same architecture: a terminal harness, a permissioned tool surface, a sandbox, and a plan-act-observe loop built around a frontier model. The frontier is narrow — Live-SWE-agent reached 79.2% on SWE-bench Verified with Opus 4.5 — but the engineering craft is wide. Most failure modes are not model mistakes. They are tool-loop instability, context poisoning, runaway token cost, and destructive filesystem operations.
+Coding agents became the dominant AI application category in 2026. Claude Code (Anthropic), Cursor 3 with Composer 2 and Agent Tabs (Cursor), Amp (spun out of Sourcegraph as its own company in December 2025, [Sourcegraph blog](https://sourcegraph.com/blog/why-sourcegraph-and-amp-are-becoming-independent-companies)), OpenCode (about 231k GitHub stars as of December 2026, [GitHub](https://github.com/anomalyco/opencode)), Factory Droids, and Google Jules all ship variations of the same architecture: a terminal harness, a permissioned tool surface, a sandbox, and a plan-act-observe loop built around a frontier model. The frontier is narrow (Live-SWE-agent reached 79.2% on SWE-bench Verified with Opus 4.5 as of November 2025, [Live-SWE-agent README](https://github.com/OpenAutoCoder/live-swe-agent)) but the engineering craft is wide. Most failure modes are not model mistakes. They are tool-loop instability, context poisoning, runaway token cost, and destructive filesystem operations.
 
 You cannot reason about these agents from the outside. You have to build one, watch the loop crash on turn 47 when ripgrep returns 8MB of matches, and rebuild the truncation layer. That is the point of this capstone.
 
 ## Concept
 
-The harness has four surfaces. **Plan** maintains a TodoWrite-style state object that the model rewrites each turn. **Act** dispatches tool calls (read, edit, run, search, git). **Observe** captures stdout / stderr / exit codes, truncates, and feeds the summary back. **Recover** handles tool errors without blowing the context window or looping forever. The 2026 shape adds one more thing: **hooks**. `PreToolUse`, `PostToolUse`, `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `Notification`, `Stop`, and `PreCompact` — configurable extension points where the operator injects policy, telemetry, and guardrails.
+The harness has four surfaces. **Plan** maintains a TodoWrite-style state object that the model rewrites each turn. **Act** dispatches tool calls (read, edit, run, search, git). **Observe** captures stdout / stderr / exit codes, truncates, and feeds the summary back. **Recover** handles tool errors without blowing the context window or looping forever. The 2026 shape adds one more thing: **hooks**, configurable extension points where the operator injects policy, telemetry, and guardrails. Claude Code documents far more than eight hook events (as of December 2026, [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)); this capstone implements eight of them: `PreToolUse`, `PostToolUse`, `SessionStart`, `SessionEnd`, `UserPromptSubmit`, `Notification`, `Stop`, and `PreCompact`.
 
 The sandbox is E2B or Daytona. Each task runs in a fresh devcontainer with a git worktree mounted read-write. The harness never touches the host filesystem. The worktree gets torn down on success or failure. Cost control is enforced at three layers: a per-turn token ceiling, a per-session dollar budget, and a hard turn limit (typically 50). The observability layer is OpenTelemetry spans with GenAI semantic conventions, shipped to a self-hosted Langfuse.
 
@@ -26,7 +26,7 @@ The sandbox is E2B or Daytona. Each task runs in a fresh devcontainer with a git
   user CLI  ->  harness (Bun + Ink TUI)
                   |
                   v
-           plan / act / observe loop  <--->  Claude Sonnet 4.7 / GPT-5.4-Codex / Gemini 3 Pro
+           plan / act / observe loop  <--->  Claude Sonnet 5.5 / GPT-5.4 / Gemini 4 Carbon
                   |                          (via OpenRouter, model-agnostic)
                   v
            tool dispatcher (MCP StreamableHTTP client)
@@ -52,13 +52,13 @@ The sandbox is E2B or Daytona. Each task runs in a fresh devcontainer with a git
 
 ## Stack
 
-- Harness runtime: Bun 1.2 + Ink 5 (React-in-terminal)
-- Model access: OpenRouter unified API with Claude Sonnet 4.7, GPT-5.4-Codex, Gemini 3 Pro, Opus 4.5 (for hardest tasks)
-- Tool transport: Model Context Protocol StreamableHTTP (MCP 2026 revision)
+- Harness runtime: Bun 1.4 + Ink 8 (React-in-terminal) (latest releases as of December 2026, [Bun](https://github.com/oven-sh/bun/releases), [Ink](https://github.com/vadimdemedes/ink/releases))
+- Model access: OpenRouter unified API with Claude Sonnet 5.5, GPT-5.4, Gemini 4 Carbon, Claude Fable 5.2 (for hardest tasks) (as of December 2026, [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview), [GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4), [Gemini models](https://aistudio.google.com/docs/models))
+- Tool transport: Model Context Protocol Streamable HTTP (current revision `2026-07-28` as of December 2026, [MCP changelog](https://modelcontextprotocol.io/specification/2026-07-28/changelog))
 - Sandbox: E2B sandboxes (JS SDK) or Daytona devcontainers
 - Code search: ripgrep subprocess, tree-sitter parsers for 17 languages (pre-compiled)
 - Isolation: `git worktree add` per task, cleanup on success / failure
-- Eval harness: SWE-bench Pro (verified subset) + Terminal-Bench 2.0 + your own 30-task holdout
+- Eval harness: SWE-bench Pro (public set, [Scale AI](https://scale.com/blog/swe-bench-pro)) + Terminal-Bench 2.1 (the repaired 89-task release of 2.0, [tbench.ai](https://tbench.ai/news/terminal-bench-2-1)) + your own 30-task holdout
 - Observability: OpenTelemetry SDK with `gen_ai.*` semconv → self-hosted Langfuse
 - PR posting: GitHub App with fine-grained token, scope limited to the target repo
 
@@ -72,7 +72,7 @@ The sandbox is E2B or Daytona. Each task runs in a fresh devcontainer with a git
 
 4. **Sandbox wrapping.** Each task spawns an E2B sandbox. `git worktree add -b agent/$TASK_ID` a fresh branch. All tool calls execute inside the sandbox. Host filesystem is unreachable.
 
-5. **Hooks.** Implement all eight 2026 hook types. Wire at least four user-authored hooks: (a) `PreToolUse` destructive-command guard that blocks `rm -rf` outside the worktree, (b) `PostToolUse` token accounting, (c) `SessionStart` budget initialization, (d) `Stop` writes a final trace bundle.
+5. **Hooks.** Implement the eight hook events listed above. Wire at least four user-authored hooks: (a) `PreToolUse` destructive-command guard that blocks `rm -rf` outside the worktree, (b) `PostToolUse` token accounting, (c) `SessionStart` budget initialization, (d) `Stop` writes a final trace bundle.
 
 6. **Eval loop.** Clone a 30-issue subset of SWE-bench Pro Python. Run your harness against each. Compare to mini-swe-agent (the minimal baseline) on pass@1, turns-per-task, and $-per-task. Write the results to `eval/results.jsonl`.
 
@@ -131,7 +131,7 @@ A: pass@1, turns-per-task, and dollar-per-task.
 ===DEEPER===
 ## Exercises
 
-1. Swap the backing model from Claude Sonnet 4.7 to Qwen3-Coder-30B served on vLLM. Compare pass@1 and $-per-task. Report where the open model underperforms.
+1. Swap the backing model from Claude Sonnet 5.5 to Qwen3-Coder-30B-A3B-Instruct served on vLLM. Compare pass@1 and $-per-task. Report where the open model underperforms.
 
 2. Add a `reviewer` sub-agent that reads the diff before PR posting and can request a revision loop. Measure whether false-positive reviews drop SWE-bench pass rate below the single-agent baseline (hint: usually yes).
 
@@ -146,10 +146,10 @@ A: pass@1, turns-per-task, and dollar-per-task.
 | Term | What people say | What it actually means |
 |------|-----------------|------------------------|
 | Harness | "The agent loop" | The code surrounding the model that dispatches tools, maintains plan state, and enforces budgets |
-| Hook | "Agent event listener" | A user-authored script run on one of eight lifecycle events by the harness |
+| Hook | "Agent event listener" | A user-authored script the harness runs on a lifecycle event (this capstone wires eight) |
 | Worktree | "Git sandbox" | A linked git checkout at a separate path; disposable without touching the main clone |
 | TodoWrite | "Plan state" | A typed list of pending/in-progress/done items the model rewrites each turn |
-| StreamableHTTP | "MCP transport" | 2026 MCP revision: long-lived HTTP connection with bidirectional streaming; replaces SSE |
+| StreamableHTTP | "MCP transport" | Introduced in MCP `2025-03-26` to replace HTTP+SSE; in revision `2026-07-28` each JSON-RPC message is its own POST, answered with JSON or a request-scoped SSE stream ([Streamable HTTP spec](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)) |
 | Token ceiling | "Context budget" | Per-turn or per-session cap on input+output tokens; triggers compaction or termination |
 | pass@1 | "Single-attempt pass rate" | Fraction of SWE-bench tasks solved on the first run without retry or test-set peeking |
 
@@ -159,7 +159,7 @@ A: pass@1, turns-per-task, and dollar-per-task.
 - [Cursor 3 changelog](https://cursor.com/changelog) — Agent Tabs and Composer 2 product notes
 - [mini-swe-agent](https://github.com/SWE-agent/mini-swe-agent) — minimal baseline for SWE-bench harness comparison
 - [Live-SWE-agent](https://github.com/OpenAutoCoder/live-swe-agent) — 79.2% SWE-bench Verified with Opus 4.5
-- [OpenCode](https://opencode.ai) — open harness, 112k stars
-- [SWE-bench Pro leaderboard](https://www.swebench.com) — the evaluation this capstone targets
+- [OpenCode](https://opencode.ai) — open harness, about 231k GitHub stars as of December 2026
+- [SWE-bench Pro leaderboard](https://labs.scale.com/leaderboard) — the evaluation this capstone targets (run by Scale AI)
 - [Model Context Protocol 2026 roadmap](https://blog.modelcontextprotocol.io/posts/2026-mcp-roadmap/) — StreamableHTTP, capability metadata
 - [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) — span schema for tool calls and token usage

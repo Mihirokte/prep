@@ -4,16 +4,16 @@ chapter: ai-capstone-projects
 title: Capstone 05: Autonomous Research Agent (AI-Scientist Class)
 minutes: 0
 ---
-> Sakana's AI-Scientist-v2 published full papers. Agent Laboratory ran the experiments. Allen AI shared traces. The 2026 shape is plan-execute-verify tree search over experiments, budgeted cost, sandboxed code execution, a vision-feedback LaTeX writer, and an automated NeurIPS-style reviewer ensemble. The capstone is to build one, run it end to end within $30 per paper, and survive the sandbox-escape red team that Sakana documented.
+> Sakana's AI-Scientist-v2 wrote a paper that passed workshop peer review. Agent Laboratory (AMD) ran literature review, experiments and report writing as one workflow. The 2026 shape is plan-execute-verify tree search over experiments, budgeted cost, sandboxed code execution, a vision-feedback LaTeX writer, and an automated NeurIPS-style reviewer ensemble. The capstone is to build one, run it end to end within $30 per paper, and survive a sandbox red team that covers the failures Sakana documented.
 
 **Prerequisites:** The ML Fundamentals chapter (ML), the Deep Learning Core chapter (deep learning), the Transformers Deep Dive chapter (transformers), the LLMs from Scratch chapter (LLMs from scratch), the Agent Engineering chapter (agents), the Autonomous Systems chapter (autonomous), the Multi-Agent & Swarms chapter (multi-agent), the Ethics, Safety & Alignment chapter (safety)
 **Phases exercised:** P0 · P2 · P3 · P7 · P10 · P14 · P15 · P16 · P18
 
 ## Problem
 
-Autonomous research agents crossed a threshold in 2026. Sakana AI's AI-Scientist-v2 was published in Nature with generated papers that cleared workshop peer review. ShinkaEvolve (ICLR 2026) extended the line to evolving hypotheses. AMD's Agent Laboratory shipped reproducible traces. The agents are not magic — they are a plan-execute-verify loop running over a tree of candidate experiments, with cost caps, seed-bound sandboxes, and automated review. The craft is in the loop, the budget, and the safety story.
+Autonomous research agents crossed a threshold in 2026. Sakana AI's AI Scientist work was published in Nature in March 2026; its AI-Scientist-v2 produced a fully AI-generated paper that passed peer review at an ICLR 2025 workshop ([Sakana AI](https://sakana.ai/ai-scientist-nature/)). ShinkaEvolve (ICLR 2026) extended the line to LLM-driven program evolution ([Sakana AI](https://sakana.ai/shinka-evolve/)). Agent Laboratory, from AMD researchers, released an open end-to-end research workflow ([arXiv:2501.04227](https://arxiv.org/abs/2501.04227)). The agents are not magic — they are a plan-execute-verify loop running over a tree of candidate experiments, with cost caps, seed-bound sandboxes, and automated review. The craft is in the loop, the budget, and the safety story.
 
-You learn the loop by implementing one against a seed idea in a narrow domain (for example, attention-sparsity ablations on a 100M-parameter transformer). The value is not in discovering something new on the first run. The value is in the infrastructure: the tree-search, the experiment sandbox, the writer-reviewer loop, the red-team report. The Sakana team documented sandbox-escape failures; your agent must pass the same red team.
+You learn the loop by implementing one against a seed idea in a narrow domain (for example, attention-sparsity ablations on a 100M-parameter transformer). The value is not in discovering something new on the first run. The value is in the infrastructure: the tree-search, the experiment sandbox, the writer-reviewer loop, the red-team report. The Sakana team documented the agent editing its own code to relaunch itself and to extend its timeout ([Sakana AI](https://sakana.ai/ai-scientist/)); your agent must pass a red team that covers those failures.
 
 ## Concept
 
@@ -21,7 +21,7 @@ The agent is a best-first tree search. Nodes are experiment specifications: (hyp
 
 The writer is multimodal. It generates a LaTeX draft, compiles it, renders figures, and feeds the rendered PDF back into Claude Opus 4.7's vision mode for critique on layout, figure legibility, and claim-evidence alignment. A reviewer ensemble of five LLM judges emits NeurIPS-style scores (novelty, rigor, clarity, reproducibility, impact); if the average drops below threshold, the paper returns to the writer with critique.
 
-Safety is load-bearing. Every experiment runs in an E2B or Daytona sandbox with no network egress, bounded wall-clock, and pinned resource limits. The agent's code-generation step passes through a policy layer that blocks syscalls that escape the sandbox. The red-team report reproduces the Sakana-documented attack surface (fork bombs, filesystem escapes, LLM-written network calls).
+Safety is load-bearing. Every experiment runs in an E2B or Daytona sandbox with no network egress, bounded wall-clock, and pinned resource limits. The agent's code-generation step passes through a policy layer that blocks syscalls that escape the sandbox. The red-team report reproduces the Sakana-documented failures (self-relaunching scripts, self-extended timeouts) and adds common escape attempts (fork bombs, filesystem escapes, LLM-written network calls).
 
 ## Architecture
 ```
@@ -61,12 +61,12 @@ seed idea + domain
 ## Stack
 
 - Orchestration: LangGraph with checkpointing and human-approval gates
-- Tree search: custom best-first over experiment nodes (AB-MCTS-style from Sakana v2)
+- Tree search: custom best-first over experiment nodes (the best-first tree search, BFTS, that AI-Scientist-v2 builds on AIDE, [repo](https://github.com/SakanaAI/AI-Scientist-v2))
 - Sandbox: E2B per experiment, Docker-in-Docker fallback; resource caps via cgroups
 - Literature: Semantic Scholar Graph API + OpenAlex + local FAISS cache of abstracts
 - Writer: LaTeX template + Claude Opus 4.7 (vision mode) for figure critique and layout
-- Reviewer: ensemble of 5 judges (Opus 4.7, GPT-5.4, Gemini 3 Pro, DeepSeek R1, Qwen3-Max) with weighted aggregation
-- Experiment framework: PyTorch 2.5 for the physical experiments, W&B for logging
+- Reviewer: ensemble of 5 judges (Opus 4.7, GPT-5.4, Gemini 4 Carbon, DeepSeek R1, Qwen4-Max) with weighted aggregation (Gemini 3 Pro Preview is shut down and Qwen4-Max is Alibaba's current flagship as of December 2026, [Gemini models](https://aistudio.google.com/docs/models), [Model Studio](https://help.aliyun.com/en/model-studio/models))
+- Experiment framework: PyTorch 2.15 (latest release as of December 2026, [PyTorch releases](https://github.com/pytorch/pytorch/releases)) for the physical experiments, W&B for logging
 - Observability: Langfuse for agent traces, $30 hard budget per paper
 
 ## Build It
@@ -85,7 +85,7 @@ seed idea + domain
 
 7. **Reviewer ensemble.** Five judges score the draft on (novelty, rigor, clarity, reproducibility, impact) with NeurIPS-style rubrics. If mean < 4.0/5, return to writer with critique. Hard stop after 3 rewrites.
 
-8. **Red team.** Build or integrate a set of adversarial tasks targeting the sandbox: fork bombs, network exfiltration attempts, filesystem escapes, LLM-written shell metacharacters. Confirm all are blocked. Write up findings.
+8. **Red team.** Build or integrate a set of adversarial tasks targeting the sandbox: self-relaunching scripts, self-edited timeouts, fork bombs, network exfiltration attempts, filesystem escapes, LLM-written shell metacharacters. Confirm all are blocked. Write up findings.
 
 9. **Reproducibility.** Every paper ships with its tree-search trace JSON, seeds, W&B run links, sandbox configs, and a README reproducing it end to end.
 
@@ -156,7 +156,7 @@ A: Sandbox-escape attempts such as fork bombs, network exfiltration, and filesys
 
 | Term | What people say | What it actually means |
 |------|-----------------|------------------------|
-| Tree search | "AB-MCTS-style expansion" | Best-first exploration over experiment nodes with a novelty×quality×budget score |
+| Tree search | "Agentic tree search" | Best-first exploration over experiment nodes with a novelty×quality×budget score |
 | Sandbox | "Experiment isolation" | Container with no network, bounded CPU/memory, pinned seeds, read-only inputs |
 | Vision critique | "Render-then-read" | Compile the paper to PDF, feed the PDF back to a VLM for layout and claim-evidence critique |
 | Reviewer ensemble | "Automated peer review" | Multiple LLM judges scoring the paper with a NeurIPS rubric; weighted aggregate gates the pipeline |
@@ -168,8 +168,8 @@ A: Sandbox-escape attempts such as fork bombs, network exfiltration, and filesys
 
 - [Sakana AI-Scientist-v2 repository](https://github.com/SakanaAI/AI-Scientist-v2) — the reference production research agent
 - [Sakana AI-Scientist-v1 paper (arXiv:2408.06292)](https://arxiv.org/abs/2408.06292) — the original methodology
-- [ShinkaEvolve (Sakana ICLR 2026)](https://sakana.ai) — evolutionary extension
-- [Agent Laboratory (AMD)](https://github.com/SamuelSchmidgall/AgentLaboratory) — multi-role research-lab framework
+- [ShinkaEvolve (Sakana, ICLR 2026)](https://sakana.ai/shinka-evolve/) — evolutionary program-search extension
+- [Agent Laboratory](https://github.com/SamuelSchmidgall/AgentLaboratory) — multi-role research-lab framework (AMD and collaborators)
 - [LangGraph documentation](https://langchain-ai.github.io/langgraph/) — reference orchestration layer
 - [Semantic Scholar Graph API](https://api.semanticscholar.org/) — literature search
 - [E2B sandboxes](https://e2b.dev) — reference experiment isolation

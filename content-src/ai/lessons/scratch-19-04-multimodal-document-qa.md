@@ -4,22 +4,22 @@ chapter: ai-capstone-projects
 title: Capstone 04: Multimodal Document QA (Vision-First PDF, Tables, Charts)
 minutes: 0
 ---
-> The 2026 document-QA frontier moved away from OCR-then-text and toward vision-first late interaction. ColPali, ColQwen2.5, and ColQwen3-omni treat each PDF page as an image, embed it with multi-vector late interaction, and let the query attend to patches directly. On financial 10-Ks, scientific papers, and handwritten notes this pattern beats OCR-first by a large margin. Build the pipeline end to end on 10k pages and publish the side-by-side against OCR-then-text.
+> The 2026 document-QA frontier moved away from OCR-then-text and toward vision-first late interaction. ColPali, ColQwen2.5, and ColQwen-Omni treat each PDF page as an image, embed it with multi-vector late interaction, and let the query attend to patches directly. In the ColPali paper this pattern outperformed OCR- and captioning-based text pipelines on the original ViDoRe benchmark ([arXiv:2407.01449](https://arxiv.org/abs/2407.01449)). Build the pipeline end to end on 10k pages and publish the side-by-side against OCR-then-text.
 
 **Prerequisites:** The Computer Vision chapter (computer vision), the NLP, Foundations to Advanced chapter (NLP), the Transformers Deep Dive chapter (transformers), the Building blocks chapter (LLM engineering), the Multimodal AI chapter (multimodal), the Infrastructure & Production chapter (infrastructure)
 **Phases exercised:** P4 · P5 · P7 · P11 · P12 · P17
 
 ## Problem
 
-Enterprises sit on PDFs that OCR pipelines mangle: scanned 10-Ks with rotated tables, scientific papers dense with equations, charts that only make sense as images, handwritten annotations. Treating these as text-first means losing half the signal. The 2026 answer is late-interaction multi-vector retrieval on raw page images. ColPali (Illuin Tech) introduced it; ColQwen2.5-v0.2 and ColQwen3-omni pushed accuracy. On ViDoRe v3, vision-first retrieval scores above OCR-then-text by meaningful margins — and the gap widens on charts, tables, and handwriting.
+Enterprises sit on PDFs that OCR pipelines mangle: scanned 10-Ks with rotated tables, scientific papers dense with equations, charts that only make sense as images, handwritten annotations. Treating these as text-first means losing half the signal. The 2026 answer is late-interaction multi-vector retrieval on raw page images. ColPali (Illuin Tech, ICLR 2025) introduced it; ColQwen2.5-v0.2 and ColQwen-Omni (vidore/colqwen-omni-v0.1) followed on the [vidore Hugging Face org](https://huggingface.co/vidore). Your job is to measure, on ViDoRe v3, how far vision-first retrieval beats OCR-then-text on your corpus, and whether the gap widens on charts, tables, and handwriting.
 
-The trade-off is storage and latency. A ColQwen embedding is ~2048 patch vectors per page, not a single 1024-dim vector. Raw storage balloons. DocPruner (2026) brings 50% pruning without measurable accuracy loss. You will index 10k pages, measure ViDoRe v3 nDCG@5, serve answers under 2s, and compare directly against an OCR-then-text baseline.
+The trade-off is storage and latency. A ColQwen2.5-v0.2 embedding is up to 768 patch vectors of dimension 128 per page ([model card](https://huggingface.co/vidore/colqwen2.5-v0.2)), not a single 1024-dim vector. Raw storage balloons. DocPruner (2025) prunes 50-60% of patch embeddings with negligible retrieval loss in its paper ([arXiv:2509.23883](https://arxiv.org/abs/2509.23883)). You will index 10k pages, measure ViDoRe v3 nDCG@5, serve answers under 2s, and compare directly against an OCR-then-text baseline.
 
 ## Concept
 
-Late interaction means every query token scores against every patch token, and the maximum score per query token is summed. You get fine-grained matching without needing a single pooled vector. A multi-vector index (Vespa, Qdrant multi-vector, or AstraDB) stores the per-patch embeddings and runs MaxSim at retrieval time.
+Late interaction means every query token scores against every patch token, and the maximum score per query token is summed. You get fine-grained matching without needing a single pooled vector. A multi-vector index (Vespa or Qdrant multi-vector) stores the per-patch embeddings and runs MaxSim at retrieval time.
 
-The answerer is a vision-language model that takes the query plus the top-k retrieved pages as images and writes an answer with evidence regions (bounding boxes or page references). Qwen3-VL-30B, Gemini 2.5 Pro, and InternVL3 are the 2026 frontier choices. For equations and scientific notation, an OCR fallback (Nougat, dots.ocr) is spliced in as an optional text channel.
+The answerer is a vision-language model that takes the query plus the top-k retrieved pages as images and writes an answer with evidence regions (bounding boxes or page references). Qwen3-VL-30B-A3B, Gemini 4 Carbon, and InternVL3 are current choices (Gemini 2.5 Pro is deprecated as of December 2026, [Gemini models](https://aistudio.google.com/docs/models)). For equations and scientific notation, an OCR fallback (Nougat, dots.ocr) is spliced in as an optional text channel.
 
 Evaluation is a two-dimensional matrix. One axis: content type (plain text paragraphs, dense tables, bar/line charts, handwritten notes, equations). Other axis: retrieval approach (vision-first late interaction vs OCR-then-text vs hybrid). Each cell gets nDCG@5 and answer accuracy. The report is the deliverable.
 
@@ -28,9 +28,9 @@ Evaluation is a two-dimensional matrix. One axis: content type (plain text parag
 PDFs -> page renderer (PyMuPDF, 180 DPI)
            |
            v
-  ColQwen2.5-v0.2 embed (multi-vector per page, ~2048 patches)
+  ColQwen2.5-v0.2 embed (multi-vector per page, up to 768 patches)
            |
-           +------> DocPruner 50% compression
+           +------> DocPruner 50-60% pruning
            |
            v
    multi-vector index (Vespa or Qdrant multi-vector)
@@ -38,7 +38,7 @@ PDFs -> page renderer (PyMuPDF, 180 DPI)
 query ----+----> retrieve top-k pages (MaxSim)
            |
            v
-  VLM answerer: Qwen3-VL-30B | Gemini 2.5 Pro | InternVL3
+  VLM answerer: Qwen3-VL-30B-A3B | Gemini 4 Carbon | InternVL3
     inputs: query + top-k page images + optional OCR text
            |
            v
@@ -51,23 +51,23 @@ query ----+----> retrieve top-k pages (MaxSim)
 ## Stack
 
 - Page rendering: PyMuPDF (fitz) at 180 DPI, portrait-normalized
-- Late-interaction model: ColQwen2.5-v0.2 or ColQwen3-omni (vidore team on Hugging Face)
-- Index: Vespa with multi-vector field, or Qdrant multi-vector, or AstraDB with MaxSim
-- Pruning: DocPruner 2026 policy (keep high-variance patches, 50% compression at < 0.5% accuracy loss)
+- Late-interaction model: ColQwen2.5-v0.2 or ColQwen-Omni (vidore team on Hugging Face)
+- Index: Vespa with multi-vector field, or Qdrant multi-vector
+- Pruning: DocPruner policy (drops redundant patches using each page's patch-attention distribution; 50-60% storage reduction with negligible degradation in the paper)
 - OCR fallback (equations / dense tables): dots.ocr or Nougat
-- VLM answerer: Qwen3-VL-30B self-hosted or Gemini 2.5 Pro hosted; InternVL3 as fallback
+- VLM answerer: Qwen3-VL-30B-A3B-Instruct self-hosted or Gemini 4 Carbon hosted (as of December 2026); InternVL3 as fallback
 - Evaluation: ViDoRe v3 benchmark, M3DocVQA for multi-page reasoning
-- Viewer UI: Next.js 15 with canvas overlay for evidence regions
+- Viewer UI: Next.js 16 (latest major as of December 2026, [Next.js releases](https://github.com/vercel/next.js/releases)) with canvas overlay for evidence regions
 
 ## Build It
 
 1. **Ingest.** Walk a corpus of 10k PDF pages across 10-Ks, scientific papers, and scanned documents. Render each page to a 1536x2048 PNG. Persist `{doc_id, page_num, image_path}`.
 
-2. **Embed.** Run ColQwen2.5-v0.2 on each page image. Output shape ~2048 patch embeddings of dim 128. Apply DocPruner to keep the highest-signal half. Write to Vespa multi-vector field or Qdrant multi-vector.
+2. **Embed.** Run ColQwen2.5-v0.2 on each page image. Output shape: up to 768 patch embeddings of dim 128. Apply DocPruner to drop redundant patches. Write to Vespa multi-vector field or Qdrant multi-vector.
 
 3. **Query.** For each incoming query, embed with the query tower (token-level embeddings). Run MaxSim against the index: for every query token, take the max dot-product over page patch embeddings, sum. Return top-k pages.
 
-4. **Synthesize.** Call Qwen3-VL-30B with the query and the top-5 page images. Prompt: "Answer using only the supplied pages. Cite each claim by (doc_id, page) and name the region (figure, table, paragraph)."
+4. **Synthesize.** Call Qwen3-VL-30B-A3B with the query and the top-5 page images. Prompt: "Answer using only the supplied pages. Cite each claim by (doc_id, page) and name the region (figure, table, paragraph)."
 
 5. **Evidence regions.** Post-process the answer to extract cited regions. If the VLM emits bounding boxes (Qwen3-VL does), render them as overlays in the viewer.
 
@@ -75,13 +75,13 @@ query ----+----> retrieve top-k pages (MaxSim)
 
 7. **Eval.** Run ViDoRe v3 (retrieval nDCG@5) and M3DocVQA (multi-page QA accuracy). Also run OCR-then-text pipeline on the same corpus with the same synthesizer. Produce a content-type × approach matrix.
 
-8. **UI.** Streamlit prototype first; Next.js 15 production viewer with page-by-page evidence-region overlay.
+8. **UI.** Streamlit prototype first; Next.js 16 production viewer with page-by-page evidence-region overlay.
 
 ## Use It
 ```
 $ doc-qa ask "what was the 2024 operating margin change for segment EMEA?"
 [retrieve]   top-5 pages in 320ms (ColQwen2.5, MaxSim, Vespa)
-[synth]      qwen3-vl-30b, 1.4s, cited (form-10k-2024, p. 88) + (..., p. 92)
+[synth]      qwen3-vl-30b-a3b, 1.4s, cited (form-10k-2024, p. 88) + (..., p. 92)
 answer:
   EMEA operating margin moved from 18.2% to 16.8%, a 140bp decline.
   cited: 10-K-2024.pdf p.88 (Table 4, Segment Operating Margin)
@@ -112,9 +112,9 @@ A: OCR pipelines mangle rotated tables, dense equations, and chart imagery, losi
 Q: What does late interaction mean in ColPali-style retrieval?
 A: Each query token scores against every patch token, and per-token maxima are summed via MaxSim.
 Q: Roughly how many patch vectors does a ColQwen embedding produce per page, and what storage problem does that create?
-A: Around 2048 patch vectors per page, ballooning raw storage compared with single-vector indexes.
+A: Up to 768 patch vectors (dimension 128) per page for ColQwen2.5-v0.2, ballooning raw storage compared with single-vector indexes.
 Q: What does DocPruner do in this pipeline?
-A: Compresses the multi-vector index by keeping high-signal patches at about 50% with negligible accuracy loss.
+A: Prunes redundant patch embeddings per page, cutting multi-vector storage by about 50-60% with negligible retrieval loss in its paper.
 Q: Why is an OCR text channel still spliced in for some pages?
 A: Equation-dense and table-heavy pages benefit from a text fallback alongside the image.
 Q: Which benchmark does this capstone target for vision-first retrieval evaluation?
@@ -126,13 +126,13 @@ A: Fraction of cited bounding boxes that actually contain the answer span.
 ===DEEPER===
 ## Exercises
 
-1. Measure ColQwen2.5-v0.2 vs ColQwen3-omni on the same corpus. Which pages does one get right and the other miss? Add a "content class" tag to the index to route by type.
+1. Measure ColQwen2.5-v0.2 vs ColQwen-Omni on the same corpus. Which pages does one get right and the other miss? Add a "content class" tag to the index to route by type.
 
 2. Prune embeddings aggressively (75%, 90%). Find the compression cliff: the point where ViDoRe nDCG@5 drops below the OCR baseline.
 
 3. Build a hybrid: run OCR-then-text and ColQwen in parallel, fuse with RRF, rerank with a cross-encoder. Does the hybrid beat either alone? Where does it help most?
 
-4. Swap Qwen3-VL-30B for a smaller VLM (Qwen2.5-VL-7B). Measure the accuracy-per-dollar curve.
+4. Swap Qwen3-VL-30B-A3B for a smaller VLM (Qwen2.5-VL-7B). Measure the accuracy-per-dollar curve.
 
 5. Add handwritten-note support. Render the handwriting corpus, embed with ColQwen, measure retrieval. Compare against a handwriting OCR pipeline.
 
@@ -143,8 +143,8 @@ A: Fraction of cited bounding boxes that actually contain the answer span.
 | Late interaction | "ColPali-style retrieval" | Query tokens score against page patches independently; MaxSim aggregates |
 | Multi-vector | "Per-patch embedding" | Each document has many vectors, not one pooled vector |
 | MaxSim | "Late-interaction scoring" | For every query token, take max similarity over document vectors; sum |
-| DocPruner | "Patch compression" | 2026 pruning that keeps 50% of patches with negligible accuracy loss |
-| ViDoRe v3 | "Document-retrieval benchmark" | The 2026 standard for measuring visual-document retrieval |
+| DocPruner | "Patch compression" | 2025 adaptive pruning that drops 50-60% of patch embeddings with negligible retrieval loss in its paper |
+| ViDoRe v3 | "Document-retrieval benchmark" | The current release of the ViDoRe visual-document retrieval benchmark (datasets on the vidore Hugging Face org) |
 | Evidence region | "Cited bounding box" | A bbox on the source page that localizes the answer span |
 | OCR fallback | "Equation channel" | Text pipeline used alongside vision for equation- or table-heavy pages |
 
@@ -153,8 +153,8 @@ A: Fraction of cited bounding boxes that actually contain the answer span.
 - [ColPali (Illuin Tech) repository](https://github.com/illuin-tech/colpali) — reference late-interaction doc retrieval
 - [ColPali paper (arXiv:2407.01449)](https://arxiv.org/abs/2407.01449) — the foundational method paper
 - [ColQwen family on Hugging Face](https://huggingface.co/vidore) — production-ready checkpoints
-- [M3DocRAG (Adobe)](https://arxiv.org/abs/2411.04952) — multi-page multimodal RAG baseline
-- [Vespa multi-vector tutorial](https://docs.vespa.ai/en/colpali.html) — reference serving stack
+- [M3DocRAG (UNC Chapel Hill and Bloomberg)](https://arxiv.org/abs/2411.04952) — multi-page multimodal RAG baseline
+- [DocPruner paper (arXiv:2509.23883)](https://arxiv.org/abs/2509.23883) — adaptive patch-level embedding pruning
+- [Vespa ColQwen2 PDF retrieval example](https://vespa-engine.github.io/pyvespa/examples/pdf-retrieval-with-ColQwen2-vlm_Vespa-cloud.html) — reference serving stack
 - [Qdrant multi-vector support](https://qdrant.tech/documentation/concepts/vectors/#multivectors) — alternate index
-- [AstraDB multi-vector](https://docs.datastax.com/en/astra-db-serverless/databases/vector-search.html) — alternate managed index
 - [Nougat OCR](https://github.com/facebookresearch/nougat) — equation-capable OCR fallback

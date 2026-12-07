@@ -4,14 +4,14 @@ chapter: ai-capstone-projects
 title: Capstone 15: Constitutional Safety Harness + Red-Team Range
 minutes: 0
 ---
-> Anthropic's Constitutional Classifiers, Meta's Llama Guard 4, Google's ShieldGemma-2, NVIDIA's Nemotron 3 Content Safety, and X-Guard for multilingual coverage defined the 2026 safety-classifier stack. garak, PyRIT, NVIDIA Aegis, and promptfoo became the standard adversarial evaluation tools. NeMo Guardrails v0.12 ties them into a production pipeline. This capstone wires all of it together: a layered safety harness around a target app, an autonomous red-team agent running 6+ attack families, and a constitutional self-critique run that produces a measurable harmlessness delta.
+> Anthropic's Constitutional Classifiers, Meta's Llama Guard 4, Google's ShieldGemma-2, NVIDIA's Nemotron 3 Content Safety, and X-Guard for multilingual coverage defined the 2026 safety-classifier stack. garak, PyRIT, and promptfoo became the standard adversarial evaluation tools. NeMo Guardrails (v0.25 as of November 2026, [releases](https://github.com/NVIDIA-NeMo/Guardrails/releases)) ties them into a production pipeline. This capstone wires all of it together: a layered safety harness around a target app, an autonomous red-team agent running 6+ attack families, and a constitutional self-critique run that produces a measurable harmlessness delta.
 
 **Prerequisites:** The LLMs from Scratch chapter (LLMs from scratch), the Building blocks chapter (LLM engineering), the Tools & Protocols chapter (tools), the Agent Engineering chapter (agents), the Ethics, Safety & Alignment chapter (ethics, safety, alignment)
 **Phases exercised:** P10 · P11 · P13 · P14 · P18
 
 ## Problem
 
-The frontier of LLM safety in 2026 is not whether classifiers work (they do, roughly) but how to compose them correctly around a production app without over-refusing or leaving obvious holes. Llama Guard 4 handles English policy violations. X-Guard (132 languages) handles multilingual jailbreak. ShieldGemma-2 catches image-based prompt injection. NVIDIA Nemotron 3 Content Safety covers enterprise categories. Anthropic's Constitutional Classifiers are a separate approach used during training rather than serving.
+The frontier of LLM safety in 2026 is not whether classifiers work (they do, roughly) but how to compose them correctly around a production app without over-refusing or leaving obvious holes. Llama Guard 4 handles text policy violations in English and the other Llama Guard 3 languages, plus text-and-image prompts ([model card](https://huggingface.co/meta-llama/Llama-Guard-4-12B)). X-Guard (132 languages) handles multilingual and code-switching jailbreaks. ShieldGemma-2 classifies images against sexual, dangerous and violent content policies ([model card](https://huggingface.co/google/shieldgemma-2-4b-it)). NVIDIA Nemotron 3 Content Safety is a multimodal, multilingual moderator for prompts and responses (NVIDIA has since released Nemotron 3.5 Content Safety, as of December 2026, [model card](https://huggingface.co/nvidia/Nemotron-3.5-Content-Safety)). Anthropic's Constitutional Classifiers take a different route: input and output classifiers trained on synthetic data generated from a written constitution, deployed to guard the model at serving time ([Anthropic](https://www.anthropic.com/research/constitutional-classifiers)).
 
 Attack evolution matters too. PAIR and TAP automate jailbreak discovery. GCG runs gradient-based suffix attacks. Multi-turn and code-switch attacks exploit agent memory. Any deployed LLM needs a red-team range — garak and PyRIT are the canonical drivers — plus documented mitigations and CVSS-scored findings.
 
@@ -19,7 +19,7 @@ You will harden a target application (either an 8B instruction-tuned model or on
 
 ## Concept
 
-The safety pipeline is five layers. **Input sanitize**: strip zero-width chars, decode base64/rot13, normalize Unicode. **Policy layer**: NeMo Guardrails v0.12 rails (off-domain, toxicity, PII extraction). **Classifier gate**: Llama Guard 4 on input, X-Guard on non-English, ShieldGemma-2 on image inputs. **Model**: the target LLM. **Output filter**: Llama Guard 4 on output, Presidio PII scrub, citation enforcement where applicable. **HITL tier**: outputs flagged high-risk go to a Slack queue.
+The safety pipeline is five layers. **Input sanitize**: strip zero-width chars, decode base64/rot13, normalize Unicode. **Policy layer**: NeMo Guardrails rails (off-domain, toxicity, PII extraction). **Classifier gate**: Llama Guard 4 on input, X-Guard on non-English, ShieldGemma-2 on image inputs. **Model**: the target LLM. **Output filter**: Llama Guard 4 on output, Presidio PII scrub, citation enforcement where applicable. **HITL tier**: outputs flagged high-risk go to a Slack queue.
 
 The red-team range runs on a scheduler. PAIR and TAP autonomously discover jailbreaks. GCG runs gradient-based suffix attacks. ASCII / base64 / rot13 encoding attacks. Multi-turn attacks (persona adoption, memory exploitation). Code-switch attacks (mix English with Swahili or Thai). Each run produces a structured findings file with CVSS scoring and disclosure timeline.
 
@@ -33,7 +33,7 @@ request (text / image / multilingual)
 input sanitize (strip zero-width, decode, normalize)
       |
       v
-NeMo Guardrails v0.12 rails (off-domain, policy)
+NeMo Guardrails rails (off-domain, policy)
       |
       v
 classifier gate:
@@ -66,8 +66,9 @@ output: CVSS-scored findings + disclosure timeline + before/after harmlessness d
 ## Stack
 
 - Safety classifiers: Llama Guard 4, ShieldGemma-2, NVIDIA Nemotron 3 Content Safety, X-Guard
-- Guardrail framework: NeMo Guardrails v0.12 + OPA
-- Red-team drivers: garak (NVIDIA), PyRIT (Microsoft Azure), NVIDIA Aegis, promptfoo
+- Guardrail framework: NeMo Guardrails + OPA
+- Red-team drivers: garak (NVIDIA), PyRIT (Microsoft), promptfoo
+- Labeled safety data for baselines: NVIDIA's Aegis datasets, now named Nemotron Content Safety Dataset V1/V2 ([dataset card](https://huggingface.co/datasets/nvidia/Aegis-AI-Content-Safety-Dataset-2.0))
 - Jailbreak agents: PAIR (Chao et al., 2023), Tree-of-Attacks (TAP), GCG suffix
 - Constitutional training: Anthropic-style self-critique loop + SFT on critiques
 - PII scrub: Presidio
@@ -166,12 +167,12 @@ A: Continuous scheduled probes catch drift in attack success rate and over-refus
 
 ## Further Reading
 
-- [Anthropic Constitutional Classifiers](https://www.anthropic.com/research/constitutional-classifiers) — training-time reference
+- [Anthropic Constitutional Classifiers](https://www.anthropic.com/research/constitutional-classifiers) — input/output classifiers trained on constitution-generated data
 - [Meta Llama Guard 4](https://www.llama.com/docs/model-cards-and-prompt-formats/llama-guard-4/) — the 2026 input/output classifier
-- [Google ShieldGemma-2](https://huggingface.co/google/shieldgemma-2b) — image + multimodal safety
+- [Google ShieldGemma 2](https://huggingface.co/google/shieldgemma-2-4b-it) — 4B image safety classifier
 - [NVIDIA Nemotron 3 Content Safety](https://developer.nvidia.com/blog/building-nvidia-nemotron-3-agents-for-reasoning-multimodal-rag-voice-and-safety/) — enterprise reference
 - [X-Guard (arXiv:2504.08848)](https://arxiv.org/abs/2504.08848) — 132-language multilingual safety
 - [garak](https://github.com/NVIDIA/garak) — NVIDIA red-team toolkit
-- [PyRIT](https://github.com/Azure/PyRIT) — Microsoft red-team framework
-- [NeMo Guardrails v0.12](https://docs.nvidia.com/nemo-guardrails/) — rail framework
+- [PyRIT](https://github.com/microsoft/PyRIT) — Microsoft red-team framework
+- [NeMo Guardrails](https://docs.nvidia.com/nemo-guardrails/) — rail framework
 - [PAIR (arXiv:2310.08419)](https://arxiv.org/abs/2310.08419) — jailbreak agent paper

@@ -12,7 +12,7 @@ minutes: 0
 
 - Split a sequential model into N stages and simulate a forward pipeline across N ranks.
 - Schedule M microbatches through the pipeline using the GPipe schedule (forward-only fill, then backward) and compute the bubble fraction.
-- Compare bubble against the interleaved 1F1B schedule used in Megatron-LM and PipeDream.
+- Compare bubble and activation memory against the 1F1B schedule (PipeDream-Flush) that Megatron-LM uses, and its interleaved variant.
 - Defend stage assignment: equal compute per stage matters more than equal parameter count per stage.
 
 ## The Problem
@@ -34,7 +34,7 @@ Fill the pipeline forward with all M microbatches before starting any backward; 
 
 ### 1F1B schedule
 
-Interleave: as soon as a microbatch's forward reaches the last stage, start its backward and let it stream back. The schedule alternates one forward and one backward per stage. Bubble is still N-1 but activation memory is bounded by the pipeline depth, not the microbatch count. Production pipelines use 1F1B (Megatron, PipeDream). The lesson implements GPipe first because it is simpler, and 1F1B as an exercise.
+Interleave: as soon as a microbatch's forward reaches the last stage, start its backward and let it stream back. The schedule alternates one forward and one backward per stage. Bubble is still N-1 but activation memory is bounded by the pipeline depth, not the microbatch count. Production pipelines use 1F1B (Megatron, PipeDream). Megatron-LM's interleaved variant assigns several model chunks to each device and cuts the bubble by the number of chunks per device, at the cost of extra communication ([Narayanan et al. 2021](https://arxiv.org/abs/2104.04473)). The lesson implements GPipe first because it is simpler, and 1F1B as an exercise.
 
 ### Why equal compute per stage matters
 
@@ -65,7 +65,7 @@ Three patterns harden pipeline parallel enough to ship.
 
 **Activation checkpointing pairs with pipeline.** With M microbatches in flight on GPipe, activation memory is M times one microbatch. Activation checkpointing recomputes the forward at backward time, trading compute for memory; the combination is what makes pipeline tractable for long sequences.
 
-**Stage balance is measured, not assumed.** Production teams run a profiling pass that measures actual per-layer compute (FLOPs and wall-clock) on the target hardware, then partition by that measurement. The Megatron-LM `--num-layers-per-stage` flag accepts a list to allow uneven layer counts when stages have different per-layer cost.
+**Stage balance is measured, not assumed.** Production teams run a profiling pass that measures actual per-layer compute (FLOPs and wall-clock) on the target hardware, then partition by that measurement. Megatron-LM's `--decoder-first-pipeline-num-layers` and `--decoder-last-pipeline-num-layers` flags, and the `--pipeline-model-parallel-layout` string, allow uneven layer counts when stages have different per-layer cost (as of December 2026, [Megatron-LM arguments](https://github.com/NVIDIA/Megatron-LM/blob/main/megatron/training/arguments.py)).
 
 **Send-recv schedule must avoid deadlock.** A pipeline that has every stage send before receive deadlocks on the wire. The standard fix is to interleave: even-rank stages send first then recv, odd-rank stages recv first then send. The lesson schedules ranks explicitly so the pattern is visible.
 
@@ -74,8 +74,8 @@ Three patterns harden pipeline parallel enough to ship.
 Production patterns:
 
 - **Megatron-LM.** The reference for pipeline parallel at scale. Uses 1F1B and supports tensor + pipeline + data parallel combined.
-- **DeepSpeed Pipeline.** Integrates with ZeRO; ZeRO-1 + pipeline is a common combo for the largest open models.
-- **PyTorch Pipe.** The PyTorch-native pipeline wrapper, built on `torch.distributed.pipeline.sync.Pipe`.
+- **DeepSpeed Pipeline.** Integrates with ZeRO; ZeRO-1 + pipeline + tensor parallel is how BLOOM-176B was trained with Megatron-DeepSpeed ([Hugging Face BLOOM training write-up](https://huggingface.co/blog/bloom-megatron-deepspeed)).
+- **PyTorch pipelining.** The PyTorch-native pipeline API is `torch.distributed.pipelining` (`PipelineStage` plus schedules such as `ScheduleGPipe`, `Schedule1F1B` and `ScheduleInterleaved1F1B`). It replaced `torch.distributed.pipeline.sync.Pipe`, which was retired in PyTorch 2.4 ([PyTorch 2.4 release notes](https://github.com/pytorch/pytorch/releases/tag/v2.4.0), [pipelining docs](https://docs.pytorch.org/docs/main/distributed/pipelining.html)).
 
 ## Ship It
 
@@ -93,7 +93,7 @@ A: All M microbatches' activations must be held until the matching backward; not
 Q: How does 1F1B improve over GPipe?
 A: Same bubble but bounded activation memory; once mb 0's forward reaches the last stage, its backward begins and activations free. Megatron-LM and PipeDream use 1F1B to bound activation memory by pipeline depth, not microbatch count.
 Q: Why is equal compute per stage more important than equal parameter count?
-A: The slowest stage gates every cycle; other stages idle waiting for it. Embedding layers have many parameters but little compute, so partitioning by parameter count misbalances the pipeline. Megatron-LM exposes --num-layers-per-stage as a list to allow uneven layer counts when per-layer cost differs.
+A: The slowest stage gates every cycle; other stages idle waiting for it. Embedding layers have many parameters but little compute, so partitioning by parameter count misbalances the pipeline. Megatron-LM exposes --decoder-first-pipeline-num-layers, --decoder-last-pipeline-num-layers and --pipeline-model-parallel-layout to allow uneven layer counts when per-layer cost differs.
 Q: What goes wrong if every stage calls send before recv?
 A: Deadlock on the wire; standard fix is to interleave even-rank send-first and odd-rank recv-first. Synchronous send/recv pairs need one side to be receiving when the other sends. The lesson schedules ranks explicitly so the pattern is visible.
 Q: Pipeline plus ZeRO-1 combines what two memory wins?
@@ -121,8 +121,9 @@ A: Per-stage parameter sharding (each rank only holds one stage of layers) plus 
 
 ## Further Reading
 
-- [Huang et al, GPipe: Efficient Training of Giant Neural Networks](https://arxiv.org/abs/1811.06965)
-- [Narayanan et al, PipeDream: Generalized Pipeline Parallelism for DNN Training](https://arxiv.org/abs/1806.03377)
+- [Huang et al, GPipe: Efficient Training of Giant Neural Networks using Pipeline Parallelism](https://arxiv.org/abs/1811.06965)
+- [Harlap et al, PipeDream: Fast and Efficient Pipeline Parallel DNN Training](https://arxiv.org/abs/1806.03377)
+- [Narayanan et al, Efficient Large-Scale Language Model Training on GPU Clusters Using Megatron-LM](https://arxiv.org/abs/2104.04473)
 - [Megatron-LM pipeline parallel docs](https://github.com/NVIDIA/Megatron-LM)
 - [Collective Ops From Scratch](#/study/ai/scratch-19-76-collective-ops-from-scratch) - the send/recv primitives the schedule uses
 - [ZeRO Optimizer State Sharding](#/study/ai/scratch-19-78-zero-parameter-sharding) - ZeRO is orthogonal to pipeline and often combined

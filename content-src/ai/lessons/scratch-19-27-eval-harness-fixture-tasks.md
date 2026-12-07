@@ -45,7 +45,7 @@ The second is `regex_match`. The named file's contents are matched against a reg
 
 The third is `shell_exit_zero`. The harness runs a shell command (through the sandbox from lesson 26) and passes the task only if the command exits zero. This catches "the tests must pass" tasks.
 
-The harness runs each task `k` times. Pass@k is `1 - (1 - p)^k` where p is the empirical pass rate; the harness also reports raw counts so you can spot variance. Latency is wall-clock per sample. Cost is whatever the agent self-reports (token count, USD, or both); the harness sums it across samples and presents the per-task and aggregate numbers.
+The harness runs each task `k` times. Pass@k is `1 - (1 - p)^k` where p is the empirical pass rate; the harness also reports raw counts so you can spot variance. That formula is the simple plug-in estimate. Chen et al. (2021), the HumanEval paper, show it is biased and instead draw n ≥ k samples, count the c that pass, and report `1 - C(n-c, k) / C(n, k)` ([arXiv:2107.03374](https://arxiv.org/abs/2107.03374)); swap that in if you compare against published numbers. Latency is wall-clock per sample. Cost is whatever the agent self-reports (token count, USD, or both); the harness sums it across samples and presents the per-task and aggregate numbers.
 
 ## Architecture
 
@@ -103,7 +103,7 @@ Source: [AI Engineering from Scratch, phase 19, 27-eval-harness-fixture-tasks](h
 Q: Before reading the lesson: which property does a good agent eval verifier need above all others?
 A: Determinism across runs. Determinism is what makes a regression detectable. A non-deterministic verifier turns every red into a coin flip.
 Q: A candidate scores 3 passes in 5 samples on a single task. What value does the lesson's pass@5 formula return (rounded to two decimals)?
-A: 0.99. pass@k = 1 - (1 - p)^k = 1 - (1 - 0.6)^5 = 1 - 0.4^5 = 1 - 0.01024 = 0.98976, which rounds to 0.99. The raw per-sample rate (0.6) is the value option (a) names, but the formula amplifies it across k samples.
+A: 0.99. pass@k = 1 - (1 - p)^k = 1 - (1 - 0.6)^5 = 1 - 0.4^5 = 1 - 0.01024 = 0.98976, which rounds to 0.99. The raw per-sample rate (0.6) is lower, because the formula amplifies it across k samples. (The unbiased estimator from Chen et al. with n = 5, c = 3, k = 5 gives exactly 1.0, since any 5 of the 5 samples include a pass.)
 Q: Why does the lesson include both pass@1 and pass@k in the report?
 A: pass@k can hide a model that is right only one in many samples, so pass@1 anchors the result to first-attempt quality. pass@k makes models that get the answer once in many tries look strong; pass@1 is the first-attempt floor. Reporting both prevents over-claiming.
 Q: The harness calls _prepare_scratch before every sample. Why is that important for pass@k > 1?

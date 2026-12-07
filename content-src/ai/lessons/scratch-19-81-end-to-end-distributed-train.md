@@ -48,7 +48,7 @@ The loop does not know about reduce_scatter or rendezvous files. The ZeRO and ch
 
 ### Why a tiny GPT and not just an MLP
 
-The MLP from lesson 77 was sufficient to verify gradient sync. A tiny GPT adds three things: a separate LM head over the vocab (in this lesson, untied for clarity; full GPT typically ties the head to the token embedding), softmax+cross-entropy as the loss (more numerical edge cases than MSE), and an asymmetric forward (embeddings then attention then MLP per layer). Sticking with an MLP for the capstone would hide whether the composition handles LayerNorm or the embedding layer's grad shape correctly.
+The MLP from lesson 77 was sufficient to verify gradient sync. A tiny GPT adds three things: a separate LM head over the vocab (in this lesson, untied for clarity; GPT-2 ties the head to the token embedding, [Transformers GPT-2 source](https://github.com/huggingface/transformers/blob/main/src/transformers/models/gpt2/modeling_gpt2.py)), softmax+cross-entropy as the loss (more numerical edge cases than MSE), and an asymmetric forward (embeddings then attention then MLP per layer). Sticking with an MLP for the capstone would hide whether the composition handles LayerNorm or the embedding layer's grad shape correctly.
 
 ### Self-terminating means exit 0
 
@@ -74,7 +74,7 @@ Output: a 20-row loss table, a 4-row per-rank memory profile, a checkpoint manif
 
 Three patterns finish the composition for real runs.
 
-**Checkpoint every K minutes, not every K steps.** Step time varies with seq length and microbatch count. A 10-minute checkpoint cadence catches the same compute regardless of model size. The lesson uses step-based for simplicity; production uses wall-clock-based.
+**Checkpoint every K minutes, not every K steps.** Step time varies with seq length and microbatch count. A 10-minute checkpoint cadence catches the same compute regardless of model size. The lesson uses step-based for simplicity; a wall-clock cadence bounds the work lost to a crash in minutes rather than steps.
 
 **Detect divergence early.** Production runs add a NaN guard after backward and a loss-spike detector; if loss jumps by more than 2x in one step, roll back to the previous checkpoint instead of letting the optimiser march into a degenerate state. The lesson's loss curve is smooth so the guard is unused but the hook stays.
 
@@ -102,13 +102,13 @@ A: Composition is a separate property: pieces can pass unit tests but the integr
 Q: What four invariants does the demo verify?
 A: (a) loss runs to step 20 without NaN, (b) every rank's parameter norm agrees, (c) per-rank optimiser memory equals the ZeRO-1 formula, (d) the step-10 checkpoint reloads byte-equal. Each invariant catches a different composition bug: NaN catches divergence, norm-agree catches sync drift, memory catches sharding bugs, checkpoint catches write atomicity.
 Q: Why is the model a tiny GPT instead of an MLP?
-A: GPT adds LayerNorm running statistics, embedding gradient shape, and softmax+cross-entropy edge cases that an MLP would hide. MLP gradient sync was verified in lesson 77; the capstone needs a model with more edge cases to prove composition under realistic ops.
+A: GPT adds LayerNorm weights, embedding gradient shape, and softmax+cross-entropy edge cases that an MLP would hide. MLP gradient sync was verified in lesson 77; the capstone needs a model with more edge cases to prove composition under realistic ops.
 Q: What does self-terminating mean in this context?
 A: Fixed step count (20), exit 0 on completion, no human in the loop; if any piece deadlocks the demo never returns and CI catches it. A bounded run with exit 0 lets the test rig assert termination; while-True loops mask deadlocks.
 Q: How does the demo combine DDP and ZeRO?
 A: DDP-style broadcast at init for parameter sync, ZeRO-1's reduce_scatter+allgather replaces optimiser.step; DDP gradient allreduce is subsumed into ZeRO's reduce_scatter. ZeRO-1 owns the gradient sync via reduce_scatter, so DDP's separate allreduce is not needed; the broadcast at init is the only DDP-specific call that survives.
-Q: Why does production use wall-clock checkpoint cadence instead of step count?
-A: Step time varies with sequence length and microbatch count; a 10-minute cadence catches the same compute regardless of model size. The lesson uses step-based for clarity; production runs typically save every 5-15 minutes of wall-clock.
+Q: Why use a wall-clock checkpoint cadence instead of a step count?
+A: Step time varies with sequence length and microbatch count; a 10-minute cadence catches the same compute regardless of model size. The lesson uses step-based for clarity; a wall-clock cadence bounds lost work in minutes.
 ```
 
 ===DEEPER===

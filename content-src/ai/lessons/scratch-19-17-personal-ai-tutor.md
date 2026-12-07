@@ -4,14 +4,14 @@ chapter: ai-capstone-projects
 title: Capstone 17: Personal AI Tutor (Adaptive, Multimodal, with Memory)
 minutes: 0
 ---
-> Khanmigo (Khan Academy), Duolingo Max, Google LearnLM / Gemini for Education, Quizlet Q-Chat, and Synthesis Tutor all shipped adaptive multimodal tutoring at scale in 2026. The common shape is a Socratic policy (never just dump the answer), a learner model that updates after every interaction (Bayesian knowledge tracing style), voice + text + photo-math input, curriculum graph retrieval, spaced-repetition scheduling, and hard safety filters for age-appropriate content. The capstone is to ship a subject-specific tutor (K-12 algebra or intro Python), run a two-week efficacy study with 10 learners, and pass a content-safety audit.
+> Khanmigo (Khan Academy), Duolingo's AI features (Duolingo Max until its sunset in November 2026), Google LearnLM / Gemini for Education, and Synthesis Tutor all shipped adaptive tutoring at scale. The common shape is a Socratic policy (never just dump the answer), a learner model that updates after every interaction (Bayesian knowledge tracing style), voice + text + photo-math input, curriculum graph retrieval, spaced-repetition scheduling, and hard safety filters for age-appropriate content. The capstone is to ship a subject-specific tutor (K-12 algebra or intro Python), run a two-week efficacy study with 10 learners, and pass a content-safety audit.
 
 **Prerequisites:** The NLP, Foundations to Advanced chapter (NLP), the Speech & Audio chapter (speech), the Building blocks chapter (LLM engineering), the Multimodal AI chapter (multimodal), the Agent Engineering chapter (agents), the Infrastructure & Production chapter (infrastructure), the Ethics, Safety & Alignment chapter (safety)
 **Phases exercised:** P5 · P6 · P11 · P12 · P14 · P17 · P18
 
 ## Problem
 
-Adaptive tutoring used to be an ed-tech research niche. By 2026 it is a consumer product. Khanmigo is deployed across most US school districts. Duolingo Max hit tens of millions of MAUs. Google's LearnLM / Gemini for Education powers tutoring in Google Classroom. Quizlet Q-Chat sits alongside flashcards. Synthesis Tutor hit virality with tutor-for-curious-kids. The common elements: multimodal input (type, speak, photograph equations), Socratic pedagogy (ask first, explain later), a learner model that updates after each interaction, and strict age-appropriate safety.
+Adaptive tutoring used to be an ed-tech research niche. By 2026 it is a consumer product. Khan Academy sells Khanmigo for students as a tier of its Districts program, which reported over 400 US partners ([Khan Academy, March 2025](https://blog.khanacademy.org/becoming-a-khan-academy-districts-partner/)). Duolingo sold Duolingo Max as its highest subscription tier until November 2026, when it moved unlimited Video Call into Super and stopped selling Max (as of November 2026, [Q3 2026 shareholder letter](https://investors.duolingo.com/)). Google's LearnLM / Gemini for Education powers Gemini in Google Classroom. Quizlet shut down its Q-Chat tutor in June 2025 ([Quizlet](https://quizlet.com/blog/meet-q-chat)). Synthesis Tutor teaches elementary math to children aged 5 to 11 ([Synthesis](https://www.synthesis.com/tutor)). The common elements: multimodal input (type, speak, photograph equations), Socratic pedagogy (ask first, explain later), a learner model that updates after each interaction, and strict age-appropriate safety.
 
 You will build one of these for a specific cohort. The measurement bar is an actual efficacy study: pre-test and post-test scores over two weeks with 10 learners. The voice loop must feel natural (capstone 03 sub-stack). The memory must be privacy-respecting. The safety filter must pass COPPA-aware red-team for K-12.
 
@@ -19,7 +19,7 @@ You will build one of these for a specific cohort. The measurement bar is an act
 
 Four components. **Tutor policy** is a Socratic loop: when the learner asks for the answer, the policy asks a leading question; when they get it right, it moves to the next concept; when they are stuck, it offers a scaffolded hint. **Learner model** is Bayesian knowledge tracing (or a simple variant) that updates mastery probability per curriculum node after each interaction. **Curriculum graph** is a Neo4j of concepts with prerequisite edges; the policy walks the graph to pick the next concept. **Memory** is an episodic + semantic store (agentmemory-style) holding past interactions, mistakes, and preferences.
 
-The UX is multimodal. Text input for typed answers. Voice input via LiveKit + Whisper (reuse capstone 03). Photo input for math problems via dots.ocr or PaliGemma 2. Voice output via Cartesia Sonic-2. Safety uses Llama Guard 4 plus an age-appropriate filter (blocks adult content, violence, self-harm) and a COPPA-aware memory retention policy.
+The UX is multimodal. Text input for typed answers. Voice input via LiveKit + Whisper (reuse capstone 03). Photo input for math problems via dots.ocr or PaliGemma 2. Voice output via Cartesia Sonic 3.6 (`sonic-3.6`; Sonic-2 was sunset on October 20, 2026, [Cartesia deprecations](https://docs.cartesia.ai/build-with-cartesia/tts-models/api-changes)). Safety uses Llama Guard 4 plus an age-appropriate filter (blocks adult content, violence, self-harm) and a COPPA-aware memory retention policy.
 
 The efficacy study is the deliverable. 10 learners, pre-test and post-test, two weeks. Report learning gain delta and confidence interval. Compare against a non-adaptive baseline (the same content delivered linearly without the tutor policy).
 
@@ -63,11 +63,11 @@ learner device
 ## Stack
 
 - Subject choice: K-12 algebra or intro Python (pick one for depth)
-- Tutor policy: LangGraph over Claude Sonnet 4.7 (with prompt caching)
+- Tutor policy: LangGraph over Claude Sonnet 5.5 (with prompt caching; as of December 2026, [Claude models](https://platform.claude.com/docs/en/about-claude/models/overview))
 - Learner model: Bayesian knowledge tracing (classic) or FSRS for spacing
 - Curriculum graph: Neo4j of concepts + prerequisite edges + OER content
 - Memory: agentmemory-style persistent vector + episodic + semantic store
-- Voice: LiveKit Agents 1.0 + Cartesia Sonic-2 (reuse capstone 03 sub-stack)
+- Voice: LiveKit Agents 1.x (1.9.1 as of December 2026, [releases](https://github.com/livekit/agents/releases)) + Cartesia Sonic 3.6 (reuse capstone 03 sub-stack)
 - Photo math: dots.ocr or PaliGemma 2 for equation recognition
 - Safety: Llama Guard 4 + custom age-appropriate filter
 - Eval: Bloom-level question generation, pre/post test harness, efficacy study tooling
@@ -82,7 +82,7 @@ learner device
 
 4. **Memory.** Every interaction writes to an episodic store. Mistakes and preferences promote to semantic memory. COPPA-aware retention policy: auto-delete after 1 year, parent-accessible.
 
-5. **Voice path.** LiveKit Agents worker attached to the tutor policy. ASR via Whisper-v3-turbo. TTS via Cartesia Sonic-2. Barge-in supported (reuse capstone 03 mechanics).
+5. **Voice path.** LiveKit Agents worker attached to the tutor policy. ASR via Whisper large-v3-turbo (`openai/whisper-large-v3-turbo`). TTS via Cartesia Sonic 3.6. Barge-in supported (reuse capstone 03 mechanics).
 
 6. **Photo-math path.** Upload or capture image; run dots.ocr or PaliGemma 2 to recognize the equation; feed to tutor as structured input.
 
@@ -158,7 +158,7 @@ A: Text typed, voice via LiveKit + Whisper, and photo math via dots.ocr or PaliG
 |------|-----------------|------------------------|
 | Socratic policy | "Ask, do not dump" | Tutor asks a leading question rather than giving the answer |
 | Bayesian knowledge tracing | "BKT" | Classic learner-model equations for mastery probability per concept |
-| FSRS | "Free Spaced Repetition Scheduler" | 2024 spaced-repetition scheduler, better than SM-2 |
+| FSRS | "Free Spaced Repetition Scheduler" | Open-source scheduler first released in 2022; Anki offers it as a more accurate alternative to its legacy SM-2 algorithm ([Anki manual](https://docs.ankiweb.net/deck-options.html)) |
 | Curriculum graph | "Concept DAG" | Neo4j of concepts with prerequisite edges |
 | Episodic memory | "Per-interaction log" | Every interaction stored for later retrieval |
 | Semantic memory | "Learned pattern store" | Compacted mistakes and preferences promoted from episodic |
@@ -167,10 +167,9 @@ A: Text typed, voice via LiveKit + Whisper, and photo math via dots.ocr or PaliG
 ## Further Reading
 
 - [Khanmigo (Khan Academy)](https://www.khanmigo.ai) — reference consumer K-12 tutor
-- [Duolingo Max](https://blog.duolingo.com/duolingo-max/) — reference language-learning tutor
+- [Duolingo Max](https://blog.duolingo.com/duolingo-max/) — reference language-learning tutor (sunset November 2026)
 - [Google LearnLM / Gemini for Education](https://blog.google/products-and-platforms/products/education/google-learnlm-gemini-generative-ai/) — hosted reference model
-- [Quizlet Q-Chat](https://quizlet.com) — alternate reference
-- [Synthesis Tutor](https://www.synthesis.com) — startup reference
+- [Synthesis Tutor](https://www.synthesis.com/tutor) — startup reference
 - [FSRS algorithm](https://github.com/open-spaced-repetition/fsrs4anki) — spaced-repetition scheduler
 - [Bayesian Knowledge Tracing](https://en.wikipedia.org/wiki/Bayesian_knowledge_tracing) — learner-model classic
 - [LiveKit Agents](https://github.com/livekit/agents) — voice stack

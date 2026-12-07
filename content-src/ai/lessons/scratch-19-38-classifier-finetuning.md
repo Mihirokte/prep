@@ -115,7 +115,7 @@ The implementation is one `main.py` plus one test module (`code/tests/test_main.
 
 ## Why the comparison matters
 
-The head-only regime usually trains faster and underfits more gracefully. On this fixture you typically see precision near 0.9 and recall near 0.85 after twenty epochs of head-only training. Full fine-tuning takes about three times longer and lands within a couple of points either way, depending on the random seed.
+The head-only regime usually trains faster and underfits more gracefully. On this synthetic fixture both regimes separate the classes cleanly: running the upstream demo (seed 0, twenty epochs each) gave precision, recall and F1 of 1.0 on the 160-message test split for head-only and for full fine-tuning. The cost differs: head-only trains 130 parameters, full fine-tuning trains 118,402, and the full fine-tuning loop took about three times as long on CPU.
 
 The lesson does not pick a winner. It teaches you to read the numbers and the cost. On 800 examples and a tiny body, head-only is the right call. On 80,000 examples and a bigger body, full fine-tuning starts to pay off. The contract you take from this lesson is the API: the same `train_classifier` function handles both, and the toggle is one call.
 

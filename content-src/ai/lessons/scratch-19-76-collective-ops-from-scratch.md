@@ -4,7 +4,7 @@ chapter: ai-capstone-projects
 title: Collective Ops From Scratch
 minutes: 0
 ---
-> The four collective operations that hold distributed training together are allreduce, broadcast, allgather, and reduce_scatter. Every other primitive a training framework offers is a wrapper around these. Build them once over a `multiprocessing.Queue` mesh, verify them against a reference implementation, and the rest of the track becomes plumbing.
+> The four collective operations that hold distributed training together are allreduce, broadcast, allgather, and reduce_scatter. NCCL also ships reduce, all-to-all, gather and scatter ([NCCL overview](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/overview.html)), but data-parallel and sharded training lean mostly on these four. Build them once over a `multiprocessing.Queue` mesh, verify them against a reference implementation, and the rest of the track becomes plumbing.
 
 **Prerequisites:** The Capstone Projects chapter Track C lessons 42-49
 
@@ -19,7 +19,7 @@ minutes: 0
 
 A naive allreduce over N ranks sends N times the tensor to a root and broadcasts N times back. Bandwidth scales as $O(N)$ per rank, the root becomes a bottleneck, and the wall-clock floor is the slowest link times N. Ring allreduce flattens that into $2(N-1)$ chunks of size $T/N$, so per-rank bytes drop to $2T(N-1)/N$, which approaches $2T$ as N grows and never exceeds it, whatever the cluster size. Tree allreduce wins on small N and high-latency links because depth is $\log_2(N)$ hops instead of $2(N-1)$. Pick the wrong topology for the cluster shape and the slowest GPU dictates step time.
 
-Every distributed training framework you will read this track depends on these four primitives. PyTorch DDP synchronises gradients with one allreduce per parameter bucket. ZeRO shards optimiser state by reduce_scatter and broadcasts updated parameters by allgather. FSDP turns the full forward into allgather plus reduce_scatter. Pipeline parallel needs broadcast for activations across stage groups. If you cannot implement the four collectives, you cannot reason about why training stalls, why the gradient mismatch shows up at rank 3, or why the pipeline bubble doubles when you swap topologies.
+Every distributed training framework you will read this track depends on these four primitives. PyTorch DDP synchronises gradients with one allreduce per parameter bucket. ZeRO shards optimiser state by reduce_scatter and broadcasts updated parameters by allgather. FSDP turns the full forward into allgather plus reduce_scatter. Pipeline parallel moves activations between stages with point-to-point send and recv (`torch.distributed.pipelining` builds its stage transfers from `P2POp` sends and receives). If you cannot implement the four collectives, you cannot reason about why training stalls, why the gradient mismatch shows up at rank 3, or why the pipeline bubble doubles when you swap topologies.
 
 ## The Concept
 
@@ -44,7 +44,7 @@ Split the tensor into N equal chunks indexed 0..N-1. Each rank owns chunk index 
 
 ### Queue mesh as a stand-in for NCCL
 
-NCCL runs over PCIe and NVLink with hardware-offloaded reductions. On CPU you do not have that. A `multiprocessing.Queue` per ring edge gives you ordered point-to-point delivery with a single producer and single consumer. The reduction happens in user space, so you pay Python overhead, but the wire pattern is identical to NCCL ring allreduce. Reason about correctness on the queue version and the cluster behaviour follows.
+NCCL implements each collective as a single CUDA kernel that handles both the communication and the local reduction, over PCIe, NVLink, InfiniBand Verbs or IP sockets ([NCCL overview](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/overview.html)). On CPU you do not have that. A `multiprocessing.Queue` per ring edge gives you ordered point-to-point delivery with a single producer and single consumer. The reduction happens in user space, so you pay Python overhead, but the wire pattern is identical to NCCL ring allreduce. Reason about correctness on the queue version and the cluster behaviour follows.
 
 ### Verify against gloo
 
@@ -71,18 +71,18 @@ Output: per-primitive verification table comparing queue-mesh and gloo outputs, 
 
 Three patterns harden the primitives enough to ship.
 
-**Bucket gradients before allreduce.** A 1B-parameter model has tens of thousands of gradient tensors. One allreduce per tensor pays the latency floor N times. DDP buckets gradients into ~25 MB chunks and issues one allreduce per bucket; the small tensors ride on the back of the big ones. Without bucketing the latency overhead dominates the step.
+**Bucket gradients before allreduce.** A model has many separate gradient tensors, one per parameter tensor. One allreduce per tensor pays the latency floor once per tensor. DDP buckets gradients into chunks (default `bucket_cap_mb` is 25 MiB, [PyTorch DDP source](https://github.com/pytorch/pytorch/blob/main/torch/nn/parallel/distributed.py)) and issues one allreduce per bucket; the small tensors ride on the back of the big ones. Without bucketing the latency overhead dominates the step.
 
-**Overlap communication with computation.** Backward computes gradients layer by layer in reverse order. The moment the last layer's gradient is ready, kick off its allreduce while the next layer keeps computing. PyTorch DDP wires this with bucket-ready hooks. The overlap halves visible communication time when the network has slack.
+**Overlap communication with computation.** Backward computes gradients layer by layer in reverse order. The moment the last layer's gradient is ready, kick off its allreduce while the next layer keeps computing. PyTorch DDP wires this with bucket-ready hooks. The overlap hides part of the communication time behind backward compute when the network has slack.
 
-**Pick ring or tree by message size, not religion.** NCCL ships a topology detector that picks ring for messages above ~1 MB and tree below. The crossover is bandwidth-versus-latency: above 1 MB, the bandwidth term 2T(N-1)/N dominates and ring wins; below 1 MB, the log2(N) hop count wins. Hard-coding one topology costs throughput on the wrong message size.
+**Pick ring or tree by message size, not religion.** NCCL chooses among its algorithms (Ring, Tree, CollNet, NVLS, PAT and others) automatically from the node topology and architecture unless you force one with `NCCL_ALGO` (as of December 2026, [NCCL environment variables](https://docs.nvidia.com/deeplearning/nccl/user-guide/docs/env.html)). The trade-off is bandwidth versus latency: for large messages the bandwidth term 2T(N-1)/N dominates and ring wins; for small messages the log2(N) hop count of a tree wins. Hard-coding one topology costs throughput on the wrong message size.
 
 ## Use It
 
 Production patterns:
 
-- **PyTorch DDP.** Calls `dist.all_reduce` on bucketed gradients after backward. The bucket size is tunable; default 25 MB is reasonable for 100Gbit Ethernet.
-- **DeepSpeed ZeRO.** Issues reduce_scatter to shard gradients and allgather to reconstruct full parameters before forward. The lesson's primitives are exactly the calls ZeRO makes.
+- **PyTorch DDP.** Calls `dist.all_reduce` on bucketed gradients after backward. The bucket size is tunable through `bucket_cap_mb`; the default is 25 MiB.
+- **DeepSpeed ZeRO.** Issues reduce_scatter to shard gradients and allgather to collect updated parameters: at the end of each step for stages 1 and 2 ([DeepSpeed config docs](https://www.deepspeed.ai/docs/config-json/)), and as each layer is needed in forward and backward for stage 3 ([ZeRO paper](https://arxiv.org/abs/1910.02054)). The lesson's primitives are exactly the calls ZeRO makes.
 - **FSDP.** Forward begins with allgather to unshard the layer, computes, then reduces with reduce_scatter and discards the unshard. Same primitives, different schedule.
 
 ## Ship It
@@ -105,7 +105,7 @@ A: Trees double the holder set per round; depth is log2(N) so latency scales as 
 Q: Why verify against torch.distributed gloo on the same input?
 A: Gloo is the legal reference for collective semantics; byte-equal output proves your algorithm agrees with the spec before it runs on a real cluster. Without a reference, the primitive looks correct until step 10000 of a real training run; gloo gives byte-equal ground truth on CPU.
 Q: When does tree allreduce win over ring allreduce?
-A: Small messages or high-latency links; the log2(N) hop count beats the bandwidth term 2T(N-1)/N below the crossover. NCCL picks ring above ~1 MB and tree below; the crossover is bandwidth-versus-latency on the given cluster topology.
+A: Small messages or high-latency links; the log2(N) hop count beats the bandwidth term 2T(N-1)/N below the crossover. NCCL picks its algorithm automatically from topology and architecture unless NCCL_ALGO forces one; the crossover is bandwidth-versus-latency on the given cluster.
 ```
 
 ===DEEPER===

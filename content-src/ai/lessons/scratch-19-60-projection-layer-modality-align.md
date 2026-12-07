@@ -19,7 +19,7 @@ minutes: 0
 
 You have a vision encoder (lessons 58-59) producing tokens of dimension `vision_hidden = 768`. You have a text decoder you want to bolt on top with embedding dimension `text_hidden = 512` (any other number is just as plausible). The decoder expects text-shaped tokens. The image tokens are not text-shaped: they live in a basis the encoder learned during vision-only pretraining, with no relationship to the decoder's word vectors.
 
-Two-layer MLP projection (linear, GELU, linear) bridges the gap. It is small enough (about `768 * 1024 + 1024 * 512 = 1.3M` parameters) to train in minutes on a single GPU, and it is the only piece that has to learn during the alignment phase. The vision encoder stays frozen. The text embedding table stays frozen. Only the projection moves. This is the recipe LLaVA shipped in 2023, that BLIP-2 reframed as a Q-Former, and that every open-weight VLM since has adopted in some form.
+Two-layer MLP projection (linear, GELU, linear) bridges the gap. It is small enough (about `768 * 1024 + 1024 * 512 = 1.3M` parameters) to train in minutes on a single GPU, and it is the only piece that has to learn during the alignment phase. The vision encoder stays frozen. The text embedding table stays frozen. Only the projection moves. This is the recipe LLaVA-1.5 shipped in 2023 (the original LLaVA used a single linear layer). BLIP-2, released earlier the same year, bridges the gap with a Q-Former instead, and many open-weight VLMs since use some form of small trainable connector.
 
 ## The Concept
 
@@ -36,11 +36,11 @@ Two-layer MLP projection (linear, GELU, linear) bridges the gap. It is small eno
 
 ### Pooling before projection
 
-The vision encoder emits 197 tokens. The text side has a single caption-level embedding. To align them you need one image-level vector per sample. CLS pooling is the simplest: take the first token from the encoder and project it. Mean pooling over all 197 tokens is another option and is what SigLIP uses. Either pools 197 vectors down to one.
+The vision encoder emits 197 tokens. The text side has a single caption-level embedding. To align them you need one image-level vector per sample. CLS pooling is the simplest: take the first token from the encoder and project it. Mean pooling over all 197 tokens is another option. SigLIP's vision tower uses a third: a learned multi-head attention pooling head ([Hugging Face SigLIP implementation](https://github.com/huggingface/transformers/blob/main/src/transformers/models/siglip/modeling_siglip.py)). Each pools 197 vectors down to one.
 
 ### Why two layers and not one
 
-A single linear projection can rotate and rescale but cannot fix the basis if the two spaces have curvature mismatches. GELU between two linear layers gives the projection one non-linear bend, which is empirically enough to align CLIP-style features to language model embeddings. Deeper projections (LLaVA-NeXT used GLU; Qwen-VL used a stack of attention layers) are extensions; two-layer MLP is the canonical baseline and is what BLIP-2's Q-Former projection head ships with under the hood.
+A single linear projection can rotate and rescale but cannot fix the basis if the two spaces have curvature mismatches. GELU between two linear layers gives the projection one non-linear bend; LLaVA-1.5 reports that moving from the original linear projection to a two-layer MLP improved multimodal capability ([Liu et al., 2023](https://arxiv.org/abs/2310.03744)). Other connectors are extensions: BLIP-2 runs a Q-Former and then a single fully connected layer into the LLM ([Li et al., 2023](https://arxiv.org/abs/2301.12597)), Qwen-VL uses a single-layer cross-attention adapter with 256 learned queries ([Bai et al., 2023](https://arxiv.org/abs/2308.12966)), and LLaVA-NeXT reuses the LLaVA-1.5 MLP connector ([LLaVA-NeXT blog](https://llava-vl.github.io/blog/2024-01-30-llava-next/)). The two-layer MLP is the canonical baseline.
 
 | Layer | Shape | Parameters |
 |-------|-------|------------|
@@ -78,10 +78,10 @@ Output: training reports drop from initial loss around 1.07 down to about 0.80 w
 
 The same pattern shows up in every open-weight VLM:
 
-- **LLaVA 1.5.** Two-layer GELU MLP projection from CLIP-ViT-L hidden to LLaMA embedding dim. Frozen vision encoder, frozen LLM, train only the projection (then unfreeze the LLM in stage two).
-- **BLIP-2.** Q-Former takes 32 learned query tokens through cross-attention against image tokens, then projects to the LLM embedding dim. The projection head at the very end of Q-Former is the analog of this lesson's MLP.
+- **LLaVA 1.5.** Two-layer GELU MLP projection from CLIP-ViT-L-336px features to the Vicuna v1.5 embedding dim. Frozen vision encoder, frozen LLM, train only the projection (then unfreeze the LLM in stage two).
+- **BLIP-2.** Q-Former takes 32 learned query tokens through cross-attention against image tokens, then a single fully connected layer projects them to the LLM embedding dim. That final linear layer is the analog of this lesson's MLP.
 - **MiniGPT-4.** Single linear projection from BLIP-2 Q-Former output to Vicuna embedding dim.
-- **Qwen-VL.** Cross-attention adapter with several layers, but the final piece is again a projection to the LM embedding dim.
+- **Qwen-VL.** A single-layer cross-attention adapter compresses image features to 256 query tokens before they enter the language model.
 
 The shape varies but the role is identical: pool image tokens, project to text embedding dim, train alone.
 
@@ -108,7 +108,7 @@ Source: [AI Engineering from Scratch, phase 19, 60-projection-layer-modality-ali
 Q: Why does the vision encoder produce tokens that the text decoder cannot consume directly?
 A: Image tokens live in a basis the encoder learned during vision pretraining with no correspondence to the decoder's word vectors. The two encoders learn independent bases; a bridge module is required to align them in a shared space.
 Q: Why is the two-layer MLP enough for modality alignment in practice?
-A: One non-linear bend (GELU) between two linear projections is empirically enough to align CLIP-style features with text embeddings. LLaVA and its descendants ship this two-layer MLP because the non-linearity fixes curvature mismatches a single linear cannot.
+A: One non-linear bend (GELU) between two linear projections is empirically enough to align CLIP-style features with text embeddings. LLaVA-1.5 and its descendants ship this two-layer MLP because it outperformed the original LLaVA's single linear projection.
 Q: Why is the vision encoder frozen during this alignment stage?
 A: The 86M-parameter encoder cannot be retrained on a small mock corpus; the 1.3M-parameter projection alone is light enough to align in minutes. Freezing the encoder and text table makes the projection the only thing learning, which is the operational shape of every adapter-based VLM.
 Q: What does cosine_alignment_loss(image_emb, text_emb) return when the two vectors point in opposite directions?
@@ -146,4 +146,4 @@ A: LLaVA 1.5: frozen vision encoder, frozen LLM, train only a two-layer MLP proj
 
 - LLaVA paper for the two-stage train (project, then unfreeze LM).
 - BLIP-2 paper for Q-Former as a learnable projection alternative.
-- Qwen-VL technical report for cross-attention adapters as deeper projection heads.
+- Qwen-VL technical report for a single-layer cross-attention adapter as an alternative to an MLP projection head.

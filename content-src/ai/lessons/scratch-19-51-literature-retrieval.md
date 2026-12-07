@@ -53,7 +53,7 @@ The retrieval client owns both passes and the merge. The caller hands it a query
 
 ## BM25 from scratch
 
-The implementation is the standard Okapi BM25 with default parameters `k1=1.5`, `b=0.75`. The index is two dictionaries: `term -> doc_frequency` and `term -> list of (doc_id, term_count)`. The document length is the token count of the abstract. The average document length is computed once at index build time. Scoring a query is a sum over query terms of `idf * tf_norm` where `tf_norm` is the standard BM25 length normalised term frequency.
+The implementation is the standard Okapi BM25 with `k1=1.5`, `b=0.75`. These are the lesson's settings, not a universal default: Lucene's `BM25Similarity`, for example, defaults to `k1=1.2`, `b=0.75` and uses the same `log(1 + ...)` idf shown below ([Lucene source](https://github.com/apache/lucene/blob/main/lucene/core/src/java/org/apache/lucene/search/similarities/BM25Similarity.java)). The index is two dictionaries: `term -> doc_frequency` and `term -> list of (doc_id, term_count)`. The document length is the token count of the abstract. The average document length is computed once at index build time. Scoring a query is a sum over query terms of `idf * tf_norm` where `tf_norm` is the standard BM25 length normalised term frequency.
 
 The tokeniser is `lower` then split on non alphanumeric. It is not stemmed. A production system would swap in a small stemmer. The interface stays the same.
 ```math

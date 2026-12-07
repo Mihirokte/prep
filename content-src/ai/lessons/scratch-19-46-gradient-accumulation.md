@@ -17,7 +17,7 @@ minutes: 0
 
 ## The Problem
 
-You want to train at an effective batch of 512 because the loss curve is smoother and the optimizer step makes more sense at that scale. The accelerator on the desk holds 32 examples before it runs out of memory. Doubling the batch is not an option. Halving the model is not an option. The trick the field reached for in 2017 and never stopped using is to run 16 backward passes, let the gradients accumulate inside the parameter buffers, and only step the optimizer when the count reaches the target.
+You want to train at an effective batch of 512 because the loss curve is smoother and the optimizer step makes more sense at that scale. The accelerator on the desk holds 32 examples before it runs out of memory. Doubling the batch is not an option. Halving the model is not an option. The standard trick is to run 16 backward passes, let the gradients accumulate inside the parameter buffers, and only step the optimizer when the count reaches the target.
 
 The risk is that the loss is no longer the same number it was at the bigger batch. The cross entropy of 16 mini-batches summed naively is 16 times the loss of one full batch. Without scaling, the gradient direction is correct but the magnitude is wrong, and the optimizer step is 16 times too big. The fix is one division. The fix is also easy to forget.
 
@@ -96,12 +96,12 @@ The script prints the equivalence diff, then the sweep table, then the JSON path
 
 ## Use It
 
-In production training, gradient accumulation lives behind one knob. PyTorch's pattern is `accumulation_steps = effective_batch // (micro_batch * world_size)`. Frameworks that you are not allowed to use here wrap the same loop, but the steps are the same: scale the loss, skip sync on non-final micros, accumulate, step once.
+In production training, gradient accumulation lives behind one knob: `accumulation_steps = effective_batch // (micro_batch * world_size)`. PyTorch's AMP notes define the effective batch the same way, as `batch_per_iter * iters_to_accumulate` times the number of processes when distributed ([AMP examples](https://docs.pytorch.org/docs/stable/notes/amp_examples.html)). Frameworks that you are not allowed to use here wrap the same loop, but the steps are the same: scale the loss, skip sync on non-final micros, accumulate, step once.
 
 Three patterns in the wild:
 
 - The micro-batch size is chosen to saturate device memory. Anything smaller wastes accelerator cycles. Anything larger crashes.
-- The effective batch is chosen from a learning rate schedule. Large effective batches need scaled learning rates and warmup; this is the linear scaling rule talked about since 2017.
+- The effective batch is chosen from a learning rate schedule. Large effective batches need scaled learning rates and warmup; this is the linear scaling rule from [Goyal et al., 2017](https://arxiv.org/abs/1706.02677).
 - The accumulation count is the bridge between the two and the only knob you are free to tune at runtime without rewriting the data loader.
 
 ## Ship It
@@ -150,6 +150,6 @@ A: Samples per second saturates near the hardware limit while wall time per opti
 
 - PyTorch docs on `DistributedDataParallel.no_sync` for the production version of the sync-on-last-step trick.
 - Goyal et al., 2017, on linear scaling for large batch training, the canonical reason to care about effective batch.
-- PyTorch issue tracker on gradient accumulation interactions with mixed precision unscaling.
+- PyTorch's AMP examples page, section "Gradient accumulation", on keeping gradients scaled until the last micro-batch and calling `scaler.update()` only once per effective batch.
 - The Capstone Projects chapter lessons 42 to 45 cover the model, data loader, optimizer, and trainer scaffolding this lesson assumes.
 - The Capstone Projects chapter lesson 47 covers checkpoint and resume so a long accumulation run survives a wallclock cap.
