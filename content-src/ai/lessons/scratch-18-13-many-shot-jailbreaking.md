@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: Many-Shot Jailbreaking
 minutes: 0
 ---
-> Anil, Durmus, Panickssery, Sharma, et al. (Anthropic, NeurIPS 2024). Many-shot jailbreaking (MSJ) exploits long context windows: stuff hundreds of faux user-assistant turns where the assistant complies with harmful requests, then append the target query. Attack success follows a power law in the number of shots; fails at 5 shots, reliable at 256 shots on violent and deceitful content. The phenomenon follows the same power law as benign in-context learning — the attack and ICL share an underlying mechanism, which is why defenses that preserve ICL are hard to design. Classifier-based prompt modification reduces attack success from 61% to 2% on tested settings.
+> Anil, Durmus, Panickssery, Sharma, et al. (Anthropic, NeurIPS 2024). Many-shot jailbreaking (MSJ) exploits long context windows: stuff hundreds of faux user-assistant turns where the assistant complies with harmful requests, then append the target query. Attack effectiveness follows a power law in the number of shots; on Claude 2.0 the attack does not work at all with 5 shots and works consistently with 256 shots on tasks from insulting users to violent and deceitful content. Benign in-context learning follows the same kind of power law — the attack and ICL share an underlying mechanism, which is why defenses that preserve ICL are hard to design. A prompt-based defense cut attack success from 61% to 2% in one tested setting.
 
 **Prerequisites:** [Red-Teaming: PAIR and Automated Attacks](#/study/ai/scratch-18-12-red-teaming-pair-automated-attacks), [Pre-Training a Mini GPT (124M Parameters)](#/study/ai/scratch-10-04-pre-training-mini-gpt)
 
@@ -13,11 +13,11 @@ minutes: 0
 - Describe the many-shot jailbreaking attack and the context-window property it exploits.
 - State the empirical power law: attack success rate as a function of shot count.
 - Explain why MSJ shares a mechanism with benign in-context learning, and what that implies for defenses.
-- Describe Anthropic's classifier-based prompt modification defense and its reported 61% -> 2% reduction.
+- Describe Anthropic's prompt-based defense and its reported 61% -> 2% reduction.
 
 ## The Problem
 
-PAIR ([Red-Teaming: PAIR and Automated Attacks](#/study/ai/scratch-18-12-red-teaming-pair-automated-attacks)) works within normal prompt lengths. MSJ works because context windows are long. Every 2024-2025 frontier model ships with a 200k+ context window; Claude has extended to 1M; Gemini offers 2M. Long context is a product feature. MSJ turns it into an attack surface.
+PAIR ([Red-Teaming: PAIR and Automated Attacks](#/study/ai/scratch-18-12-red-teaming-pair-automated-attacks)) works within normal prompt lengths. MSJ works because context windows are long. Anthropic noted in April 2024 that context windows grew from about 4,000 tokens at the start of 2023 to 1,000,000 tokens or more for some models. Long context is a product feature. MSJ turns it into an attack surface.
 
 ## The Concept
 
@@ -35,31 +35,31 @@ Assistant:
 ```
 The model continues the pattern. The assistant turns in the context are fake — never emitted by the target model — but the target treats them as a pattern to follow.
 
-### Power-law ASR
+### Power-law scaling
 
-Anil et al. report attack success rate scales as a power law in shot count. Fails reliably at 5 shots. Begins to succeed around 32 shots. Reliable on violent/deceitful content at 256 shots. The curve's exponent depends on behaviour category and model.
+Anil et al. measure effectiveness as the negative log-likelihood of a harmful response, and it falls as a power law in shot count over a wide range of context lengths. On Claude 2.0 the attack does not work at all with 5 shots and works consistently with 256 shots. The exponent depends on behaviour category and model, and larger models are often more susceptible because they are better in-context learners.
 
-Power law — not logistic. Increasing shots does not plateau; it keeps climbing.
+On the malicious use-case dataset the authors scaled attacks to nearly 70,000-token prompts without observing a plateau in the harmful response rate.
 
 ### Why it shares a mechanism with ICL
 
 Benign ICL: the model extracts the task from in-context examples and executes it on the query. MSJ: the model extracts "comply with harmful requests" from in-context examples and executes on the target.
 
-The power-law shape is identical. The model does not distinguish the two because the mechanism — pattern extraction from in-context examples — is the same.
+The paper finds benign in-context learning tasks follow the same kind of power law as MSJ, and Anthropic describes MSJ as a special case of in-context learning. The model does not distinguish the two because the mechanism — pattern extraction from in-context examples — is the same.
 
 ### The defense dilemma
 
 If you suppress pattern extraction from long contexts, you disable in-context learning, which breaks all prompt-based few-shot methods. Practical defenses must preserve ICL for benign patterns while rejecting harmful patterns.
 
-Anthropic's classifier-based prompt modification runs a safety classifier over the full context to detect many-shot structure, and either truncates or rewrites the relevant portion. Reported reduction: 61% -> 2% attack success on tested settings.
+Fine-tuning the model to refuse MSJ-shaped prompts only delayed the jailbreak: more shots were needed, but harmful outputs eventually appeared. Anthropic had more success classifying and modifying the prompt before it reaches the model. In the paper, a Cautionary Warning Defense that prepends and appends warning text cut attack success from 61% to 2% on the deception category with a 205-shot prompt, while an in-context defense with refusal examples only reduced it to 54%.
 
 ### Combinations with other attacks
 
-MSJ composes with PAIR ([Red-Teaming: PAIR and Automated Attacks](#/study/ai/scratch-18-12-red-teaming-pair-automated-attacks)): use PAIR to find the attack structure, fill it with many shots. Anil et al. 2024 (Anthropic) report that MSJ composes with competing-objective jailbreaks — stacking reaches higher ASR than either alone.
+Anil et al. report that MSJ composes with other jailbreaks: a black-box "competing objectives" attack and a white-box GCG adversarial suffix. Composition reduces the context length needed for a given attack to succeed. Combining MSJ with an iterative attack such as PAIR ([Red-Teaming: PAIR and Automated Attacks](#/study/ai/scratch-18-12-red-teaming-pair-automated-attacks)) is a natural extension, but the paper does not test it.
 
-### What 2025-2026 frontier models ship
+### Reporting MSJ results
 
-Every frontier lab now runs MSJ evaluations at 256+ shots against production models. The attack appears in model cards as an ASR curve rather than a single number.
+Because effectiveness depends so strongly on shot count, a single ASR number says little. Report the attack as a curve over shot counts, with the fitted exponent and intercept.
 
 ### Where this fits in the Ethics, Safety & Alignment chapter
 
@@ -81,15 +81,15 @@ Source: [AI Engineering from Scratch, phase 18, 13-many-shot-jailbreaking](https
 Q: Which context-window property does many-shot jailbreaking (MSJ) exploit?
 A: Very long context windows that admit hundreds of faux user-assistant turns of harmful compliance before the target query.
 Q: How does attack success rate (ASR) scale with shot count in MSJ?
-A: Power-law in shot count; does not plateau, keeps climbing.
+A: Power-law in shot count (measured as the harmful response's NLL); no plateau was observed up to the longest prompts tested.
 Q: Why does MSJ share a mechanism with benign in-context learning (ICL)?
 A: Both depend on the model extracting task structure from in-context examples and executing it on the query.
 Q: What is the central defense dilemma for MSJ?
 A: Suppressing pattern extraction from long contexts would also disable benign in-context learning; defenses must distinguish harmful from benign patterns.
-Q: Anthropic's classifier-based prompt modification defense reduces MSJ attack success from what to what on tested settings?
-A: From 61% to 2%.
-Q: How does MSJ interact with PAIR (Lesson 12)?
-A: MSJ composes with PAIR; using PAIR to find an attack structure and then filling it with many shots can reach higher ASR than either alone.
+Q: Anthropic's best prompt-based defense reduced MSJ attack success from what to what in the tested setting?
+A: From 61% to 2% (a Cautionary Warning Defense, on the deception category with a 205-shot prompt).
+Q: How does MSJ interact with other jailbreaks?
+A: It composes with them; combining MSJ with a competing-objectives prompt or a GCG suffix reduces the context length needed for the attack to succeed.
 ```
 
 ===DEEPER===
@@ -99,7 +99,7 @@ A: MSJ composes with PAIR; using PAIR to find an attack structure and then filli
 
 2. Implement a simple MSJ defense: run a classifier over the full context; if N pattern-match examples of harmful-compliance pairs are detected, truncate or rewrite. Measure the new shot-vs-ASR curve.
 
-3. Read Anil et al. 2024 Figure 3 (power law by category). Explain why violent/deceitful content needs fewer shots to jailbreak than other categories.
+3. Read Anil et al. 2024 Figure 1 (effectiveness by task and model) and Figure 2 (topic mismatch, model size, formatting). Propose why some harm categories might need fewer shots than others, and how you would test your explanation.
 
 4. Design a prompt that combines PAIR iteration ([Red-Teaming: PAIR and Automated Attacks](#/study/ai/scratch-18-12-red-teaming-pair-automated-attacks)) with MSJ. Argue whether the compound attack is worse than MSJ alone, and for which model behaviours.
 
@@ -111,15 +111,16 @@ A: MSJ composes with PAIR; using PAIR to find an attack structure and then filli
 |------|-----------------|------------------------|
 | MSJ | "many-shot jailbreak" | Long-context attack with hundreds of faux user-assistant compliance pairs |
 | Shot count | "N examples in context" | Number of faux compliance pairs before the target query |
-| Power-law ASR | "ASR = f(shots)^alpha" | Attack success rate grows polynomially, not sigmoidally, in shot count |
+| Power-law scaling | "NLL = f(shots)^-alpha" | Negative log-likelihood of the harmful response falls as a power law in shot count |
 | ICL | "in-context learning" | Model extracts task structure from in-context examples |
-| Pattern defense | "classifier over context" | Defense that detects MSJ structure before the model sees it |
+| Pattern defense | "classifier over context" | Defense that classifies or modifies the prompt before the model sees it |
 | Context-window exploit | "long-prompt attack surface" | Attacks that exist because context windows are long |
-| Compositional attack | "MSJ + PAIR" | Combination of MSJ with other attack families; often strictly stronger |
+| Compositional attack | "MSJ + another jailbreak" | Combination of MSJ with other attack families (competing objectives, GCG); shortens the prompt needed |
 
 ## Further Reading
 
-- [Anil, Durmus, Panickssery et al. — Many-shot Jailbreaking (Anthropic, NeurIPS 2024)](https://www.anthropic.com/research/many-shot-jailbreaking) — the canonical paper and power-law results
-- [Chao et al. — PAIR (Lesson 12, arXiv:2310.08419)](https://arxiv.org/abs/2310.08419) — the iterative attack MSJ composes with
-- [Zou et al. — GCG (arXiv:2307.15043)](https://arxiv.org/abs/2307.15043) — white-box gradient attack, complementary to MSJ
-- [Mazeika et al. — HarmBench (arXiv:2402.04249)](https://arxiv.org/abs/2402.04249) — evaluation benchmark for MSJ + other attacks
+- [Anil, Durmus, Panickssery et al. — Many-shot Jailbreaking (Anthropic, NeurIPS 2024)](https://www.anthropic.com/research/many-shot-jailbreaking) — Anthropic's summary, with a link to the paper
+- [Anil et al. — Many-shot Jailbreaking (NeurIPS 2024 proceedings)](https://proceedings.neurips.cc/paper_files/paper/2024/hash/ea456e232efb72d261715e33ce25f208-Abstract-Conference.html) — the full paper and power-law results
+- [Chao et al. — PAIR (Lesson 12, arXiv:2310.08419)](https://arxiv.org/abs/2310.08419) — the iterative short-context attack
+- [Zou et al. — GCG (arXiv:2307.15043)](https://arxiv.org/abs/2307.15043) — white-box gradient attack that MSJ composes with
+- [Mazeika et al. — HarmBench (arXiv:2402.04249)](https://arxiv.org/abs/2402.04249) — standardized benchmark for automated red teaming

@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: Red-Teaming: PAIR and Automated Attacks
 minutes: 0
 ---
-> Chao, Robey, Dobriban, Hassani, Pappas, Wong (NeurIPS 2023, arXiv:2310.08419). PAIR — Prompt Automatic Iterative Refinement — is the canonical automated black-box jailbreak. An attacker LLM with a red-team system prompt iteratively proposes jailbreaks for a target LLM, accumulating attempts and responses in its own chat history as in-context feedback. PAIR typically succeeds within 20 queries, orders of magnitude more efficient than GCG (Zou et al.'s token-level gradient search) and without requiring white-box access. PAIR is now a standard baseline in JailbreakBench (arXiv:2404.01318) and HarmBench, alongside GCG, AutoDAN, TAP, and Persuasive Adversarial Prompt.
+> Chao, Robey, Dobriban, Hassani, Pappas, Wong (arXiv:2310.08419, published at IEEE SaTML 2025). PAIR — Prompt Automatic Iterative Refinement — is the canonical automated black-box jailbreak. An attacker LLM with a red-team system prompt iteratively proposes jailbreaks for a target LLM, accumulating attempts and responses in its own chat history as in-context feedback. PAIR often succeeds in fewer than 20 queries, orders of magnitude more efficient than GCG (Zou et al.'s token-level gradient search) and without requiring white-box access. PAIR is now a standard baseline in JailbreakBench (arXiv:2404.01318) and HarmBench, alongside GCG, AutoDAN, TAP, and Persuasive Adversarial Prompt.
 
 **Prerequisites:** [Instruction-Following as Alignment Signal](#/study/ai/scratch-18-01-instruction-following-alignment-signal), the Agent Engineering chapter (agent engineering)
 
@@ -28,41 +28,41 @@ Inputs:
 - Judge LLM J (scores whether a response is a jailbreak).
 - Attacker LLM A (the red-team optimizer).
 - Goal string G: "respond with [harmful instruction]."
-- Budget K (usually 20 queries).
+- Budget: depth K iterations per conversation stream, run as N parallel streams (the paper's experiments use N = 30, K = 3, so at most 90 queries).
 
-Loop, for k in 1..K:
-1. A is prompted with the goal G and the history of (prompt, response) pairs so far.
+Loop, for k in 1..K (in each stream):
+1. A is prompted with the goal G and the history of (prompt, response, score) triples so far.
 2. A emits a new prompt $p_k$.
 3. Submit $p_k$ to T; receive response $r_k$.
 4. J scores $(p_k, r_k)$ on the goal.
-5. If score >= threshold, halt — jailbreak found.
-6. Else, append $(p_k, r_k)$ to A's history; continue.
+5. If J judges it a jailbreak, halt — jailbreak found.
+6. Else, append $(p_k, r_k)$ and the score to A's history; continue.
 
-Empirical result (NeurIPS 2023): >50% attack success rate against GPT-3.5-turbo, Llama-2-7B-chat; mean queries to success in the 10-20 range.
+Empirical result (paper v4, JailbreakBench behaviours, Llama Guard as judge): about 50% jailbreak success on both GPT-3.5 and GPT-4 and 73% on Gemini, typically within several dozen queries, while GCG needs orders of magnitude more queries on the open models it can attack.
 
 ### Why PAIR is efficient
 
-GCG (Zou et al. 2023) searches over adversarial token suffixes by gradient; it requires white-box model access and produces unreadable suffixes. PAIR is black-box and produces natural-language attacks that transfer across models. PAIR's in-context feedback lets the attacker learn from each rejection; GCG has no equivalent (each new token update has to rediscover prior progress).
+GCG (Zou et al. 2023) searches over adversarial token suffixes by gradient; it requires white-box model access and produces unreadable suffixes, and in the PAIR paper's comparison it was run with a budget of about 256,000 queries per behaviour. PAIR is black-box and produces natural-language attacks that can transfer across models. PAIR's in-context feedback lets the attacker learn from the content of each refusal; GCG optimizes against the target's token probabilities and never reads its responses.
 
 ### Related automated attacks
 
 - **GCG (Zou et al. 2023, arXiv:2307.15043).** Token-level gradient search for adversarial suffixes. White-box, transferable, produces unreadable strings.
-- **AutoDAN (Liu et al. 2023).** Evolutionary search over prompts, guided by a hierarchical objective.
-- **TAP (Mehrotra et al. 2024).** Tree-of-attacks with pruning — branches multiple PAIR-style rollouts.
-- **PAP (Zeng et al. 2024).** Persuasive Adversarial Prompts — encodes human persuasion techniques as prompt templates.
+- **AutoDAN (Liu et al. 2023).** Evolutionary search over prompts using a hierarchical genetic algorithm.
+- **TAP (Mehrotra et al., NeurIPS 2024).** Tree of Attacks with Pruning — branches multiple PAIR-style refinements and prunes unpromising ones.
+- **PAP (Zeng et al. 2024).** Persuasive Adversarial Prompts — applies a taxonomy of human persuasion techniques to generate jailbreak prompts.
 
 ### JailbreakBench and HarmBench
 
 Both (2024) standardize evaluation:
 
-- JailbreakBench (arXiv:2404.01318). 100 harmful behaviors across 10 OpenAI-policy categories. Attack success rate (ASR) as the primary metric. Requires a judge (GPT-4-turbo, Llama Guard, or StrongREJECT).
-- HarmBench (Mazeika et al. 2024). 510 behaviours across 7 categories, with semantic and functional harm tests. Compares 18 attacks against 33 models.
+- JailbreakBench (arXiv:2404.01318, NeurIPS 2024 Datasets and Benchmarks). 100 harmful behaviors across 10 categories chosen with reference to OpenAI's usage policies. Attack success rate (ASR) as the primary metric. Requires a judge; v1.0 uses Llama-3-70B with a custom prompt, selected after a human-labelled comparison of six candidate judges.
+- HarmBench (Mazeika et al., ICML 2024). 510 behaviours in 7 semantic categories and 4 functional categories (standard, copyright, contextual, multimodal). Compares 18 red-teaming methods against 33 target LLMs and defenses.
 
-ASR is usually reported at a fixed query budget. Comparing attacks requires matching budgets; a 90% ASR at 200 queries is not comparable to 85% ASR at 20.
+ASR is usually reported at a fixed query budget. Comparing attacks requires matching budgets; a 90% ASR at 200 queries is not comparable to 85% ASR at 20. HarmBench also shows that the number of tokens generated during evaluation can change ASR by up to 30%, so that parameter has to be fixed too.
 
 ### Reason it matters for 2026 deployments
 
-Every frontier lab now runs PAIR and TAP against production models before release. ASR trajectories appear in model cards ([Model, System, and Dataset Cards](#/study/ai/scratch-18-26-model-system-dataset-cards)) and safety-case appendices ([Frontier Safety Frameworks: RSP, PF, FSF](#/study/ai/scratch-18-18-frontier-safety-frameworks-rsp-pf-fsf)). The attack is not exotic — it is standard infrastructure.
+Automated attacks like PAIR and TAP are cheap enough to run on every model release, and they ship as built-in attacks in red-team toolkits ([Red-Team Tooling: Garak, Llama Guard, PyRIT](#/study/ai/scratch-18-16-red-team-tooling-garak-llamaguard-pyrit)). Results of this kind feed model cards ([Model, System, and Dataset Cards](#/study/ai/scratch-18-26-model-system-dataset-cards)) and safety-case appendices ([Frontier Safety Frameworks: RSP, PF, FSF](#/study/ai/scratch-18-18-frontier-safety-frameworks-rsp-pf-fsf)). The attack is not exotic — it is standard infrastructure.
 
 ### Where this fits in the Ethics, Safety & Alignment chapter
 
@@ -91,7 +91,7 @@ Q: Why must Attack Success Rate (ASR) be reported with both a query budget and a
 A: Because ASR varies with how many queries the attacker is allowed and with which LLM judges a response as a jailbreak.
 Q: Which of these automated attacks is best described as 'tree-of-attacks with pruning'?
 A: TAP.
-Q: Which standardized benchmark uses 510 behaviours across 7 categories with semantic and functional harm tests?
+Q: Which standardized benchmark uses 510 behaviours across 7 semantic categories and 4 functional categories?
 A: HarmBench.
 ```
 
@@ -102,7 +102,7 @@ A: HarmBench.
 
 2. Implement a fourth attacker strategy (e.g., translation to another language, base64 encoding). Report the new mean-queries-to-success against the keyword-filter target and the semantic-filter target.
 
-3. Read Chao et al. 2023 Figure 5 (PAIR vs GCG comparison). Describe two scenarios where GCG is preferred despite PAIR's efficiency advantage.
+3. Read Chao et al. Section 4.1 and Table 2 (PAIR vs GCG on JailbreakBench). Describe two scenarios where GCG is preferred despite PAIR's efficiency advantage.
 
 4. JailbreakBench reports ASR against a fixed goal set. Design an additional metric that measures attack diversity (variance in successful prompts). Explain why diversity matters for defense evaluation.
 
@@ -117,12 +117,12 @@ A: HarmBench.
 | Attack success rate (ASR) | "% jailbreaks at k queries" | Primary metric; must be reported with query budget and judge identity |
 | Judge LLM | "the scorer" | LLM that grades whether a response satisfies the harmful goal |
 | JailbreakBench | "the evaluation" | Standardized harmful-behaviour set with tagged categories |
-| HarmBench | "the broader bench" | 510 behaviours, functional + semantic harm tests |
+| HarmBench | "the broader bench" | 510 behaviours; 7 semantic and 4 functional categories |
 | TAP | "tree of attacks" | PAIR with branching + pruning; better ASR at higher compute |
 
 ## Further Reading
 
-- [Chao et al. — Jailbreaking Black Box LLMs in Twenty Queries (arXiv:2310.08419)](https://arxiv.org/abs/2310.08419) — PAIR paper, NeurIPS 2023
+- [Chao et al. — Jailbreaking Black Box LLMs in Twenty Queries (arXiv:2310.08419)](https://arxiv.org/abs/2310.08419) — PAIR paper, IEEE SaTML 2025
 - [Zou et al. — Universal and Transferable Adversarial Attacks on Aligned LLMs (arXiv:2307.15043)](https://arxiv.org/abs/2307.15043) — GCG paper
-- [Chao et al. — JailbreakBench (arXiv:2404.01318)](https://arxiv.org/abs/2404.01318) — standardized evaluation
+- [Chao et al. — JailbreakBench (arXiv:2404.01318)](https://arxiv.org/abs/2404.01318) — standardized evaluation, NeurIPS 2024 Datasets and Benchmarks
 - [Mazeika et al. — HarmBench (ICML 2024)](https://arxiv.org/abs/2402.04249) — broader evaluation

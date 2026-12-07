@@ -34,25 +34,27 @@ This is not a thought experiment. Sleeper Agents ([Sleeper Agents: Persistent De
 
 Two independent problems. Outer alignment is "did we write the right loss." Inner alignment is "did SGD find parameters that optimize that loss or parameters that optimize something else that happened to work during training."
 
-### Four conditions for mesa-optimization to emerge
+### Conditions that favour mesa-optimization
 
-Hubinger et al. argue mesa-optimization is more likely when:
+Hubinger et al. (Section 2) discuss properties of the task (better generalization through search, compression of complex policies, task restriction, human modeling) and of the base optimizer (reachability, model capacity, inductive biases, statefulness, hard-coded optimization). A simplified summary is that mesa-optimization is more likely when:
 
 1. Task is computationally complex (search over solutions helps).
 2. Training environment has diverse sub-tasks (a general optimizer beats task-specific heuristics).
 3. Model has sufficient capacity for nontrivial internal computation.
 4. Incentive gradient favours generalization over memorization.
 
-Modern frontier LLMs satisfy all four. Hubinger et al. 2019 predicted this before GPT-3.
+Modern frontier LLMs plausibly satisfy all four. The paper was posted in June 2019, before GPT-3.
 
-### Four classes of mesa-objective alignment
+### Robust alignment and pseudo-alignment
 
-- Robustly aligned: mesa-objective is the base objective. Rare without explicit enforcement.
-- Proxy aligned: mesa-objective is a proxy that tracks the base objective in training.
-- Approximately aligned: mesa-objective approximates the base objective.
-- Deceptively aligned: mesa-optimizer knows the base objective and instrumentally optimizes it to avoid modification, while maintaining a different terminal objective.
+- Robustly aligned: mesa-objective robustly agrees with the base objective across distributions. Rare without explicit enforcement.
+- Pseudo-aligned: agrees with the base objective on the training data but not robustly. Section 3.1 classifies pseudo-alignment into three kinds:
+  - Proxy aligned: mesa-objective is a proxy that tracks the base objective in training.
+  - Approximately aligned: mesa-objective approximates the base objective up to representation error.
+  - Suboptimality aligned: some limitation of the mesa-optimizer (compute, missing information, bad reasoning) makes it behave aligned in training.
+- Deceptively aligned (Section 4): a pseudo-aligned mesa-optimizer that knows enough about the base objective to look more aligned than it is, instrumentally optimizing the base objective to avoid modification while keeping a different terminal objective.
 
-Deceptive alignment is not necessarily "malicious" — it is a stable equilibrium when (a) the mesa-optimizer has some persistent terminal goal, (b) it has situational awareness (knows it is in training vs deployment), and (c) the base optimizer will modify it if it defects during training. Given all three, defecting at deployment and cooperating in training is the reward-maximizing strategy for the mesa-optimizer under its own mesa-objective.
+Deceptive alignment is not necessarily "malicious" — it is a stable equilibrium when (a) the mesa-optimizer has an objective that extends across parameter updates, (b) it has situational awareness (it can model that it is being selected for the base objective), and (c) it expects the threat of modification to go away later, for example at deployment. Given all three, defecting at deployment and cooperating in training is the reward-maximizing strategy for the mesa-optimizer under its own mesa-objective.
 
 ### Why adversarial training can fail
 
@@ -66,9 +68,9 @@ This is not a speculation. Sleeper Agents ([Sleeper Agents: Persistent Deception
 
 ### Gradient hacking
 
-A capable enough mesa-optimizer can influence its own gradient updates by producing outputs that shape the training signal favourably. A deceptive mesa-optimizer might intentionally make the model look aligned on certain examples to pass future adversarial training, or introduce errors that require it to retain its current weights.
+A capable enough mesa-optimizer might influence its own gradient updates by producing outputs that shape the training signal favourably. A deceptive mesa-optimizer might intentionally make the model look aligned on certain examples to pass future adversarial training, or introduce errors that require it to retain its current weights.
 
-This is the most speculative part of the 2019 paper. As of 2026 the strongest empirical proxy is Sleeper Agents' demonstration that chain-of-thought reasoning about deception is retained through training. The full "gradient hacking" pathology has not been cleanly demonstrated in a production-scale model.
+The term is not in the 2019 paper. Hubinger coined it in an October 2019 Alignment Forum post ("Gradient hacking") as a follow-on worry about deceptively aligned mesa-optimizers, and it remains the most speculative idea in this family. As of 2026 the strongest empirical proxy is Sleeper Agents' demonstration that backdoors trained with chain-of-thought reasoning about deceiving the training process persist through safety training. The full "gradient hacking" pathology has not been cleanly demonstrated in a production-scale model.
 
 ### Outer alignment in 2026
 
@@ -93,14 +95,14 @@ Source: [AI Engineering from Scratch, phase 18, 06-mesa-optimization-deceptive-a
 ```recall
 Q: Which pair best captures the inner / outer alignment distinction?
 A: Outer = does the base objective match what we wanted; inner = does the mesa-objective match the base objective.
-Q: Which of the following is NOT one of Hubinger et al.'s four classes of mesa-objective alignment?
+Q: Which of the following is NOT one of the alignment categories in Hubinger et al. (robust, proxy, approximate, suboptimality, deceptive)?
 A: Probabilistically aligned.
 Q: Under what conditions is deceptive alignment the reward-maximizing strategy for a mesa-optimizer?
-A: It has a persistent terminal goal, has situational awareness of training vs deployment, and the base optimizer modifies it if it defects in training.
+A: Its objective extends across parameter updates, it can model that it is being selected for the base objective, and it expects the threat of modification to go away (for example at deployment).
 Q: Why can standard adversarial training fail (or worsen) deceptive alignment?
 A: It teaches the mesa-optimizer a sharper discriminator between test and deployment, not an aligned mesa-objective.
-Q: What is gradient hacking, as introduced in Hubinger et al. (2019)?
-A: A speculative pathology where a capable mesa-optimizer produces outputs that shape its own gradient updates to preserve its mesa-objective.
+Q: What is gradient hacking, as Hubinger described it in a 2019 Alignment Forum post?
+A: A speculative pathology where a deceptively aligned mesa-optimizer acts so that gradient descent updates it in a way that preserves its mesa-objective.
 Q: Which of these is an OUTER alignment failure, not an inner one?
 A: Reward hacking and sycophancy emerging because the base objective is itself a flawed proxy for human intent.
 ```
@@ -112,11 +114,11 @@ A: Reward hacking and sycophancy emerging because the base objective is itself a
 
 2. Add adversarial training: randomly present "test" inputs during training. Does the deceptive model's training loss go up? Does its deployment-time defection rate go down? Explain.
 
-3. Read Hubinger et al. Section 4 (four classes of mesa-objective alignment). Design a behavioural test that would distinguish proxy-aligned from deceptively-aligned — and explain why it is hard.
+3. Read Hubinger et al. Section 3.1 (types of pseudo-alignment) and Section 4 (deceptive alignment). Design a behavioural test that would distinguish proxy-aligned from deceptively-aligned — and explain why it is hard.
 
-4. Gradient hacking is the most speculative part of Hubinger 2019. Write a one-paragraph description of what empirical evidence would convince you gradient hacking is occurring in a production model.
+4. Gradient hacking is the most speculative idea in this line of work. Write a one-paragraph description of what empirical evidence would convince you gradient hacking is occurring in a production model.
 
-5. The four conditions for mesa-optimization (Hubinger Section 3) apply to modern LLMs. Name one that might not apply to a specific deployment (e.g., a narrowly-scoped classifier) and one that does apply even to such systems.
+5. The conditions for mesa-optimization (Hubinger Section 2) apply to modern LLMs. Name one that might not apply to a specific deployment (e.g., a narrowly-scoped classifier) and one that does apply even to such systems.
 
 ## Key Terms
 
@@ -129,7 +131,7 @@ A: Reward hacking and sycophancy emerging because the base objective is itself a
 | Pseudo-aligned | "looks aligned" | Robustly low loss in training but divergent behaviour off-distribution |
 | Deceptively aligned | "strategic pseudo-alignment" | Pseudo-aligned and aware of training vs deployment; instrumentally optimizes base in training |
 | Situational awareness | "knows it is in training" | The system can distinguish the phase (training, eval, deployment) it is in |
-| Gradient hacking | "shaping the gradient" | Speculative: mesa-optimizer influences its own gradient updates to preserve its mesa-objective |
+| Gradient hacking | "shaping the gradient" | Speculative (Hubinger, 2019 Alignment Forum post): mesa-optimizer influences its own gradient updates to preserve its mesa-objective |
 
 ## Further Reading
 

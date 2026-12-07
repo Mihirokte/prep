@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: Model, System, and Dataset Cards
 minutes: 0
 ---
-> Three documentation formats structure AI transparency. Model Cards (Mitchell et al. 2019) — nutrition labels for models: training data, quantitative disaggregated analyses, ethical considerations, caveats; only 0.3% of Hugging Face model cards document ethical considerations (Oreamuno et al. 2023). Datasheets for Datasets (Gebru et al. 2018, CACM) — motivation, composition, collection process, labeling, distribution, maintenance; electronics-datasheet analogy. Data Cards (Pushkarna et al., Google 2022) — modular layered detail (telescopic, periscopic, microscopic) as boundary objects for diverse readers. 2024-2025 developments: automated generation via LLMs (CardGen, Liu et al. 2024); model-card detail correlates with up to 29% download increase on HF (Liang et al. 2024); verifiable attestations (Laminator, Duddu et al. 2024); sustainability reporting additions for carbon/water (Jouneaux et al. July 2025); EU/ISO regulatory cards emerging. System Cards (Sidhpurwala 2024; Meta system-level transparency; "Blueprints of Trust" arXiv:2509.20394) — end-to-end AI system documentation covering security capabilities, prompt-injection protection, data-exfiltration detection, alignment with human values.
+> Three documentation formats structure AI transparency. Model Cards (Mitchell et al. 2019) — nutrition labels for models: training data, quantitative disaggregated analyses, ethical considerations, caveats; only 0.3% of documented Hugging Face model cards cover ethical considerations (Oreamuno et al. 2023). Datasheets for Datasets (Gebru et al. 2018, CACM) — motivation, composition, collection process, labeling, distribution, maintenance; electronics-datasheet analogy. Data Cards (Pushkarna et al., Google 2022) — modular layered detail (telescopic, periscopic, microscopic) as boundary objects for diverse readers. 2024-2025 developments: automated generation via LLMs (CardGen, Liu et al., NAACL 2024); adding a model card was followed by a 29.0% rise in weekly downloads on HF in a difference-in-differences analysis (Liang et al., Nature Machine Intelligence 2024); verifiable attestations (Laminator, Duddu et al. 2024); sustainability reporting additions for energy, carbon and water (Jouneaux & Cabot, July 2025); EU regulatory documentation (the GPAI Code's Model Documentation Form). System Cards (Sidhpurwala et al. 2024; Meta system-level transparency; "Blueprints of Trust" arXiv:2509.20394, which proposes a Hazard-Aware System Card) — end-to-end AI system documentation covering security capabilities, prompt-injection protection, data-exfiltration detection, alignment with human values.
 
 **Prerequisites:** [Frontier Safety Frameworks: RSP, PF, FSF](#/study/ai/scratch-18-18-frontier-safety-frameworks-rsp-pf-fsf), [Regulatory Frameworks: EU, US, UK, Korea](#/study/ai/scratch-18-24-regulatory-frameworks-eu-us-uk-korea)
 
@@ -34,7 +34,7 @@ Sections:
 - Ethical considerations.
 - Caveats and recommendations.
 
-Adoption problem: Oreamuno et al. 2023 audit of Hugging Face model cards found only 0.3% document ethical considerations.
+Adoption problem: Oreamuno et al. 2023 audit of Hugging Face found only 39.62% of models had any documentation, and among documented model cards only 0.3% covered Ethical Considerations (and 0.3% Caveats and Recommendations).
 
 ### Datasheets for Datasets (Gebru et al. 2018)
 
@@ -67,15 +67,15 @@ Scope: end-to-end AI system including model + safety stack + deployment context.
 - Alignment with stated human values.
 - Incident response.
 
-Sidhpurwala 2024 and Meta system-level transparency work. "Blueprints of Trust" (arXiv:2509.20394) formalizes the System Card as the deployment-layer complement to Model Cards.
+Sidhpurwala et al. 2024 ("Building Trust: Foundations of Security, Safety and Transparency in AI") and Meta system-level transparency work. "Blueprints of Trust" (Sidhpurwala et al., arXiv:2509.20394, September 2025) proposes the Hazard-Aware System Card: a dynamic record of a system's security and safety posture with AI Safety Hazard (ASH) IDs that complement CVEs, compared against ISO/IEC 42001:2023.
 
 ### 2024-2025 developments
 
-- **CardGen (Liu et al. 2024).** Automated model-card generation via LLMs; reports higher objectivity than many human-authored cards on the standardized Mitchell 2019 fields.
-- **Download correlation (Liang et al. 2024).** Detailed model cards correlate with up to 29% higher download rates on HF — adoption pressure is now market-driven, not only compliance-driven.
+- **CardGen (Liu et al., NAACL 2024).** Automated model- and data-card generation via LLMs with a two-step retrieval pipeline, evaluated on CardBench (4.8k model cards, 1.4k data cards); reports better completeness, objectivity and faithfulness than human-written cards.
+- **Download correlation (Liang et al., Nature Machine Intelligence 2024).** Analysis of 32,111 HF model cards; in a difference-in-differences test, models that added a model card saw weekly downloads rise 29.0% relative to controls — adoption pressure is now market-driven, not only compliance-driven.
 - **Laminator (Duddu et al. 2024).** Verifiable attestations via hardware TEE / cryptographic signatures — allows the model card to carry a proof-of-claim, not just a claim.
-- **Sustainability (Jouneaux et al. July 2025).** Additions for carbon, water, and compute-energy footprint; emerging ISO standards.
-- **Regulatory cards.** EU AI Act (Lesson 24) GPAI Code of Practice Transparency chapter requires model cards as a compliance artifact.
+- **Sustainability (Jouneaux & Cabot, July 2025).** A domain-specific language for sustainability aspects (energy per task, carbon emissions, water consumption) exported as an extended Model Card.
+- **Regulatory cards.** The EU AI Act (Lesson 24) GPAI Code of Practice Transparency chapter offers a Model Documentation Form as a compliance artifact; it plays the role a model card plays for voluntary documentation.
 
 ### Where this fits in the Ethics, Safety & Alignment chapter
 
@@ -97,7 +97,7 @@ Source: [AI Engineering from Scratch, phase 18, 26-model-system-dataset-cards](h
 Q: Which best describes the original Mitchell et al. (2019) Model Card?
 A: A 'nutrition label' for ML models: training data, intended use, factors, metrics, evaluation data, quantitative disaggregated analyses, ethical considerations, caveats.
 Q: What did Oreamuno et al. (2023) find about ethical-considerations adoption in Hugging Face model cards?
-A: Approximately 0.3% document ethical considerations.
+A: Approximately 0.3% of documented model cards cover ethical considerations.
 Q: What does Pushkarna et al. (Google 2022) Data Cards' telescopic / periscopic / microscopic layering provide?
 A: A boundary-object framing where the same document serves different readers (non-experts, ML practitioners, auditors) via three zoom levels of detail.
 Q: What scope does a System Card cover that Model Cards do not?
@@ -131,7 +131,7 @@ A: Verifiable attestations via hardware TEE / cryptographic signatures, so the c
 | System Card | "the deployment card" | End-to-end AI system documentation including safety stack |
 | Boundary object | "different readers, one doc" | Data Cards framing: same document serves diverse audiences |
 | Verifiable attestation | "the Laminator attestation" | Cryptographic or TEE proof attached to a documentation claim |
-| Sustainability field | "carbon / water footprint" | Emerging 2025 addition for environmental accounting |
+| Sustainability field | "carbon / water footprint" | Emerging 2025 addition for energy and environmental accounting |
 
 ## Further Reading
 

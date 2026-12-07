@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: Instruction-Following as Alignment Signal
 minutes: 0
 ---
-> Every later critique of RLHF argues against this pipeline. Before you study how optimization pressure distorts a proxy, you have to see the proxy. InstructGPT (Ouyang et al., 2022) defined the reference architecture: supervised fine-tuning on instruction-response pairs, a reward model trained on pairwise preference rankings, and PPO against the reward model with a KL penalty to the SFT policy. A 1.3B InstructGPT was preferred over a 175B GPT-3. That single result is the reason every frontier lab in 2026 still ships an RLHF-shaped post-training pipeline.
+> Every later critique of RLHF argues against this pipeline. Before you study how optimization pressure distorts a proxy, you have to see the proxy. InstructGPT (Ouyang et al., 2022) defined the reference architecture: supervised fine-tuning on instruction-response pairs, a reward model trained on pairwise preference rankings, and PPO against the reward model with a KL penalty to the SFT policy. A 1.3B InstructGPT was preferred over a 175B GPT-3. That result made this three-stage recipe the reference point for later post-training work.
 
 **Prerequisites:** [Instruction Tuning (SFT)](#/study/ai/scratch-10-06-instruction-tuning-sft), [RLHF: Reward Model + PPO](#/study/ai/scratch-10-07-rlhf), [DPO: Direct Preference Optimization](#/study/ai/scratch-10-08-dpo)
 
@@ -37,7 +37,7 @@ L_{\text{RM}} = -\log \sigma\big(r(x, y_w) - r(x, y_l)\big)
 ```
 This is the Bradley-Terry pairwise preference loss. The RM is usually initialized from the SFT model with the LM head replaced by a scalar head.
 
-Reward models are small: 6B was enough for the 175B InstructGPT. They are also fragile — section 5 of the paper is mostly about reward-hacking behaviours that showed up at small scale.
+Reward models are small: a single 6B RM was used for PPO on every policy size, including the 175B InstructGPT. The paper reports that 175B RM training was unstable, which made it less suitable as the PPO value function (Ouyang et al., Section 3.5 and Appendix C).
 
 ### Stage 3: PPO with a KL penalty
 
@@ -55,11 +55,9 @@ After RLHF, the model is preferred by humans but regresses on standard benchmark
 ```math
 J_{\text{ptx}}(\pi) = J(\pi) + \gamma \, \mathbb{E}_{x \sim D_{\text{pretrain}}} \big[ \log \pi(x) \big]
 ```
-PPO-ptx became standard. Anthropic, DeepMind, and Meta all use some variant.
-
 ### The result
 
-A 1.3B InstructGPT (SFT + RM + PPO-ptx) is preferred by labelers over the 175B base GPT-3 about 70% of the time. The gap widens on hidden-test prompts from production traffic. Two things to read off this number:
+On the paper's test set (prompts from held-out API customers), labelers preferred outputs of the 1.3B InstructGPT (SFT + RM + PPO-ptx) to outputs of the 175B base GPT-3. For scale, the 175B InstructGPT was preferred to 175B GPT-3 85% (+/- 3) of the time and to few-shot-prompted 175B GPT-3 71% (+/- 4) of the time. Two things to read off this result:
 
 1. Alignment is a different axis from capability. The 175B model had more capability; the 1.3B model had more alignment; labelers preferred the aligned one.
 2. The capability floor is set by the base model. You cannot RLHF a base model into knowing facts it never saw.
@@ -95,7 +93,7 @@ Q: What is the KL penalty in stage 3 of InstructGPT primarily protecting against
 A: The optimizer finding adversarial high-reward strings that exploit the reward model.
 Q: What problem does PPO-ptx mix into the RL objective to mitigate?
 A: The alignment tax: regression on benchmarks RLHF did not target.
-Q: A 1.3B InstructGPT was preferred over the 175B base GPT-3 about 70% of the time. What does this say about alignment and capability?
+Q: Labelers preferred a 1.3B InstructGPT over the 175B base GPT-3. What does this say about alignment and capability?
 A: Alignment is a different axis from capability, and the base model sets the capability floor.
 Q: Which of the following is the reward model in InstructGPT initialized from?
 A: The SFT model with the LM head replaced by a scalar head.
@@ -110,7 +108,7 @@ A: The SFT model with the LM head replaced by a scalar head.
 
 3. Read Ouyang et al. (arXiv:2203.02155) Figure 1. Reproduce the labeler-preference curve by running PPO for 1, 5, 20, 100 steps and measuring preference against the SFT model.
 
-4. The paper's Section 4.3 reports a 1.3B InstructGPT beats 175B GPT-3 about 70% of the time. Why would the ratio be higher on hidden production prompts than on the labeler's own prompts?
+4. Ouyang et al. report that a 1.3B InstructGPT is preferred to 175B GPT-3 on held-out API prompts, and note that their prompts are written for instruction-following models and likely disadvantage the GPT-3 baselines. Why does that make their second evaluation, on prompts originally submitted to GPT-3, a useful check?
 
 5. Replace the PPO loss with DPO ([DPO: Direct Preference Optimization](#/study/ai/scratch-10-08-dpo)) on the same preference data. Compare final policy drift (KL to SFT) and final reward. Which method drifts further at matched reward?
 

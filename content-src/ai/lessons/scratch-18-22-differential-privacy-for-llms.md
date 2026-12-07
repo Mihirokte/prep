@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: Differential Privacy for LLMs
 minutes: 0
 ---
-> DP-SGD remains the standard — noise-injected gradient updates provide formal (epsilon, delta) guarantees. Overhead in compute, memory, and utility is substantial; parameter-efficient DP fine-tuning (LoRA + DP-SGD) is the common 2025 configuration (ACM 2025). Two bodies of evidence in tension: canary-based membership inference (Duan et al., 2024) reports limited success against language models; training-data extraction (Carlini et al., 2021; Nasr et al., 2025) recovers substantial verbatim memorization. Resolution (arXiv:2503.06808, March 2025): the gap is in what is measured — inserted canaries vs "most extractable" data. New canary designs enable loss-based MIA without shadow models and yield the first nontrivial DP audit of an LLM trained on real data with realistic DP guarantees. Alternatives: PMixED (arXiv:2403.15638) — private prediction at inference time via mixture of experts on next-token distributions; DP synthetic data generation (Google Research 2024). Emerging attack: Differential Privacy Reversal via LLM Feedback — confidence-score leakage.
+> DP-SGD remains the standard — noise-injected gradient updates provide formal (epsilon, delta) guarantees. Overhead in compute, memory, and utility is substantial; parameter-efficient DP fine-tuning (LoRA + DP-SGD) is a common configuration, and Google Research (2024) found it gives better DP synthetic data than full fine-tuning. Two bodies of evidence in tension: membership inference on LLM pre-training data (Duan et al., COLM 2024) barely beats random guessing; training-data extraction (Carlini et al., 2021; Nasr et al., ICLR 2025) recovers substantial verbatim memorization. Resolution (Panda et al., arXiv:2503.06808, ICLR 2025): the weak MIA results come from weak canaries. Much more effective canary designs give a privacy audit of ε ≈ 1 for a model trained with theoretical ε = 4, the first nontrivial audit of LLM training where the attacker cannot train shadow models, insert gradient canaries, or see every iteration. Alternatives: PMixED (arXiv:2403.15638) — private prediction at inference time by mixing an ensemble's next-token distributions around a public model; DP synthetic data generation (Google Research 2024). Deployment caveat: confidence scores exposed by components outside the DP mechanism can still leak membership.
 
 **Prerequisites:** [Information Theory](#/study/ai/scratch-01-09-information-theory), [Tokenizers: BPE, WordPiece, SentencePiece](#/study/ai/scratch-10-01-tokenizers)
 
@@ -13,7 +13,7 @@ minutes: 0
 - Define (epsilon, delta)-differential privacy and state the DP-SGD recipe.
 - Explain the 2024-2025 tension: canary MIA vs training-data extraction give different pictures.
 - Describe PMixED and why inference-time private prediction is an alternative to DP training.
-- Describe the Differential Privacy Reversal via LLM Feedback attack.
+- Explain why confidence-score exposure outside the DP mechanism is an additional leakage path.
 
 ## The Problem
 
@@ -42,31 +42,31 @@ Privacy cost is tracked by an accountant (Moments Accountant, Rényi DP accounta
 
 ### LoRA + DP-SGD
 
-Full DP-SGD of a frontier model is prohibitive. LoRA (Hu et al. 2022) limits gradient updates to a small adapter, reducing per-example gradient storage. LoRA + DP-SGD is the common 2025 configuration. DP guarantees apply to the adapter; the base model is held fixed.
+Full DP-SGD of a frontier model is prohibitive. LoRA (Hu et al. 2022) limits gradient updates to a small adapter, reducing per-example gradient storage. Fewer trainable parameters also means smaller gradient norms and less added noise; Google Research (2024) found LoRA fine-tuning with DP-SGD produced higher-quality DP synthetic data than full or prompt fine-tuning. DP guarantees apply to the fine-tuning data seen by the adapter; the base model is held fixed.
 
 ### The 2024-2025 tension
 
 Two lines of evidence:
 
-- **Canary MIA (Duan et al. 2024).** Insert unique canaries into training data, measure whether a membership-inference attacker can identify them. Reports limited success on language models. Suggests MIA is hard.
-- **Training-data extraction (Carlini 2021, Nasr et al. 2025).** Prompt the model with a prefix; measure whether it recovers verbatim text from training. Reports substantial memorization. Suggests MIA is easy in the relevant sense.
+- **MIA on pre-training data (Duan et al., COLM 2024).** Evaluate existing membership-inference attacks on Pile-trained models from 160M to 12B parameters. MIAs barely outperform random guessing, which the authors attribute to huge datasets, few training iterations, and a fuzzy member/non-member boundary. Suggests MIA is hard.
+- **Training-data extraction (Carlini 2021, Nasr et al. ICLR 2025).** Query the model and check whether it emits verbatim training text. Nasr et al. extract gigabytes from open models and develop a divergence attack that makes aligned ChatGPT emit training data 150x more often. Suggests memorization is substantial.
 
-March 2025 resolution (arXiv:2503.06808): the two measure different things. MIA asks "is example e in D?" on inserted canaries. Extraction asks "what can I recover of D?" The "most extractable" example is what matters for privacy; canaries under-report this because they are not optimized to be extractable.
+March 2025 resolution (Panda et al., arXiv:2503.06808, ICLR 2025): the two measure different things. MIA asks "is example e in D?" and is only as strong as the examples tested. Extraction asks "what can I recover of D?" The examples that matter for privacy are the most memorable ones; basic canaries under-report leakage because they are not designed to be easy to detect.
 
-New canary designs. Loss-based MIA without shadow models. First nontrivial DP audit of an LLM on real data with realistic DP guarantees.
+New canary designs raise MIA detection on Qwen2.5-0.5B from 4.2% to 49.6% TPR at 1% FPR, and give an empirical audit of ε ≈ 1 for a model trained with theoretical ε = 4. This is the first nontrivial privacy audit of LLM training without shadow models, gradient canaries, or per-iteration access.
 
 ### Alternatives to DP training
 
-- **PMixED (arXiv:2403.15638).** Private prediction at inference time. Mixture of experts on next-token distributions; each expert sees a shard of training data; aggregation adds noise for DP. Avoids DP training entirely.
+- **PMixED (arXiv:2403.15638).** Private prediction at inference time. An ensemble of models fine-tuned on disjoint data shards each produce a next-token distribution; each is projected onto a set around a public model's distribution, the projections are averaged, and the token is sampled from the mix. The sampling randomness supplies the DP guarantee, so no DP training is needed. The paper reports it beats DP-SGD at ε = 8 on large datasets.
 - **DP synthetic data generation (Google Research 2024).** LoRA-fine-tune with DP-SGD, sample synthetic data, train a downstream classifier on the synthetic data.
 
 Both sidestep the utility cost of full DP training at the cost of a different threat model.
 
-### Differential Privacy Reversal via LLM Feedback
+### Confidence-score exposure
 
-Emerging 2025 attack. Use a DP-trained model's confidence scores as an oracle to re-identify individuals. Even when outputs do not leak, confidence distributions can.
+Membership inference started as a black-box attack on prediction confidence vectors (Shokri et al., IEEE S&P 2017): a model's scores differ on records it trained on. DP is preserved under post-processing, so scores computed only from a DP-trained model inherit its (ε, δ) bound. Scores from anything outside the DP mechanism do not: a non-private fine-tune, a reranker, or a retrieval step over the raw data.
 
-The defense: do not expose confidences, or truncate/quantize them before exposure. This is an additional requirement beyond (ε, δ)-DP training.
+The defense: do not expose confidences from non-private components, or truncate/quantize them before exposure. This is an additional requirement beyond (ε, δ)-DP training of one component.
 
 ### Where this fits in the Ethics, Safety & Alignment chapter
 
@@ -89,14 +89,14 @@ Q: What does (epsilon, delta)-differential privacy guarantee for a randomized al
 A: For any two datasets differing in one example and any event S, P(M(D) in S) <= e^epsilon * P(M(D') in S) + delta, so any single individual's contribution cannot be reliably inferred.
 Q: Which is NOT a step of DP-SGD as described by Abadi et al. 2016?
 A: Re-randomize the model's tokenizer between steps.
-Q: Why is LoRA + DP-SGD the common 2025 configuration?
+Q: Why is LoRA + DP-SGD a common configuration?
 A: Full DP-SGD on a frontier model is prohibitive; LoRA limits gradient updates to a small adapter, reducing per-example gradient storage while still providing DP guarantees on the adapter.
-Q: How did the March 2025 audit (arXiv:2503.06808) resolve the canary-MIA vs training-data-extraction tension?
-A: It showed they measure different things: MIA on inserted canaries under-reports memorization because canaries are not optimized to be the 'most extractable' examples that actually matter for privacy.
+Q: How did the March 2025 audit (arXiv:2503.06808) resolve the MIA vs training-data-extraction tension?
+A: It showed they measure different things: MIA with basic canaries under-reports leakage because those canaries are not designed to be easy to detect; stronger canaries give a nontrivial empirical audit (ε ≈ 1 against a theoretical ε = 4).
 Q: What does PMixED (arXiv:2403.15638) provide as an alternative to DP training?
-A: Inference-time differential privacy via a mixture of experts on next-token distributions, with aggregation noise; avoids DP training entirely.
-Q: What is the Differential Privacy Reversal via LLM Feedback attack?
-A: Using a DP-trained model's confidence scores as an oracle to re-identify individuals, even when outputs do not leak directly.
+A: Inference-time differential privacy by mixing an ensemble's next-token distributions around a public model and sampling; avoids DP training entirely.
+Q: Why can exposed confidence scores leak membership even when one model was trained with DP?
+A: DP survives post-processing only for outputs derived from the DP mechanism; scores from non-private components (another fine-tune, a reranker, retrieval over raw data) can still reveal training membership, as in Shokri et al.'s confidence-vector MIA.
 ```
 
 ===DEEPER===
@@ -106,11 +106,11 @@ A: Using a DP-trained model's confidence scores as an oracle to re-identify indi
 
 2. Implement a canary insertion and a log-loss test. Measure detection rate before and after DP-SGD at $\sigma = 1.0$.
 
-3. Read Nasr et al. 2025 on training-data extraction. Why does extraction success not collapse under moderate ε? What does this imply about MIA-as-evaluation?
+3. Read Nasr et al. (ICLR 2025) on training-data extraction. Why does extraction success not collapse under moderate ε? What does this imply about MIA-as-evaluation?
 
 4. Design a deployment using PMixED (arXiv:2403.15638) that operates entirely at inference time. What is the threat model that PMixED addresses that DP-SGD does not?
 
-5. Sketch the DP Reversal via LLM Feedback attack. Design a countermeasure that limits confidence-score leakage and estimate its deployment cost.
+5. Sketch a confidence-score membership attack against a pipeline where only one component is DP-trained. Design a countermeasure that limits confidence-score leakage and estimate its deployment cost.
 
 ## Key Terms
 
@@ -118,16 +118,18 @@ A: Using a DP-trained model's confidence scores as an oracle to re-identify indi
 |------|-----------------|------------------------|
 | DP | "(ε, δ)-differential privacy" | Formal privacy: output distribution close under neighbouring-dataset change |
 | DP-SGD | "noise-injected SGD" | Gradient clipping + Gaussian noise addition; standard DP training |
-| LoRA + DP-SGD | "efficient private fine-tune" | DP-SGD on low-rank adapters; standard 2025 configuration |
+| LoRA + DP-SGD | "efficient private fine-tune" | DP-SGD on low-rank adapters; a common configuration |
 | MIA | "membership inference" | Attack that determines whether an example was in training data |
 | Canary | "inserted watermark example" | Unique training example used to measure DP leakage |
-| PMixED | "private inference mixture" | Inference-time DP via mixture-of-experts on next-token distributions |
-| DP Reversal | "confidence leakage attack" | Attack that uses a model's confidence as an oracle for re-identification |
+| PMixED | "private inference mixture" | Inference-time DP by mixing an ensemble's next-token distributions |
+| Confidence-score MIA | "confidence leakage attack" | Membership attack that reads a model's confidence scores (Shokri et al. 2017) |
 
 ## Further Reading
 
 - [Abadi et al. — DP-SGD (arXiv:1607.00133)](https://arxiv.org/abs/1607.00133) — the standard DP training algorithm
 - [Carlini et al. — Extracting Training Data (arXiv:2012.07805)](https://arxiv.org/abs/2012.07805) — the canonical extraction paper
-- [Duan et al. — Canary MIA on LLMs (arXiv:2402.07841, 2024)](https://arxiv.org/abs/2402.07841) — limited-success MIA
-- [Kowalczyk et al. — Auditing DP for LLMs (arXiv:2503.06808, March 2025)](https://arxiv.org/abs/2503.06808) — resolution of the tension
+- [Duan et al. — Do Membership Inference Attacks Work on Large Language Models? (arXiv:2402.07841, COLM 2024)](https://arxiv.org/abs/2402.07841) — limited-success MIA
+- [Nasr et al. — Scalable Extraction of Training Data from (Production) Language Models (arXiv:2311.17035)](https://arxiv.org/abs/2311.17035) — extraction at scale
+- [Panda et al. — Privacy Auditing of Large Language Models (arXiv:2503.06808, ICLR 2025)](https://arxiv.org/abs/2503.06808) — resolution of the tension
+- [Shokri et al. — Membership Inference Attacks against ML Models (arXiv:1610.05820)](https://arxiv.org/abs/1610.05820) — confidence-vector MIA
 - [PMixED (arXiv:2403.15638)](https://arxiv.org/abs/2403.15638) — inference-time private prediction

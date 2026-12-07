@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: Fairness Criteria: Group, Individual, Counterfactual
 minutes: 0
 ---
-> Three families structure the fairness literature. Group fairness: demographic parity, equalized odds, conditional use accuracy equality — equal rates across protected groups on average. Individual fairness (Dwork et al. 2012): similar individuals receive similar decisions; Lipschitz condition on the decision map. Counterfactual fairness (Kusner et al. 2017): a decision is fair to an individual if it is unchanged when sensitive attributes are counterfactually altered. 2024 theoretical result (NeurIPS 2024): there is an inherent CF-vs-accuracy trade-off; a model-agnostic method converts an optimal-but-unfair predictor into a CF one with bounded accuracy loss. Backtracking counterfactuals (arXiv:2401.13935, January 2024): new paradigm that avoids requiring interventions on legally protected attributes. Philosophical reconciliation (ICLR Blogposts 2024): with causal graphs, satisfying certain group fairness measures entails counterfactual fairness.
+> Three families structure the fairness literature. Group fairness: demographic parity, equalized odds, conditional use accuracy equality — equal rates across protected groups on average. Individual fairness (Dwork et al. 2012): similar individuals receive similar decisions; Lipschitz condition on the decision map. Counterfactual fairness (Kusner et al. 2017): a decision is fair to an individual if it is unchanged when sensitive attributes are counterfactually altered. 2024 theoretical result (Zhou et al., NeurIPS 2024): there is an inherent CF-vs-accuracy trade-off; a model-agnostic method converts an optimal-but-unfair predictor into a CF one with minimal performance loss. Backtracking counterfactuals (Bynum, Loftus, Stoyanovich, arXiv:2401.13935, January 2024): new paradigm that avoids requiring interventions on legally protected attributes. Philosophical reconciliation (ICLR Blogposts 2024): with causal graphs, satisfying certain group fairness measures entails counterfactual fairness.
 
 **Prerequisites:** [Bias and Representational Harm in LLMs](#/study/ai/scratch-18-20-bias-representational-harm), the ML Fundamentals chapter (classical ML)
 
@@ -43,17 +43,17 @@ Requires a causal DAG. The DAG is a modeling choice. Counterfactual fairness is 
 
 ### The CF-vs-accuracy trade-off
 
-NeurIPS 2024 theoretical: there is an inherent trade-off between counterfactual fairness and predictive accuracy. A model-agnostic method can convert an optimal-but-unfair predictor into a CF one, at a bounded accuracy cost. The accuracy cost depends on the magnitude of the sensitive-attribute coefficient in the optimal unfair predictor.
+Zhou et al., "Counterfactual Fairness by Combining Factual and Counterfactual Predictions" (NeurIPS 2024): there is an inherent trade-off between counterfactual fairness and predictive accuracy. A model-agnostic method can convert an optimal-but-unfair predictor into a CF one with minimal performance degradation. The paper quantifies the trade-off through the excess risk of perfect CF, which depends on the underlying causal mechanism.
 
 ### Backtracking counterfactuals
 
-arXiv:2401.13935 (January 2024). Traditional counterfactuals require interventions on the sensitive attribute — "would the decision change if this person had been a different gender." Legally, this is problematic: protected attributes cannot be intervened on in classification law.
+Bynum, Loftus, Stoyanovich, arXiv:2401.13935 (January 2024). Traditional counterfactuals require interventions on the sensitive attribute — "would the decision change if this person had been a different race." Reasoning about legal protections usually starts from such an imagined intervention, but some demographic interventions, like interventions on race, may not translate into the formalism of interventional counterfactuals.
 
-Backtracking counterfactuals flip the direction: instead of intervening on the attribute, ask what combination of the individual's actual features would have produced the counterfactual outcome. This sidesteps the legal objection.
+Backtracking counterfactuals flip the direction: hold the protected characteristics fixed and imagine alternate initial conditions, asking what would explain a counterfactual outcome for the individual as they actually are. This addresses many of the same concerns without a demographic intervention.
 
 ### Philosophical reconciliation
 
-ICLR Blogposts 2024. With a causal graph in hand, satisfying certain group-fairness measures entails counterfactual fairness. The three families are not orthogonal; they are different facets of the same underlying causal structure.
+ICLR Blogposts 2024 ("Fairness in AI: two philosophies or just one?"). With a causal graph in hand, satisfying certain group-fairness measures entails counterfactual fairness. The three families are not orthogonal; they are different facets of the same underlying causal structure.
 
 This does not resolve the impossibility theorems (unequal base rates still prevent simultaneous group fairness). But it shows the apparent opposition between "group" and "individual / counterfactual" is partially an artifact of not being explicit about the causal model.
 
@@ -82,8 +82,8 @@ Q: Dwork et al. 2012 define individual fairness via:
 A: A Lipschitz condition on the decision map relative to a task-specific similarity metric, so similar individuals get similar decisions.
 Q: Counterfactual fairness (Kusner et al. 2017) requires:
 A: A causal DAG; the decision is unchanged when the individual's sensitive attribute is counterfactually altered.
-Q: Why do backtracking counterfactuals (arXiv:2401.13935) matter for legal compliance?
-A: Instead of intervening on a protected attribute (which is legally problematic), they ask which combination of actual features would have produced the counterfactual outcome.
+Q: Why do backtracking counterfactuals (arXiv:2401.13935) matter for reasoning about legal protections?
+A: Instead of intervening on a protected attribute (which may not fit the interventional formalism), they hold the attribute fixed and ask what alternate initial conditions would explain the counterfactual outcome.
 Q: What does the ICLR Blogposts 2024 philosophical reconciliation argue?
 A: With an explicit causal graph, satisfying certain group-fairness measures entails counterfactual fairness, so the apparent opposition between families is partly an artifact of leaving the causal model implicit.
 ```
@@ -119,3 +119,5 @@ A: With an explicit causal graph, satisfying certain group-fairness measures ent
 - [Kusner, Loftus, Russell, Silva — Counterfactual Fairness (arXiv:1703.06856)](https://arxiv.org/abs/1703.06856) — counterfactual fairness
 - [Chouldechova — Fair prediction with disparate impact (arXiv:1703.00056)](https://arxiv.org/abs/1703.00056) — impossibility
 - [Backtracking Counterfactuals (arXiv:2401.13935)](https://arxiv.org/abs/2401.13935) — new paradigm for protected-attribute interventions
+- [Zhou et al. — Counterfactual Fairness by Combining Factual and Counterfactual Predictions (NeurIPS 2024)](https://proceedings.neurips.cc/paper_files/paper/2024/hash/558da25ef295121e2d79209a95e45436-Abstract-Conference.html) — CF-accuracy trade-off
+- [ICLR Blogposts 2024 — Fairness in AI: two philosophies or just one?](https://iclr-blogposts.github.io/2024/blog/fairness-ai-two-phil-or-just-one/) — reconciliation

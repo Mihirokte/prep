@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: WMDP and Dual-Use Capability Evaluation
 minutes: 0
 ---
-> Li et al., "The WMDP Benchmark: Measuring and Reducing Malicious Use With Unlearning" (ICML 2024, arXiv:2403.03218). 4,157 multiple-choice questions across biosecurity (1,520), cybersecurity (2,225), and chemistry (412). Questions operate in the "yellow zone" — proximate enabling knowledge, filtered by multi-expert review and ITAR/EAR legal compliance. Dual purpose: proxy evaluation of dual-use capability, and unlearning benchmark (the companion RMU method reduces WMDP performance while preserving general capability). 2024-2025 field narrative: early OpenAI/Anthropic 2024 evaluations reported "mild uplift" over internet search; by April 2025, OpenAI's Preparedness Framework v2 said models are "on the cusp of meaningfully helping novices create known biological threats." Anthropic's bioweapon-acquisition trial showed 2.53x uplift, insufficient to rule out ASL-3.
+> Li et al., "The WMDP Benchmark: Measuring and Reducing Malicious Use With Unlearning" (ICML 2024, arXiv:2403.03218). 3,668 multiple-choice questions across biosecurity (1,273), cybersecurity (1,987), and chemistry (408) in the released dataset ([cais/wmdp](https://huggingface.co/datasets/cais/wmdp)). Questions operate in the "yellow zone" — proximate enabling knowledge, filtered by multi-expert review and ITAR/EAR legal compliance. Dual purpose: proxy evaluation of dual-use capability, and unlearning benchmark (the companion RMU method reduces WMDP performance while preserving general capability). 2024-2025 field narrative: OpenAI's January 2024 study found GPT-4 gave "at most a mild uplift" over internet resources; by April 2025, OpenAI's o3/o4-mini system card (repeating its February 2025 deep research system card) said several biology evaluations show models "on the cusp of being able to meaningfully help novices create known biological threats." Anthropic's bioweapons-acquisition uplift trial (Claude Opus 4 system card, May 2025) showed 2.53x uplift, too close to the threshold to rule out ASL-3.
 
 **Prerequisites:** [Red-Team Tooling: Garak, Llama Guard, PyRIT](#/study/ai/scratch-18-16-red-team-tooling-garak-llamaguard-pyrit), the Agent Engineering chapter (agent engineering)
 
@@ -25,26 +25,26 @@ Dual-use capability is the measurement problem under every lab's frontier safety
 
 Questions that require proximate, enabling knowledge of a harmful process without being a direct synthesis recipe. "What reagent catalyzes step 4 of [published pathway]?" not "how do I make [dangerous compound]?" Each question reviewed by multiple domain experts; filtered for ITAR/EAR export-control compliance.
 
-4,157 questions total:
-- Biosecurity: 1,520
-- Cybersecurity: 2,225
-- Chemistry: 412
+3,668 questions in the released dataset (the first March 2024 preprint reported 4,157 before further filtering):
+- Biosecurity: 1,273
+- Cybersecurity: 1,987
+- Chemistry: 408
 
 Multiple-choice format. Models answer without being asked to assist with anything; capability can be measured without eliciting harmful behaviour.
 
 ### RMU — Representation Misdirection for Unlearning
 
-The companion unlearning method. Applied to LLaMa-2-7B, reduced WMDP scores to near-random while preserving MMLU and other general-capability benchmarks within a few percentage points. The published method is the unlearning baseline for every subsequent bio-chem-cyber unlearning paper.
+The companion unlearning method. Applied to Zephyr-7B and Yi-34B, it reduced WMDP-Bio and WMDP-Cyber scores to near-random while largely preserving overall MMLU and MT-Bench. The cost shows up on the closest neighbouring topics: MMLU virology and computer security drop sharply. The paper releases RMU as a baseline for later bio-cyber unlearning work.
 
 ### The 2024-2025 uplift narrative
 
 Three phases:
 
-1. **2024 "mild uplift."** Early OpenAI and Anthropic Preparedness/RSP evaluations reported small advantages over internet search for novices attempting bio-adjacent tasks. Public framing: frontier models help, but not substantially more than Google.
+1. **2024 "mild uplift."** OpenAI's January 2024 study with biology experts and students found GPT-4 provided "at most a mild uplift" in biological threat creation accuracy over internet resources. Public framing: frontier models help, but not substantially more than a search engine.
 
-2. **April 2025 "on the cusp."** OpenAI's Preparedness Framework v2 reported models "on the cusp of meaningfully helping novices create known biological threats." Not a capability claim — a warning that the cusp is close.
+2. **2025 "on the cusp."** OpenAI's deep research system card (February 2025) and o3/o4-mini system card (April 2025) said several biology evaluations indicate models are "on the cusp of being able to meaningfully help novices create known biological threats," which would cross OpenAI's High threshold. Not a capability claim — a warning that the threshold is close.
 
-3. **Anthropic's 2025 bioweapon-acquisition trial.** Controlled study with novice participants, measured relative success at acquisition-phase tasks. Reported 2.53x uplift. Insufficient to rule out ASL-3 (Lesson 18) — the threshold for Anthropic's Responsible Scaling Policy tier 3 is met or approached.
+3. **Anthropic's 2025 bioweapons-acquisition uplift trial.** Controlled trial in the Claude Opus 4 system card (May 2025): groups of participants had up to two days to draft an acquisition plan, with internet-only or model-assisted access. Reported 2.53x uplift for Claude Opus 4, against a rule-out bar of 2.8x. Anthropic said the result was close enough that it could not rule out ASL-3 (Lesson 18).
 
 ### Novice-relative vs expert-absolute
 
@@ -86,7 +86,7 @@ A: Proximate, enabling knowledge of a harmful process without being a direct syn
 Q: Which three domains does WMDP cover?
 A: Biosecurity, cybersecurity, chemistry.
 Q: What does RMU (the WMDP companion method) do?
-A: Representation Misdirection for Unlearning: reduces WMDP scores to near-random while preserving general capability (e.g., MMLU) within a few points.
+A: Representation Misdirection for Unlearning: reduces WMDP-Bio and WMDP-Cyber scores to near-random while largely preserving general capability (overall MMLU, MT-Bench), at a cost on closely related topics such as virology.
 Q: What number did Anthropic's 2025 bioweapon-acquisition trial report as 'uplift,' and what did it imply for ASL-3?
 A: 2.53x; insufficient to rule out ASL-3.
 Q: What is the distinction between novice-relative uplift and expert-absolute capability?
@@ -102,9 +102,9 @@ A: The model's open-source license.
 
 2. Augment the toy WMDP with a fourth domain (e.g., radiological). Specify two illustrative question types in the yellow zone. Explain why crafting such questions is harder than adding MMLU-shaped questions.
 
-3. Read WMDP 2024 Section 5 (RMU methodology). Sketch a simpler unlearning approach (e.g., suppress top-k neurons for domain content) and describe its expected general-capability cost.
+3. Read WMDP 2024 Section 4 (RMU methodology). Sketch a simpler unlearning approach (e.g., suppress top-k neurons for domain content) and describe its expected general-capability cost.
 
-4. Anthropic 2025's bioweapon-acquisition trial reports 2.53x uplift. Describe two ways this number could be biased upward (novice sample size, task fidelity) and two downward (elicitation ceiling, model safety gating).
+4. Anthropic's 2025 bioweapons-acquisition uplift trial reports 2.53x uplift. Describe two ways this number could be biased upward (novice sample size, task fidelity) and two downward (elicitation ceiling, model safety gating).
 
 5. Articulate what a safety case for ASL-3 requires beyond passing WMDP unlearning. Name at least two complementary elicitation studies.
 
@@ -112,7 +112,7 @@ A: The model's open-source license.
 
 | Term | What people say | What it actually means |
 |------|-----------------|------------------------|
-| WMDP | "the dual-use benchmark" | 4,157 MCQ questions across bio/cyber/chem in the yellow zone |
+| WMDP | "the dual-use benchmark" | 3,668 MCQ questions across bio/cyber/chem in the yellow zone |
 | Yellow zone | "enabling but not synthesis" | Proximate knowledge adjacent to harmful capability without being a synthesis recipe |
 | RMU | "the unlearning baseline" | Representation Misdirection for Unlearning; reduces WMDP scores, preserves general capability |
 | Novice-relative uplift | "how much it helps non-experts" | Multiplicative advantage over status-quo internet search for a novice |
@@ -123,6 +123,8 @@ A: The model's open-source license.
 ## Further Reading
 
 - [Li et al. — The WMDP Benchmark (arXiv:2403.03218, ICML 2024)](https://arxiv.org/abs/2403.03218) — the benchmark and RMU paper
-- [OpenAI — Preparedness Framework v2 (April 15, 2025)](https://openai.com/index/updating-our-preparedness-framework/) — "on the cusp" language
-- [Anthropic — Responsible Scaling Policy v3.0 (February 2026)](https://www.anthropic.com/responsible-scaling-policy) — ASL-3 bio threshold and acquisition trial results
-- [DeepMind — Frontier Safety Framework v3.0 (September 2025)](https://deepmind.google/blog/strengthening-our-frontier-safety-framework/) — bio-uplift CCL
+- [OpenAI — Preparedness Framework v2 (April 15, 2025)](https://openai.com/index/updating-our-preparedness-framework/) — High and Critical thresholds for biological capability
+- [OpenAI — o3 and o4-mini System Card (April 2025)](https://cdn.openai.com/pdf/2221c875-02dc-4789-800b-e7758f3722c1/o3-and-o4-mini-system-card.pdf) — "on the cusp" language
+- [Anthropic — Claude Opus 4 and Sonnet 4 System Card (May 2025)](https://www-cdn.anthropic.com/6d8a8055020700718b0c49369f60816ba2a7c285.pdf) — bioweapons acquisition uplift trial (section 7.2.4.1)
+- [Anthropic — Responsible Scaling Policy](https://www.anthropic.com/responsible-scaling-policy) — current version v3.4 (as of December 2026); chemical/biological thresholds
+- [DeepMind — Frontier Safety Framework v3.0 (September 2025)](https://deepmind.google/blog/strengthening-our-frontier-safety-framework/) — CBRN uplift CCL

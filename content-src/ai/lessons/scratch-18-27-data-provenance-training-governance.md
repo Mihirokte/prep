@@ -4,7 +4,7 @@ chapter: ai-ethics-safety-alignment
 title: Data Provenance and Training-Data Governance
 minutes: 0
 ---
-> EU AI Act requires machine-readable opt-out standards for GPAI by August 2025 (via EU Copyright Directive TDM exception). California AB 2013 (signed 2024) — Generative AI training-data transparency requires developers to publish a summary of datasets with 12 mandated fields. 2025 DPA alignment on legitimate interest: Irish DPC (21 May 2025) accepts Meta's LLM training on first-party public EU/EEA adult content with safeguards after EDPB opinion; Cologne Higher Regional Court (23 May 2025) dismisses injunction; Hamburg DPA drops urgency; UK ICO (23 September 2025) issues a positive regulatory response to LinkedIn's AI-training safeguards (transparency, simplified opt-out, extended objection windows) and continues monitoring — not a formal clearance. Brazilian ANPD (2 July 2024) suspended Meta's processing over insufficient information transparency; the preventive measure was lifted on 30 August 2024 after Meta submitted a compliance plan. Key irreversibility problem: cookie-consent frameworks are designed for real-time, reversible tracking; once data is in model weights, surgical erasure is impossible — no practical GDPR right-to-erasure for trained neural networks. Compliance window is at collection time. Data Provenance Initiative (dataprovenance.org, Longpre, Mahari, Lee et al., "Consent in Crisis", July 2024): large-scale audit shows rapid decline of the AI data commons as publishers add robots.txt restrictions.
+> From August 2025 the EU AI Act requires GPAI providers to have a copyright policy that identifies and respects rights reservations (opt-outs) under the EU Copyright Directive's TDM exception; the GPAI Code of Practice names robots.txt and other machine-readable protocols. California AB 2013 (signed 2024) — Generative AI training-data transparency requires developers to publish a summary of datasets with 12 mandated fields. 2025 DPA alignment on legitimate interest: Irish DPC (21 May 2025) lets Meta's LLM training on public EU/EEA adult content proceed after Meta adopted DPC-recommended safeguards following the December 2024 EDPB opinion; Cologne Higher Regional Court (23 May 2025) dismisses injunction; Hamburg DPA drops urgency; UK ICO (23 September 2025) issues a positive regulatory response to LinkedIn's AI-training safeguards (transparency, simplified opt-out, extended objection windows) and continues monitoring — not a formal clearance. Brazilian ANPD (2 July 2024) suspended Meta's processing over insufficient information transparency; the preventive measure was lifted on 30 August 2024 after Meta submitted a compliance plan. Key irreversibility problem: cookie-consent frameworks are designed for real-time, reversible tracking; once data is in model weights, surgical erasure is impossible — no practical GDPR right-to-erasure for trained neural networks. Compliance window is at collection time. Data Provenance Initiative (dataprovenance.org, Longpre, Mahari, Lee et al., "Consent in Crisis", July 2024): audit of 14,000 web domains shows rapid decline of the AI data commons as publishers add robots.txt and terms-of-service restrictions.
 
 **Prerequisites:** [Regulatory Frameworks: EU, US, UK, Korea](#/study/ai/scratch-18-24-regulatory-frameworks-eu-us-uk-korea), [Model, System, and Dataset Cards](#/study/ai/scratch-18-26-model-system-dataset-cards)
 
@@ -41,11 +41,11 @@ Item 12 (synthetic data) is new relative to Gebru et al. 2018 datasheets. Item 7
 
 ### EU AI Act ([Regulatory Frameworks: EU, US, UK, Korea](#/study/ai/scratch-18-24-regulatory-frameworks-eu-us-uk-korea)) and TDM opt-out
 
-EU Copyright Directive text-and-data-mining exception allows training on publicly available content unless the rightholder opts out. EU AI Act GPAI Code of Practice Copyright chapter requires GPAI providers to respect machine-readable opt-out signals (robots.txt, C2PA "No AI Training" claim, etc.).
+EU Copyright Directive text-and-data-mining exception allows training on lawfully accessible content unless the rightholder reserves rights (opts out). Article 53 of the EU AI Act requires GPAI providers to put in place a copyright policy that respects these reservations. The GPAI Code of Practice Copyright chapter commits signatories to follow robots.txt (IETF RFC 9309) when crawling and to comply with other appropriate machine-readable protocols, such as asset-based or location-based metadata.
 
 ### 2025 DPA convergence on legitimate interest
 
-Irish DPC (21 May 2025): Meta's plan to train on first-party public EU/EEA adult-user content accepted with safeguards after EDPB opinion. Cologne Higher Regional Court (23 May 2025) dismisses injunction against Meta: opt-out is sufficient. Hamburg DPA drops urgency procedure for EU-wide consistency. UK ICO (23 September 2025) issued a positive regulatory response — not a formal clearance — to LinkedIn's resumption of AI training with similar safeguards and ongoing monitoring.
+Irish DPC (21 May 2025): after the December 2024 EDPB opinion, Meta's plan to train on public content of EU/EEA adult users went ahead from 27 May 2025 once Meta adopted DPC recommendations (updated notices, an easier objection form, longer notice, de-identification and output filters). The DPC kept monitoring and required a follow-up report by October 2025. Cologne Higher Regional Court (23 May 2025) dismisses injunction against Meta: opt-out is sufficient. Hamburg DPA drops urgency procedure for EU-wide consistency. UK ICO (23 September 2025) issued a positive regulatory response — not a formal clearance — to LinkedIn's resumption of AI training with similar safeguards and ongoing monitoring.
 
 Convergent principle: legitimate interest can justify training on publicly available first-party content with opt-out. Consent is not required.
 
@@ -66,7 +66,7 @@ None fully solve the problem. The compliance window is at collection time.
 
 ### Data Provenance Initiative
 
-dataprovenance.org. Longpre, Mahari, Lee et al. "Consent in Crisis" (July 2024): large-scale audit of AI training data commons. Finding: publishers are adding robots.txt restrictions at an accelerating rate. The openly-trainable-upon commons is contracting rapidly. 2023 -> 2024 saw about 25% of the top training sources add some restriction. Implication: future training-data availability depends on new acquisition paradigms (licensing, synthetic generation, incentivized participation).
+dataprovenance.org. Longpre, Mahari, Lee et al. "Consent in Crisis" (July 2024): longitudinal audit of 14,000 web domains behind C4, RefinedWeb and Dolma. Finding: publishers are adding robots.txt restrictions at an accelerating rate. The openly-trainable-upon commons is contracting rapidly. In one year (2023 -> 2024), restrictions made about 5% of all C4 tokens, and 28%+ of the most actively maintained, critical C4 sources, fully restricted; counting terms-of-service restrictions, 45% of C4 is restricted. Implication: future training-data availability depends on new acquisition paradigms (licensing, synthetic generation, incentivized participation).
 
 ### Where this fits in the Ethics, Safety & Alignment chapter
 
@@ -96,7 +96,7 @@ A: Legitimate interest can justify training on publicly available first-party co
 Q: Which of these is NOT a partial remediation for the irreversibility problem listed in the lesson?
 A: GDPR-mandated automatic weight deletion.
 Q: What does the Data Provenance Initiative's 'Consent in Crisis' (July 2024) find?
-A: Publishers are adding robots.txt restrictions at an accelerating rate; the openly-trainable-upon commons is contracting rapidly, with around 25% of top training sources adding restrictions 2023 to 2024.
+A: Publishers are adding robots.txt restrictions at an accelerating rate; the openly-trainable-upon commons is contracting rapidly, with 28%+ of the most critical C4 sources fully restricted after one year (2023 to 2024).
 ```
 
 ===DEEPER===
@@ -104,7 +104,7 @@ A: Publishers are adding robots.txt restrictions at an accelerating rate; the op
 
 1. Run `code/main.py`. Produce a 12-field summary for a toy dataset and identify which fields are under-specified.
 
-2. The EU Copyright Directive TDM opt-out is machine-readable. Propose a standard format for the opt-out signal and compare it to robots.txt and C2PA "No AI Training."
+2. The EU Copyright Directive TDM opt-out is machine-readable. Propose a standard format for the opt-out signal and compare it to robots.txt and asset-level metadata that carries a TDM reservation.
 
 3. Read the Data Provenance Initiative's "Consent in Crisis" (July 2024). Describe the three fastest-restricting content categories and argue one economic consequence.
 
@@ -119,7 +119,7 @@ A: Publishers are adding robots.txt restrictions at an accelerating rate; the op
 | AB 2013 | "the California law" | Generative AI training-data transparency; 12 mandated fields |
 | TDM exception | "text-and-data-mining" | EU Copyright Directive training-data exception with opt-out |
 | Legitimate interest | "the EU basis" | GDPR Article 6 basis that may justify training on public content |
-| Opt-out signal | "machine-readable no-train" | robots.txt, C2PA "No AI Training," TDM.Reservation |
+| Opt-out signal | "machine-readable no-train" | robots.txt, asset- or location-based TDM reservation metadata |
 | Irreversibility | "cannot un-train" | Data in model weights is not surgically removable |
 | Unlearning | "approximate removal" | Post-training interventions to reduce model dependence on specific data |
 | Consent in Crisis | "the DPI audit" | July 2024 finding of accelerating robots.txt restrictions |
@@ -128,5 +128,7 @@ A: Publishers are adding robots.txt restrictions at an accelerating rate; the op
 
 - [California AB 2013](https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB2013) — Generative AI training-data transparency law
 - [EU AI Act + GPAI Code of Practice (Lesson 24)](https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai) — Copyright chapter
-- [Longpre, Mahari, Lee et al. — Consent in Crisis (dataprovenance.org, July 2024)](https://www.dataprovenance.org/consent-in-crisis-paper) — DPI audit
+- [Longpre, Mahari, Lee et al. — Consent in Crisis (arXiv:2407.14933, July 2024)](https://arxiv.org/abs/2407.14933) — DPI audit
+- [Irish DPC — Statement on Meta AI (21 May 2025)](https://dataprotection.ie/en/news-media/latest-news/dpc-statement-meta-ai) — safeguards required before training
+- [ICO — Statement on LinkedIn AI data policy (updated 23 September 2025)](https://ico.org.uk/about-the-ico/media-centre/news-and-blogs/2024/09/our-statement-on-changes-to-linkedin-ai-data-policy/) — positive response, continued monitoring
 - [IAPP — EU Digital Omnibus GDPR amendments (2025)](https://iapp.org/news/a/eu-digital-omnibus-amendments-to-gdpr-to-facilitate-ai-training-miss-the-mark) — regulatory context
