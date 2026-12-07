@@ -54,9 +54,28 @@ Current seed totals (revision 10): 6 courses, 46 chapters, 562 lessons, 254 dril
 - `verify:app` includes 25 phone checks; screenshots are `verify-report/phone-*.png`.
 - Not yet covered: a real iPhone pass over Tailscale (touch targets are checked from the stylesheet only; the verifier cannot emulate a coarse pointer); text selection and long-press behaviour on iOS.
 
+## AI fact-check, second pass (done 2026-12-08)
+
+- Same method as Task 5: every claim about a product, version, API, model, price, date, benchmark or attributed statistic was checked against its primary source (spec, official docs, release notes, paper). Wrong or stale claims were fixed; time-sensitive ones carry "as of <Month Year>" with a source link; claims with no findable source were deleted. Teaching and the static-diagram rule were kept. 15 parallel reviewers, each owning whole lesson files.
+- Counts (claims checked / fixed or dated / removed):
+
+  | Chapter | Lessons edited | Checked | Changed | Removed | Commit | Seed |
+  |---|---|---|---|---|---|---|
+  | Tools & Protocols | 24 of 27 | 506 | 87 | 18 | 515e19b | 12 |
+  | Agent Engineering | 37 of 46 | 516 | 213 | 21 | 9b01163 | 13 |
+  | Multi-Agent & Swarms | 21 of 21 | 343 | 188 | 33 | 39baf0a | 14 |
+  | Ethics, Safety & Alignment | 26 of 26 | 481 | 292 | 41 | 6a5e709 | 15 |
+  | Capstone Projects | 35 of 49 | 483 | 228 | 30 | 82ff7c1 | 16 |
+  | Total | 143 of 169 | 2,329 | 1,008 | 143 | | |
+
+- Recurring fixes: MCP lessons now follow the 2026-07-28 revision; AutoGen is archived and Microsoft Agent Framework is 1.0 (April 2026); the OpenAI Assistants API shut down on 2026-08-26; nonexistent model names ("Claude Sonnet 4.7", "GPT-5.4-Codex") and retired Gemini 2.5 models replaced; Cursor is now Grok Build (2026-11-30); Perspective API ends after 2026-12-31; EU AI Act dates follow the Digital Omnibus; wrong paper DOIs, authors and reported numbers corrected (MAST, Mem0, Reflexion, WMDP, Du et al.).
+- Left for a content review (not product claims): the "checkpoint before write" reasoning in `scratch-19-42` is muddled; some lesson text and its upstream lab code disagree (`scratch-13-28` nested `x-mcp-header`, `scratch-13-20` legacy GenAI events, `scratch-19-63` BLEU smoothing docstring); a few section headers miscount their lists (`scratch-14-34`, `scratch-14-36`). The `docker run` flags in `scratch-13-26` were not checked against Docker's docs.
+- Not yet checked: Math Foundations, ML Fundamentals and Deep Learning Core (low risk), and the other imported chapters (Setup & Tooling, Computer Vision, NLP, Speech & Audio, Transformers, Generative AI, Reinforcement Learning, LLMs from Scratch, Multimodal AI, Autonomous Systems). Of those, Autonomous Systems, Multimodal AI and Setup & Tooling name the most products and versions and should go first.
+- The "as of" marks age. Re-check them when a seed revision is cut after mid-2027.
+
 ## Next tasks, in order
 
-1. Fact-check the other imported AI chapters, same method: Tools & Protocols, Agent Engineering, Multi-Agent, Ethics & Safety, Capstone Projects are the most likely to contain stale product names and versions. Math, ML and Deep Learning Core are low risk.
+1. Fact-check the remaining imported AI chapters, same method: Autonomous Systems, Multimodal AI and Setup & Tooling first (most product names), then the rest; Math, ML and Deep Learning Core last (low risk).
 2. Fill the 123 imported lessons that have no questions (they generate on demand today).
 3. Rebalance option lengths in the ~40 checks the build warns about.
 4. Continue expanding operations and security only where the SDE-2 curriculum audit shows a concrete gap; keep lessons concise and scenario-driven.
