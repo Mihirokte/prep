@@ -46,7 +46,8 @@ const check = (name: string, ok: boolean, detail = '') => results.push([name, ok
 const tmp = mkdtempSync(path.join(os.tmpdir(), 'prep-jobs-'))
 
 /** Text files under `roots` (relative to the project) whose contents include `needle`. */
-function sourceFilesContaining(needle: string, roots: string[]): string[] {
+function sourceFilesContaining(needle: string | RegExp, roots: string[]): string[] {
+  const has = (body: string) => (typeof needle === 'string' ? body.includes(needle) : needle.test(body))
   const project = process.cwd() // npm runs scripts from the project root
   const text = /\.(ts|tsx|mjs|cjs|js|json|md|css|html|py|sh)$/
   const out: string[] = []
@@ -55,7 +56,7 @@ function sourceFilesContaining(needle: string, roots: string[]): string[] {
     if (!st) return
     if (st.isDirectory()) {
       for (const name of readdirSync(p)) if (name !== 'node_modules' && name !== '__pycache__') walk(path.join(p, name))
-    } else if (text.test(p) && readFileSync(p, 'utf8').includes(needle)) out.push(path.relative(project, p))
+    } else if (text.test(p) && has(readFileSync(p, 'utf8'))) out.push(path.relative(project, p))
   }
   for (const r of roots) walk(path.join(project, r))
   return out
@@ -340,6 +341,11 @@ check('the default repo path is built from the home folder', otherDefault === pa
 const me = os.homedir()
 const leaks = me.length > 6 ? sourceFilesContaining(me, ['src', 'scripts', 'docs', 'README.md']) : []
 check('no source, script or doc embeds this machine\'s home folder', leaks.length === 0, leaks.join(', '))
+// The repo is public: no individual's mailbox, ours or a third party's copied
+// from a source snapshot. Role addresses (security@vendor) and example domains stay.
+const PERSONAL_MAIL = /[\w.%+-]+@(gmail|googlemail|qq|aliyun|163|126|outlook|hotmail|live|yahoo|icloud|me|proton|protonmail|yandex|gmx|mail)\.(com|cn|ru|me|net|org)\b/i
+const mailboxes = sourceFilesContaining(PERSONAL_MAIL, ['src', 'scripts', 'docs', 'content-src', 'README.md'])
+check('no source, script, doc or lesson carries a personal email address', mailboxes.length === 0, mailboxes.join(', '))
 writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ jobs: { repoPath: '~/somewhere' } }))
 check('repo path comes from settings.json jobs.repoPath', svc.repoPath() === path.join(os.homedir(), 'somewhere'))
 svc.dispose()

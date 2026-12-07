@@ -150,12 +150,10 @@ AWiki is an open-source implementation of agent identity and messaging based on 
 
 We have established an ANP open-source technical community to advance ANP development through an open-source community approach. We sincerely invite you to join our community.
 
-- Email: chgaowei@gmail.com
-- Additional contact emails: zynetzy1@aliyun.com, 2764433097@qq.com
+- Email and WeChat contacts: removed from this snapshot; see the official website or GitHub below.
 - Discord: [https://discord.gg/sFjBKTY7sB](https://discord.gg/sFjBKTY7sB)
 - Official website: [https://agent-network-protocol.com/](https://agent-network-protocol.com/)
 - GitHub: [https://github.com/agent-network-protocol/AgentNetworkProtocol](https://github.com/agent-network-protocol/AgentNetworkProtocol)
-- WeChat: flow10240
 
 ## Contributing
 
