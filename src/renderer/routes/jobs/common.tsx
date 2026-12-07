@@ -31,14 +31,32 @@ export function Status({ status }: { status: string }) {
   return <StatusChip tone={statusTone(status)}>{words(status)}</StatusChip>
 }
 
-export function FitScore({ score }: { score: number | null }) {
-  if (score === null) return <span className="label num">no fit score</span>
+/** A 0..1 score as two decimals, with its strength in words for screen readers.
+ *  `kind` names what was scored: the prompt match or the profile fit. */
+export function Score({ score, kind = 'fit' }: { score: number | null; kind?: 'match' | 'fit' }) {
+  if (score === null) return <span className="label num">no {kind} score</span>
   const word = score >= 0.75 ? 'strong' : score >= 0.5 ? 'fair' : 'weak'
   return (
-    <span className="num whitespace-nowrap text-ink" title={`fit ${word}`}>
+    <span className="num whitespace-nowrap text-ink" title={`${kind} ${word}`}>
       {score.toFixed(2)}
-      <span className="sr-only"> fit, {word}</span>
+      <span className="sr-only">
+        {' '}
+        {kind}, {word}
+      </span>
     </span>
+  )
+}
+
+/** The head of a company block in any job listing: name, facts, and a right-hand summary. */
+export function CompanyHead({ name, facts, end }: { name: string; facts: string[]; end?: ReactNode }) {
+  return (
+    <div className="flex items-start gap-3 border-b border-hair bg-sunken px-4 py-2.5">
+      <div className="min-w-0 flex-1">
+        <h3 className="truncate text-[14px] leading-5 font-semibold text-ink">{name}</h3>
+        {facts.length > 0 && <p className="caption mt-0.5 truncate">{facts.join(' · ')}</p>}
+      </div>
+      {end && <div className="flex shrink-0 items-center gap-3 pt-px">{end}</div>}
+    </div>
   )
 }
 

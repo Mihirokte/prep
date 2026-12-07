@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { Journey, OpportunityDetail, RevealRef, RevealResult, RunDetail, RunState, SnapshotResult } from '../../shared/jobs'
+import type { Journey, OpportunityDetail, PromptSaveResult, RevealRef, RevealResult, RunDetail, RunState, SnapshotResult } from '../../shared/jobs'
 import { checkedLink } from '../../shared/jobsLinks'
 import { isMissing } from '../fsutil'
 import { type JobsDb, MissingDatabase, withDb } from './db'
 import { dbFile, defaultRepo, expandTilde, jobsHome, logsDir, rawDir, rawFile, revealRoots, revealTarget } from './paths'
+import { setPrompt } from './prompt'
 import { RunManager } from './runner'
 import { watchDatabase } from './watch'
 
@@ -16,7 +17,7 @@ export interface JobsDeps {
   send(channel: 'jobs:changed' | 'jobs:run', payload?: RunState): void
   openExternal(link: string): Promise<void>
   showItemInFolder(file: string): void
-  /** Prep's settings.json, read for jobs.repoPath on every Run now. */
+  /** Career's settings.json, read for jobs.repoPath on every Run now and save. */
   settingsFile(): string
   env?: NodeJS.ProcessEnv
 }
@@ -25,6 +26,7 @@ export class JobsService {
   private readonly deps: JobsDeps
   private readonly runs: RunManager
   private watched: { home: string; stop: () => void } | null = null
+  private saving = false
 
   constructor(deps: JobsDeps) {
     this.deps = deps
@@ -91,6 +93,23 @@ export class JobsService {
 
   cancel(): void {
     this.runs.cancel()
+  }
+
+  // ---- the prompt ----
+
+  /** Save the prompt through the engine CLI; then, when asked, start a run on it.
+   *  One save at a time. */
+  async savePrompt(text: unknown, andRun: boolean): Promise<PromptSaveResult> {
+    if (this.saving) return { ok: false, error: 'A save is already in progress.' }
+    this.saving = true
+    try {
+      const saved = await setPrompt({ repo: this.repoPath(), home: this.home() }, text)
+      if (!saved.ok) return saved
+      this.deps.send('jobs:changed')
+      return { ...saved, run: andRun ? this.runNow() : null }
+    } finally {
+      this.saving = false
+    }
   }
 
   /** settings.json `jobs.repoPath`, else the default checkout. */

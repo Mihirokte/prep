@@ -85,6 +85,7 @@ const jobs: import('../shared/jobs').JobsApi = {
   opportunity: (id) => ipcRenderer.invoke('jobs:opportunity', id),
   runState: () => ipcRenderer.invoke('jobs:run-state'),
   runNow: () => ipcRenderer.invoke('jobs:run'),
+  savePrompt: (text, andRun) => ipcRenderer.invoke('jobs:prompt-save', text, andRun),
   cancel: () => ipcRenderer.invoke('jobs:cancel'),
   open: (link) => ipcRenderer.invoke('jobs:open', link),
   reveal: (ref) => ipcRenderer.invoke('jobs:reveal', ref),

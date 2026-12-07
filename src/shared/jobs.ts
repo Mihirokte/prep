@@ -9,6 +9,44 @@ export interface Run {
   finishedAt: string | null
   status: string
   summaryJson: string
+  /** The prompt the run used (runs.prompt_id, migration 002); null before it. */
+  promptId: number | null
+}
+
+/** One saved version of the search prompt (the prompts table, migration 002). */
+export interface PromptVersion {
+  id: number
+  version: number
+  text: string
+  /** The engine's structured reading: include, exclude, roles, locations, company_kinds, seniority. */
+  queryJson: string
+  createdAt: string
+  active: boolean
+  /** prompt_matches rows for this prompt. */
+  matches: number
+  /** started_at of the newest run that used this prompt. */
+  lastRunAt: string | null
+}
+
+/** One role scored against one prompt (prompt_matches). */
+export interface PromptMatch {
+  promptId: number
+  opportunityId: string
+  /** 0..1, what the prompt view ranks by. */
+  score: number
+  reason: string
+  runId: string | null
+  matchedAt: string
+}
+
+/** The latest prompt_answers row of one prompt: what the crawler found for it. */
+export interface PromptAnswer {
+  promptId: number
+  runId: string
+  createdAt: string
+  /** Markdown; roles are cited as [title](opp:<opportunity id>). */
+  answer: string
+  agent: string | null
 }
 
 export interface SourceRun {
@@ -70,6 +108,10 @@ export interface Opportunity {
   compJson: string
   stackJson: string
   description: string | null
+  /** Company facts joined from companies, for the company rows. */
+  companyStage: string | null
+  companyHeadcount: number | null
+  companyHq: string | null
 }
 
 export interface Company {
@@ -147,9 +189,22 @@ export interface JobsSnapshot {
   rawItems: RawItem[]
   opportunities: Opportunity[]
   applications: Application[]
+  /** False when the database predates migration 002 (no prompts table yet). */
+  promptsReady: boolean
+  /** Newest version first. */
+  prompts: PromptVersion[]
+  /** Every prompt's matches, best score first. */
+  matches: PromptMatch[]
+  /** The latest answer of each prompt that has one. */
+  answers: PromptAnswer[]
   storage: StorageInfo
   loadedAt: string
 }
+
+/** What saving the prompt returned: the version runs now use, and the run it started, if asked. */
+export type PromptSaveResult =
+  | { ok: true; id: number; version: number; created: boolean; run: RunState | null }
+  | { ok: false; error: string }
 
 export type SnapshotResult =
   | { kind: 'ok'; snapshot: JobsSnapshot }
@@ -203,6 +258,8 @@ export interface JobsApi {
   opportunity(id: string): Promise<OpportunityDetail | null>
   runState(): Promise<RunState>
   runNow(): Promise<RunState>
+  /** Save the search prompt through the engine CLI (`prompt set`), then start a run when `andRun`. */
+  savePrompt(text: string, andRun: boolean): Promise<PromptSaveResult>
   cancel(): Promise<void>
   /** Opens a link in the default browser or mail app if it passes the link check. */
   open(link: string): Promise<boolean>
@@ -233,28 +290,154 @@ export const isProblemSourceRun = (r: SourceRun): boolean => r.status === 'faile
 
 export const displayCompany = (o: Opportunity): string => o.companyName ?? o.personName ?? 'Unknown company'
 
-export interface CompanyGroup {
+export interface CompanyGroup<T> {
   key: string
   name: string
-  bestFit: number | null
-  opportunities: Opportunity[]
+  /** The best score among the group's rows (prompt score or fit, as asked). */
+  best: number | null
+  /** Segment, stage, headcount and HQ, from the first row that has them. */
+  facts: string[]
+  items: T[]
 }
 
-/** Opportunities grouped by company (or founder, when there is no company yet):
- *  groups ordered by their best fit, then name; roles inside a group by fit. */
-export function groupByCompany(rows: readonly Opportunity[]): CompanyGroup[] {
-  const groups = new Map<string, CompanyGroup>()
-  for (const o of rows) {
-    const name = displayCompany(o)
-    const key = o.companyId ?? (o.personId ? `person:${o.personId}` : `name:${name.toLowerCase()}`)
-    const g = groups.get(key) ?? { key, name, bestFit: null, opportunities: [] }
-    g.opportunities.push(o)
-    if (o.fitScore !== null && (g.bestFit === null || o.fitScore > g.bestFit)) g.bestFit = o.fitScore
+export const segmentTitle = (s: string | null): string | null => SEGMENTS.find((x) => x.key === s)?.title ?? s
+
+/** Short company facts for a group row: segment, stage, headcount, HQ. */
+export function companyFacts(o: Opportunity): string[] {
+  return [
+    segmentTitle(o.segment),
+    o.companyStage ? words(o.companyStage) : null,
+    o.companyHeadcount !== null ? `~${o.companyHeadcount} ${o.companyHeadcount === 1 ? 'person' : 'people'}` : null,
+    o.companyHq,
+  ].filter((x): x is string => !!x)
+}
+
+const companyKey = (o: Opportunity): string => o.companyId ?? (o.personId ? `person:${o.personId}` : `name:${displayCompany(o).toLowerCase()}`)
+
+/** Rows grouped by company (or founder, when there is no company yet): groups
+ *  ordered by their best score, then name; rows inside a group by score. Every
+ *  job listing in the app goes through this. */
+export function groupByCompany<T>(rows: readonly T[], opp: (row: T) => Opportunity, score: (row: T) => number | null): CompanyGroup<T>[] {
+  const groups = new Map<string, CompanyGroup<T>>()
+  for (const row of rows) {
+    const o = opp(row)
+    const key = companyKey(o)
+    const g = groups.get(key) ?? { key, name: displayCompany(o), best: null, facts: [], items: [] }
+    g.items.push(row)
+    const s = score(row)
+    if (s !== null && (g.best === null || s > g.best)) g.best = s
+    if (g.facts.length === 0) g.facts = companyFacts(o)
     groups.set(key, g)
   }
-  const fit = (x: number | null) => x ?? -1
-  for (const g of groups.values()) g.opportunities.sort((a, b) => fit(b.fitScore) - fit(a.fitScore))
-  return [...groups.values()].sort((a, b) => fit(b.bestFit) - fit(a.bestFit) || a.name.localeCompare(b.name))
+  const n = (x: number | null) => x ?? -1
+  for (const g of groups.values()) g.items.sort((a, b) => n(score(b)) - n(score(a)))
+  return [...groups.values()].sort((a, b) => n(b.best) - n(a.best) || a.name.localeCompare(b.name))
+}
+
+// ---- the prompt ----
+
+/** A role matched to one prompt version. */
+export interface RankedRole {
+  opp: Opportunity
+  match: PromptMatch
+}
+
+export type SegmentFilter = Segment | 'all'
+
+export interface RoleFilter {
+  segment: SegmentFilter
+  /** 0 shows every match. */
+  minScore: number
+}
+
+export const MIN_SCORES = [0, 0.5, 0.7, 0.85] as const
+
+/** The prompt's matches joined to the listed opportunities (dismissed and archived ones drop out), best first. */
+export function promptRoles(s: Pick<JobsSnapshot, 'matches' | 'opportunities'>, promptId: number): RankedRole[] {
+  const byId = new Map(s.opportunities.map((o) => [o.id, o]))
+  const out: RankedRole[] = []
+  for (const m of s.matches) {
+    if (m.promptId !== promptId) continue
+    const opp = byId.get(m.opportunityId)
+    if (opp) out.push({ opp, match: m })
+  }
+  return out.sort((a, b) => b.match.score - a.match.score)
+}
+
+export const filterRoles = (roles: readonly RankedRole[], f: RoleFilter): RankedRole[] =>
+  roles.filter((r) => (f.segment === 'all' || r.opp.segment === f.segment) && r.match.score >= f.minScore)
+
+/** The prompt runs use: the active one, else the newest. */
+export const activePrompt = (prompts: readonly PromptVersion[]): PromptVersion | null => prompts.find((p) => p.active) ?? prompts[0] ?? null
+
+export const answerFor = (s: Pick<JobsSnapshot, 'answers'>, promptId: number): PromptAnswer | null => s.answers.find((a) => a.promptId === promptId) ?? null
+
+export const promptTitle = (version: number): string => `Prompt ${version}`
+
+/** Whether Save would make a new version: the text differs from the active one and is not blank. */
+export const promptChanged = (draft: string, active: PromptVersion | null): boolean => draft.trim() !== '' && draft.trim() !== (active?.text.trim() ?? '')
+
+/** The longest prompt the app sends to the engine. */
+export const PROMPT_LIMIT = 4000
+
+export interface QueryFacet {
+  key: string
+  label: string
+  values: string[]
+}
+
+const FACETS: [string, string][] = [
+  ['include', 'Include'],
+  ['exclude', 'Exclude'],
+  ['roles', 'Roles'],
+  ['locations', 'Locations'],
+  ['company_kinds', 'Company kinds'],
+  ['seniority', 'Seniority'],
+]
+
+/** The engine's reading of a prompt (query_json) as labelled lists, in a fixed
+ *  order, then any other keys it wrote. Empty lists are dropped. */
+export function queryFacets(queryJson: string): QueryFacet[] {
+  const v = parseJson(queryJson)
+  if (!isRecord(v)) return []
+  const values = (x: unknown): string[] =>
+    (Array.isArray(x) ? x : x === null || x === undefined || x === '' ? [] : [x]).map(show).map((s) => s.trim()).filter(Boolean)
+  const known = new Set(FACETS.map(([k]) => k))
+  const out = FACETS.map(([key, label]) => ({ key, label, values: values(v[key]) }))
+  for (const key of Object.keys(v).sort()) if (!known.has(key)) out.push({ key, label: words(key).replace(/^./, (c) => c.toUpperCase()), values: values(v[key]) })
+  return out.filter((f) => f.values.length > 0)
+}
+
+/** The `prompt set` reply: the last non-empty stdout line as {"id","version","created"}. */
+export function parsePromptSet(stdout: string): { id: number; version: number; created: boolean } | null {
+  const line = stdout.split('\n').map((l) => l.trim()).filter(Boolean).at(-1)
+  const v = line ? parseJson(line) : undefined
+  if (!isRecord(v) || !Number.isSafeInteger(v.id) || !Number.isSafeInteger(v.version) || typeof v.created !== 'boolean') return null
+  return { id: v.id as number, version: v.version as number, created: v.created }
+}
+
+const OPP_LINK = /^opp:([A-Za-z0-9][A-Za-z0-9._:~-]{0,299})$/
+
+/** The opportunity id an answer cites with [title](opp:<id>), or null. */
+export const oppLinkId = (href: string | null | undefined): string | null => (href ? (OPP_LINK.exec(href.trim())?.[1] ?? null) : null)
+
+/** "2 Dec", or "2 Dec 2025" outside the current year. */
+export function shortDate(iso: string | null, now: number = Date.now()): string {
+  const t = parseTime(iso)
+  if (t === null) return '—'
+  const d = new Date(t)
+  const sameYear = d.getFullYear() === new Date(now).getFullYear()
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) })
+}
+
+/** Applications grouped by company, the most recently updated company first. */
+export function groupApplications(apps: readonly Application[]): { company: string; items: Application[] }[] {
+  const groups = new Map<string, Application[]>()
+  for (const a of [...apps].sort((x, y) => (x.updatedAt < y.updatedAt ? 1 : x.updatedAt > y.updatedAt ? -1 : 0))) {
+    const name = a.company || 'Unknown company'
+    groups.set(name, [...(groups.get(name) ?? []), a])
+  }
+  return [...groups].map(([company, items]) => ({ company, items }))
 }
 
 export function rawItemMatches(item: RawItem, query: string): boolean {

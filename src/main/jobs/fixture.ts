@@ -2,7 +2,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { dbFile, rawDir } from './paths'
-import { SCHEMA_SQL } from './schema'
+import { MIGRATION_002_SQL, SCHEMA_SQL } from './schema'
 
 // A synthetic Job Crawler home for tests and verify:app. Every row is invented
 // (example.com domains, made-up people); this repository is public, so nothing
@@ -18,16 +18,57 @@ export const FIXTURE = {
     failed: 'run_20260104T230000Z_cc33',
   },
   raw: { northwind: 'raw_northwind_fe', contoso: 'raw_contoso_be', broken: 'raw_broken_page', founder: 'raw_founder_post' },
-  opps: { northwind: 'opp-northwind-fe', contoso: 'opp-contoso-be', forge: 'opp-forge-fe', founder: 'opp-founder-idea', dismissed: 'opp-dismissed' },
+  opps: {
+    northwind: 'opp-northwind-fe',
+    northwindPlatform: 'opp-northwind-platform',
+    contoso: 'opp-contoso-be',
+    forge: 'opp-forge-fe',
+    founder: 'opp-founder-idea',
+    dismissed: 'opp-dismissed',
+  },
   apps: { inside: 1, outside: 2, none: 3 },
+  /** Prompt 2 is active; the latest run used it, the two before used Prompt 1. */
+  prompts: {
+    first: { id: 1, version: 1, text: 'Founding engineer roles at early-stage startups, remote or in a large city. Python and TypeScript.' },
+    active: { id: 2, version: 2, text: 'Small teams building robot tooling or developer tools. First or founding engineer. Remote. Not big companies, not sales.' },
+  },
 } as const
 
+const P = FIXTURE.prompts
 const R = FIXTURE.runs
 
-const RUNS: [string, string, string, string | null, string, unknown][] = [
-  [R.latest, 'schedule', '2026-01-05T08:00:00Z', '2026-01-05T08:03:10Z', 'partial', { counts: { raw: 4, unchanged: 1, opportunities: 3, signals: 2, agent_calls: 6 }, segments: { big: 1, startup: 1, tiny: 2 } }],
-  [R.earlier, 'schedule', '2026-01-05T04:00:00Z', '2026-01-05T04:01:00Z', 'ok', { counts: { raw: 1, unchanged: 0, opportunities: 1, signals: 0, agent_calls: 2 }, segments: { big: 1 } }],
-  [R.failed, 'manual', '2026-01-04T23:00:00Z', '2026-01-04T23:00:15Z', 'failed', { stages: { source: { error: 1 } } }],
+/** The answer the fixture's active prompt has: real citations, one id that is not stored, and links that must stay inert. */
+export const ACTIVE_ANSWER = [
+  '**Small teams stand out for this prompt.** [First Engineer](opp:opp-forge-fe) at Tiny Forge is the closest fit: three people building developer tools.',
+  '',
+  'A founder exploring robot tooling wants a co-builder: [Founding Engineer (robot tooling, pre-product)](opp:opp-founder-idea). Northwind Labs is a seed team, but not tooling ([Founding Engineer](opp:opp-northwind-fe)).',
+  '',
+  '- Try naming a stack if the matches feel broad.',
+  '- [A role that was removed](opp:opp-not-stored) no longer shows.',
+  '- [Not a link](javascript:alert(1)) and [notes](https://notes.example.com/robot-tooling).',
+].join('\n')
+
+const FIRST_ANSWER = 'Northwind Labs leads for this prompt: [Founding Engineer](opp:opp-northwind-fe) and [Platform Engineer](opp:opp-northwind-platform).'
+
+// prompt id, opportunity id, score, reason, run id
+const MATCHES: [number, string, number, string, string][] = [
+  [P.active.id, 'opp-forge-fe', 0.88, 'Three-person team building developer tools that asks for a first engineer.', R.latest],
+  [P.active.id, 'opp-founder-idea', 0.81, 'Founder exploring robot tooling, looking for a co-builder.', R.latest],
+  [P.active.id, 'opp-northwind-fe', 0.64, 'Seed team hiring a founding engineer, but it does not build tooling.', R.latest],
+  [P.active.id, 'opp-northwind-platform', 0.42, 'Platform work at a seed team; not tooling.', R.latest],
+  [P.active.id, 'opp-contoso-be', 0.12, 'A big company, which the prompt rules out.', R.latest],
+  [P.active.id, 'opp-dismissed', 0.95, 'Hidden: the role is dismissed.', R.latest],
+  [P.first.id, 'opp-northwind-fe', 0.9, 'Founding engineer at a seed startup, remote.', R.earlier],
+  [P.first.id, 'opp-northwind-platform', 0.7, 'Python platform role at a seed startup.', R.earlier],
+  [P.first.id, 'opp-contoso-be', 0.55, 'Backend role, but at a big company.', R.earlier],
+]
+
+
+// id, trigger, started, finished, status, summary, prompt id
+const RUNS: [string, string, string, string | null, string, unknown, number][] = [
+  [R.latest, 'schedule', '2026-01-05T08:00:00Z', '2026-01-05T08:03:10Z', 'partial', { counts: { raw: 4, unchanged: 1, opportunities: 3, signals: 2, agent_calls: 6 }, segments: { big: 1, startup: 1, tiny: 2 } }, 2],
+  [R.earlier, 'schedule', '2026-01-05T04:00:00Z', '2026-01-05T04:01:00Z', 'ok', { counts: { raw: 1, unchanged: 0, opportunities: 1, signals: 0, agent_calls: 2 }, segments: { big: 1 } }, 1],
+  [R.failed, 'manual', '2026-01-04T23:00:00Z', '2026-01-04T23:00:15Z', 'failed', { stages: { source: { error: 1 } } }, 1],
 ]
 
 const SOURCE_RUNS: [string, string, string, string, string | null, string, number, number, string | null][] = [
@@ -66,6 +107,7 @@ const SIGNALS: [string, string, string | null, string | null, string | null, str
 // id, company, person, title, segment, url, fit, reason, status, source, raw
 const OPPS: [string, string | null, string | null, string, string, string | null, number | null, string, string, string, string | null][] = [
   [FIXTURE.opps.northwind, 'northwind', 'p-ada', 'Founding Engineer', 'startup', 'https://jobs.example.com/northwind/7', 0.91, 'Seed-stage team asking for a founding engineer.', 'new', 'board_api', FIXTURE.raw.northwind],
+  [FIXTURE.opps.northwindPlatform, 'northwind', null, 'Platform Engineer', 'startup', 'https://jobs.example.com/northwind/8', 0.6, 'Python platform work at a seed team.', 'new', 'board_api', null],
   [FIXTURE.opps.contoso, 'contoso', null, 'Backend Engineer, Platform', 'big', 'https://jobs.example.com/contoso/55', 0.4, 'Big-company platform role.', 'applied', 'board_api', FIXTURE.raw.contoso],
   [FIXTURE.opps.forge, 'tinyforge', null, 'First Engineer', 'tiny', 'https://tinyforge.example.org/jobs', 0.78, 'Three-person team, broad scope.', 'saved', 'forum_threads', null],
   [FIXTURE.opps.founder, null, 'p-sam', 'Founding Engineer (robot tooling, pre-product)', 'tiny', null, 0.7, 'Pre-product founder looking for a co-builder.', 'new', 'forum_threads', FIXTURE.raw.founder],
@@ -90,7 +132,7 @@ export function addSyntheticRuns(home: string, n: number): { id: string; status:
   const db = new DatabaseSync(dbFile(home))
   const out: { id: string; status: string }[] = []
   try {
-    const run = db.prepare('INSERT INTO runs VALUES (?,?,?,?,?,?)')
+    const run = db.prepare('INSERT INTO runs (id, "trigger", started_at, finished_at, status, summary_json) VALUES (?,?,?,?,?,?)')
     const src = db.prepare('INSERT INTO source_runs VALUES (?,?,?,?,?,?,?,?,?)')
     const base = Date.parse('2025-12-31T00:00:00Z')
     for (let i = 0; i < n; i++) {
@@ -109,8 +151,9 @@ export function addSyntheticRuns(home: string, n: number): { id: string; status:
   return out
 }
 
-/** Build `<home>/jobcrawler.db` and a few raw files. Replaces what is there. */
-export function buildSyntheticHome(home: string): void {
+/** Build `<home>/jobcrawler.db` and a few raw files. Replaces what is there.
+ *  `prompts: false` stops at schema version 1, as before migration 002. */
+export function buildSyntheticHome(home: string, { prompts = true }: { prompts?: boolean } = {}): void {
   rmSync(home, { recursive: true, force: true })
   mkdirSync(path.join(home, 'logs'), { recursive: true })
   const appDir = path.join(home, 'applications', 'northwind')
@@ -121,11 +164,20 @@ export function buildSyntheticHome(home: string): void {
   try {
     db.exec('PRAGMA journal_mode = WAL')
     db.exec(SCHEMA_SQL)
+    if (prompts) db.exec(MIGRATION_002_SQL)
     const ins = (sql: string, rows: unknown[][]) => {
       const st = db.prepare(sql)
       for (const r of rows) st.run(...(r as (string | number | null)[]))
     }
-    ins('INSERT INTO runs VALUES (?,?,?,?,?,?)', RUNS.map((r) => [...r.slice(0, 5), j(r[5])]))
+    if (prompts) {
+      ins('INSERT INTO prompts (id, version, text, query_json, created_at, active) VALUES (?,?,?,?,?,?)', [
+        [P.first.id, P.first.version, P.first.text, j({ include: ['founding engineer', 'python', 'typescript'], roles: ['founding engineer', 'backend engineer'], locations: ['Remote'], company_kinds: ['startup'], seniority: ['early career'] }), '2026-01-01T09:00:00Z', 0],
+        [P.active.id, P.active.version, P.active.text, j({ include: ['robot tooling', 'developer tools'], exclude: ['sales', 'big companies'], roles: ['first engineer', 'founding engineer'], locations: ['Remote'], company_kinds: ['tiny', 'startup'], seniority: [] }), '2026-01-05T07:00:00Z', 1],
+      ])
+      ins('INSERT INTO runs (id, "trigger", started_at, finished_at, status, summary_json, prompt_id) VALUES (?,?,?,?,?,?,?)', RUNS.map((r) => [...r.slice(0, 5), j(r[5]), r[6]]))
+    } else {
+      ins('INSERT INTO runs (id, "trigger", started_at, finished_at, status, summary_json) VALUES (?,?,?,?,?,?)', RUNS.map((r) => [...r.slice(0, 5), j(r[5])]))
+    }
     ins('INSERT INTO source_runs VALUES (?,?,?,?,?,?,?,?,?)', SOURCE_RUNS)
     ins(
       'INSERT INTO raw_items VALUES (?,?,?,?,?,?,?,?)',
@@ -167,6 +219,14 @@ export function buildSyntheticHome(home: string): void {
         [FIXTURE.apps.none, FIXTURE.opps.forge, 'preparing', null, null, '2026-01-05T08:12:00Z', null, '{}'],
       ],
     )
+    if (prompts) {
+      ins('INSERT INTO prompt_matches (prompt_id, opportunity_id, score, reason, run_id, matched_at) VALUES (?,?,?,?,?,?)', MATCHES.map((m) => [...m, '2026-01-05T08:02:00Z']))
+      ins('INSERT INTO prompt_answers (prompt_id, run_id, created_at, answer, agent) VALUES (?,?,?,?,?)', [
+        [P.first.id, R.failed, '2026-01-04T23:00:15Z', 'An older answer, superseded by the next run.', null],
+        [P.first.id, R.earlier, '2026-01-05T04:01:00Z', FIRST_ANSWER, 'agent-a'],
+        [P.active.id, R.latest, '2026-01-05T08:03:10Z', ACTIVE_ANSWER, 'agent-a'],
+      ])
+    }
   } finally {
     db.close()
   }

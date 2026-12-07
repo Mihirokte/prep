@@ -9,6 +9,9 @@ import type {
   Opportunity,
   OpportunityDetail,
   Person,
+  PromptAnswer,
+  PromptMatch,
+  PromptVersion,
   RawItem,
   Run,
   RunDetail,
@@ -52,6 +55,9 @@ export const TABLES = [
   'applications',
 ] as const
 
+/** The tables migration 002 adds; counted and read only when they exist. */
+export const PROMPT_TABLES = ['prompts', 'prompt_matches', 'prompt_answers'] as const
+
 export class MissingDatabase extends Error {
   readonly path: string
   constructor(path: string) {
@@ -67,6 +73,35 @@ const runRow = (r: Row): Run => ({
   finishedAt: opt(r, 'finished_at'),
   status: str(r, 'status'),
   summaryJson: str(r, 'summary_json'),
+  promptId: num(r, 'prompt_id'),
+})
+
+const promptRow = (r: Row): PromptVersion => ({
+  id: int(r, 'id'),
+  version: int(r, 'version'),
+  text: str(r, 'text'),
+  queryJson: str(r, 'query_json') || '{}',
+  createdAt: str(r, 'created_at'),
+  active: int(r, 'active') === 1,
+  matches: int(r, 'matches'),
+  lastRunAt: opt(r, 'last_run_at'),
+})
+
+const matchRow = (r: Row): PromptMatch => ({
+  promptId: int(r, 'prompt_id'),
+  opportunityId: str(r, 'opportunity_id'),
+  score: num(r, 'score') ?? 0,
+  reason: str(r, 'reason'),
+  runId: opt(r, 'run_id'),
+  matchedAt: str(r, 'matched_at'),
+})
+
+const answerRow = (r: Row): PromptAnswer => ({
+  promptId: int(r, 'prompt_id'),
+  runId: str(r, 'run_id'),
+  createdAt: str(r, 'created_at'),
+  answer: str(r, 'answer'),
+  agent: opt(r, 'agent'),
 })
 
 const sourceRunRow = (r: Row): SourceRun => ({
@@ -125,7 +160,16 @@ const oppRow = (r: Row): Opportunity => ({
   compJson: str(r, 'comp_json'),
   stackJson: str(r, 'stack_json'),
   description: opt(r, 'description'),
+  companyStage: opt(r, 'company_stage'),
+  companyHeadcount: num(r, 'company_headcount'),
+  companyHq: opt(r, 'company_hq'),
 })
+
+/** The opportunity columns every listing reads, with the company facts its group row shows. */
+const OPP_SELECT = `SELECT o.*, c.name AS company_name, c.stage AS company_stage, c.headcount_est AS company_headcount, c.hq AS company_hq, p.name AS person_name
+  FROM opportunities o
+  LEFT JOIN companies c ON c.id = o.company_id
+  LEFT JOIN people p ON p.id = o.person_id`
 
 /** A read-only connection to one Job Crawler home. Close it after use. */
 export class JobsDb {
@@ -156,13 +200,28 @@ export class JobsDb {
     const errorEvents = this.all("SELECT * FROM stage_events WHERE status = 'error' ORDER BY started_at DESC LIMIT 1000").map(eventRow)
     const rawItems = this.all('SELECT * FROM raw_items ORDER BY fetched_at DESC, id LIMIT 5000').map(rawRow)
     const opportunities = this.all(
-      `SELECT o.*, c.name AS company_name, p.name AS person_name
-       FROM opportunities o
-       LEFT JOIN companies c ON c.id = o.company_id
-       LEFT JOIN people p ON p.id = o.person_id
+      `${OPP_SELECT}
        WHERE o.status NOT IN ('archived', 'dismissed')
        ORDER BY o.fit_score IS NULL, o.fit_score DESC, o.last_seen DESC`,
     ).map(oppRow)
+    const promptsReady = this.hasTables(PROMPT_TABLES)
+    const prompts = promptsReady
+      ? this.all(
+          `SELECT p.*, (SELECT COUNT(*) FROM prompt_matches m JOIN opportunities o ON o.id = m.opportunity_id
+               WHERE m.prompt_id = p.id AND o.status NOT IN ('archived', 'dismissed')) AS matches,
+             (SELECT MAX(r.started_at) FROM runs r WHERE r.prompt_id = p.id) AS last_run_at
+           FROM prompts p ORDER BY p.version DESC`,
+        ).map(promptRow)
+      : []
+    const matches = promptsReady ? this.all('SELECT * FROM prompt_matches ORDER BY prompt_id, score DESC, opportunity_id').map(matchRow) : []
+    // The latest answer per prompt; created_at then run_id breaks ties the same way every load.
+    const answers = promptsReady
+      ? this.all(
+          `SELECT a.* FROM prompt_answers a
+           WHERE NOT EXISTS (SELECT 1 FROM prompt_answers b WHERE b.prompt_id = a.prompt_id
+             AND (b.created_at > a.created_at OR (b.created_at = a.created_at AND b.run_id > a.run_id)))`,
+        ).map(answerRow)
+      : []
     const applications = this.all(
       `SELECT a.*, o.title, o.segment, o.url, COALESCE(c.name, p.name, '') AS company
        FROM applications a
@@ -186,7 +245,8 @@ export class JobsDb {
         folder: applicationDir(str(r, 'artifacts_json')),
       }),
     )
-    const counts: TableCount[] = TABLES.map((table) => ({ table, rows: int(this.all(`SELECT COUNT(*) AS n FROM ${table}`)[0] ?? {}, 'n') }))
+    const counted = [...TABLES, ...PROMPT_TABLES.filter((t) => this.hasTables([t]))]
+    const counts: TableCount[] = counted.map((table) => ({ table, rows: int(this.all(`SELECT COUNT(*) AS n FROM ${table}`)[0] ?? {}, 'n') }))
     const db = dbFile(this.home)
     const raw = folderSize(rawDir(this.home))
     return {
@@ -196,6 +256,10 @@ export class JobsDb {
       rawItems,
       opportunities,
       applications,
+      promptsReady,
+      prompts,
+      matches,
+      answers,
       storage: {
         home: this.home,
         dbPath: db,
@@ -208,6 +272,11 @@ export class JobsDb {
       },
       loadedAt: now.toISOString(),
     }
+  }
+
+  /** Whether every named table exists (a database from before migration 002 has no prompts). */
+  hasTables(names: readonly string[]): boolean {
+    return names.every((n) => this.all("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", n).length > 0)
   }
 
   rawItem(id: string): RawItem | null {
@@ -241,11 +310,7 @@ export class JobsDb {
   }
 
   opportunityRow(id: string): Opportunity | null {
-    const r = this.all(
-      `SELECT o.*, c.name AS company_name, p.name AS person_name FROM opportunities o
-       LEFT JOIN companies c ON c.id = o.company_id LEFT JOIN people p ON p.id = o.person_id WHERE o.id = ?`,
-      id,
-    )[0]
+    const r = this.all(`${OPP_SELECT} WHERE o.id = ?`, id)[0]
     return r ? oppRow(r) : null
   }
 

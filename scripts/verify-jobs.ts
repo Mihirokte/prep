@@ -8,9 +8,32 @@
 import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { groupByCompany, groupProblems, nextScheduledRun, problemCount, runCounts, sourcesNeedingSetup, type RunState } from '../src/shared/jobs'
+import {
+  activePrompt,
+  answerFor,
+  filterRoles,
+  groupApplications,
+  groupByCompany,
+  groupProblems,
+  nextScheduledRun,
+  oppLinkId,
+  parsePromptSet,
+  problemCount,
+  promptChanged,
+  promptRoles,
+  queryFacets,
+  runCounts,
+  shortDate,
+  sourcesNeedingSetup,
+  type Application,
+  type Opportunity,
+  type PromptVersion,
+  type RunState,
+} from '../src/shared/jobs'
+import { JOBS_SCREENS, parseJobsHash } from '../src/renderer/jobs/route'
 import { checkedLink, fallbackRoutes, isAllowedLink, linkTarget, mailtoLink, routeLink, webLink } from '../src/shared/jobsLinks'
 import { JobsDb, MissingDatabase, withDb } from '../src/main/jobs/db'
+import { promptInput, PROMPT_SET_ARGS, setPrompt } from '../src/main/jobs/prompt'
 import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from '../src/main/jobs/fixture'
 import { applicationDir, jobsHome, rawFile, revealTarget } from '../src/main/jobs/paths'
 import { RunManager } from '../src/main/jobs/runner'
@@ -36,15 +59,43 @@ function sourceFilesContaining(needle: string, roots: string[]): string[] {
   return out
 }
 
-// ---- 0. grouping ----
+// ---- 0. grouping and the prompt helpers ----
 {
   const o = (id: string, companyId: string | null, companyName: string | null, fitScore: number | null, personId: string | null = null) =>
-    ({ id, companyId, companyName, personId, personName: personId ? 'Ada Founder' : null, fitScore }) as unknown as Parameters<typeof groupByCompany>[0][number]
-  const g = groupByCompany([o('a1', 'acme', 'Acme', 0.5), o('b1', 'beta', 'Beta', 0.9), o('a2', 'acme', 'Acme', 0.8), o('p1', null, null, 0.7, 'ada'), o('n1', null, null, null)])
-  check('opportunities group by company, best group first, roles by fit',
-    g.map((x) => `${x.name}:${x.opportunities.map((y) => y.id).join(',')}`).join(' ') === 'Beta:b1 Acme:a2,a1 Ada Founder:p1 Unknown company:n1',
-    JSON.stringify(g.map((x) => [x.name, x.bestFit])))
-  check('a group carries its best fit', g[1].bestFit === 0.8 && g[3].bestFit === null)
+    ({ id, companyId, companyName, personId, personName: personId ? 'Ada Founder' : null, fitScore, segment: 'startup', companyStage: 'seed', companyHeadcount: 4, companyHq: 'Remote' }) as unknown as Opportunity
+  const g = groupByCompany([o('a1', 'acme', 'Acme', 0.5), o('b1', 'beta', 'Beta', 0.9), o('a2', 'acme', 'Acme', 0.8), o('p1', null, null, 0.7, 'ada'), o('n1', null, null, null)], (x) => x, (x) => x.fitScore)
+  check('listings group by company, best group first, roles by score',
+    g.map((x) => `${x.name}:${x.items.map((y) => y.id).join(',')}`).join(' ') === 'Beta:b1 Acme:a2,a1 Ada Founder:p1 Unknown company:n1',
+    JSON.stringify(g.map((x) => [x.name, x.best])))
+  check('a group carries its best score and company facts', g[1].best === 0.8 && g[3].best === null && g[0].facts.join(' · ') === 'Startups · seed · ~4 people · Remote', g[0].facts.join(' · '))
+  const facets = queryFacets(JSON.stringify({ seniority: [], roles: ['founding engineer'], include: ['robotics', ' ', 'llm'], exclude: 'sales', extra_note: ['x'], locations: null }))
+  check('query_json reads as labelled chips in a fixed order, empty lists dropped, unknown keys last',
+    facets.map((f) => `${f.label}=${f.values.join('|')}`).join(' ; ') === 'Include=robotics|llm ; Exclude=sales ; Roles=founding engineer ; Extra note=x',
+    facets.map((f) => `${f.label}=${f.values.join('|')}`).join(' ; '))
+  check('query_json that is not an object reads as nothing', queryFacets('not json').length === 0 && queryFacets('[]').length === 0)
+  check('prompt set: the last stdout line is the reply',
+    JSON.stringify(parsePromptSet('reading the prompt\n{"id":3,"version":3,"created":true}\n')) === '{"id":3,"version":3,"created":true}' &&
+      parsePromptSet('{"id":"3","version":3,"created":true}') === null && parsePromptSet('') === null && parsePromptSet('{"id":3,"version":3}') === null)
+  check('opp: citations name an opportunity id; other schemes do not',
+    oppLinkId('opp:opp-forge-fe') === 'opp-forge-fe' && oppLinkId('opp:') === null && oppLinkId('opp:a b') === null && oppLinkId('https://x.example.com') === null && oppLinkId('javascript:opp:x') === null && oppLinkId(undefined) === null)
+  const active = { text: 'Founding roles  ' } as PromptVersion
+  check('Save is live only when the text changed and is not blank',
+    !promptChanged('Founding roles', active) && !promptChanged('  Founding roles\n', active) && promptChanged('Founding roles, India', active) && !promptChanged('   ', null) && promptChanged('x', null))
+  check('dates read "2 Dec", with the year outside this one',
+    shortDate('2026-12-02T10:00:00Z', Date.parse('2026-12-08T00:00:00Z')) === '2 Dec' && shortDate('2025-12-02T10:00:00Z', Date.parse('2026-12-08T00:00:00Z')) === '2 Dec 2025' && shortDate(null) === '—')
+  const apps = groupApplications([
+    { id: 1, company: 'Acme', updatedAt: '2026-01-02T00:00:00Z' },
+    { id: 2, company: 'Beta', updatedAt: '2026-01-03T00:00:00Z' },
+    { id: 3, company: 'Acme', updatedAt: '2026-01-04T00:00:00Z' },
+    { id: 4, company: '', updatedAt: '2026-01-01T00:00:00Z' },
+  ] as Application[])
+  check('applications group by company, most recently updated first', apps.map((x) => `${x.company}:${x.items.map((a) => a.id).join(',')}`).join(' ') === 'Acme:3,1 Beta:2 Unknown company:4')
+  check('Jobs routes: Discover, a version, a role, Activity, and unknown pages refused',
+    JSON.stringify(parseJobsHash('#/jobs')) === '{"screen":"discover","version":null,"id":null}' &&
+      JSON.stringify(parseJobsHash('#/jobs/prompt/3/opp%3Ax')) === '{"screen":"discover","version":3,"id":"opp:x"}' &&
+      parseJobsHash('#/jobs/activity/run_1')?.id === 'run_1' &&
+      parseJobsHash('#/jobs/prompt/0') === null && parseJobsHash('#/jobs/prompt/abc') === null && parseJobsHash('#/jobs/runs') === null && parseJobsHash('#/jobs/storage/x') === null &&
+      JOBS_SCREENS.map((x) => x.label).join() === 'Discover,Activity,Applications,Journey,Storage')
 }
 
 // ---- 1. links ----
@@ -122,18 +173,60 @@ check('source runs of every listed run', snap.sourceRuns.length === 7 && snap.so
 check('error stage events only', snap.errorEvents.length === 3 && snap.errorEvents.every((e) => e.status === 'error'))
 check('raw items listed', snap.rawItems.length === 4)
 check(
-  'opportunities: dismissed hidden, best fit first, company or person name joined',
-  snap.opportunities.map((o) => o.id).join() === [FIXTURE.opps.northwind, FIXTURE.opps.forge, FIXTURE.opps.founder, FIXTURE.opps.contoso].join() &&
+  'opportunities: dismissed hidden, best fit first, company or person name and company facts joined',
+  snap.opportunities.map((o) => o.id).join() === [FIXTURE.opps.northwind, FIXTURE.opps.forge, FIXTURE.opps.founder, FIXTURE.opps.northwindPlatform, FIXTURE.opps.contoso].join() &&
     snap.opportunities[0].companyName === 'Northwind Labs' &&
-    snap.opportunities[2].personName === 'Sam Sample',
+    snap.opportunities[0].companyStage === 'seed' &&
+    snap.opportunities[0].companyHeadcount === 9 &&
+    snap.opportunities[2].personName === 'Sam Sample' &&
+    snap.opportunities[2].companyStage === null,
   snap.opportunities.map((o) => o.id).join(),
+)
+// ---- the prompt tables (migration 002) ----
+check(
+  'prompts: newest version first, the active one flagged, with listed match counts and the last run that used each',
+  snap.promptsReady &&
+    snap.prompts.map((p) => `${p.version}:${p.active}:${p.matches}:${p.lastRunAt}`).join() === '2:true:5:2026-01-05T08:00:00Z,1:false:3:2026-01-05T04:00:00Z' &&
+    activePrompt(snap.prompts)?.id === FIXTURE.prompts.active.id &&
+    snap.prompts[0].text === FIXTURE.prompts.active.text,
+  snap.prompts.map((p) => `${p.version}:${p.active}:${p.matches}:${p.lastRunAt}`).join(),
+)
+check('runs carry the prompt they used', snap.runs.map((r) => r.promptId).join() === '2,1,1')
+const ranked = promptRoles(snap, FIXTURE.prompts.active.id)
+check(
+  "a prompt's roles: its matches only, dismissed ones dropped, best score first",
+  ranked.map((r) => `${r.opp.id}=${r.match.score}`).join() === 'opp-forge-fe=0.88,opp-founder-idea=0.81,opp-northwind-fe=0.64,opp-northwind-platform=0.42,opp-contoso-be=0.12',
+  ranked.map((r) => `${r.opp.id}=${r.match.score}`).join(),
+)
+const byCompany = groupByCompany(ranked, (r) => r.opp, (r) => r.match.score)
+check(
+  'results group by company by prompt score, not profile fit',
+  byCompany.map((g) => `${g.name}:${g.items.length}:${g.best}`).join() === 'Tiny Forge:1:0.88,Sam Sample:1:0.81,Northwind Labs:2:0.64,Contoso:1:0.12',
+  byCompany.map((g) => `${g.name}:${g.items.length}:${g.best}`).join(),
+)
+check(
+  'filters: segment and minimum score',
+  filterRoles(ranked, { segment: 'startup', minScore: 0 }).length === 2 && filterRoles(ranked, { segment: 'all', minScore: 0.7 }).length === 2 && filterRoles(ranked, { segment: 'big', minScore: 0.5 }).length === 0,
+)
+const firstAnswer = answerFor(snap, FIXTURE.prompts.first.id)
+check(
+  'answers: the latest one per prompt',
+  snap.answers.length === 2 && firstAnswer?.runId === FIXTURE.runs.earlier && answerFor(snap, FIXTURE.prompts.active.id)?.answer.includes('(opp:opp-forge-fe)') === true,
+  JSON.stringify(snap.answers.map((a) => [a.promptId, a.runId])),
+)
+const v1Home = path.join(tmp, 'v1')
+buildSyntheticHome(v1Home, { prompts: false })
+const v1 = withDb(v1Home, (db) => db.snapshot())
+check(
+  'a database from before migration 002 reads, with no prompts and no prompt tables counted',
+  !v1.promptsReady && v1.prompts.length === 0 && v1.matches.length === 0 && v1.runs.every((r) => r.promptId === null) && !v1.storage.counts.some((c) => c.table.startsWith('prompt')),
 )
 check(
   'applications newest first, with title, company and folder',
   snap.applications.map((a) => a.id).join() === '3,1,2' && snap.applications[1].company === 'Northwind Labs' && snap.applications[1].folder === path.join(home, 'applications', 'northwind') && snap.applications[0].folder === null,
 )
 const counts = Object.fromEntries(snap.storage.counts.map((c) => [c.table, c.rows]))
-check('storage: row counts, sizes and paths', counts.opportunities === 5 && counts.applications === 3 && counts.intake === 0 && snap.storage.rawFiles === 4 && snap.storage.rawBytes > 0 && snap.storage.dbBytes > 0 && snap.storage.home === home)
+check('storage: row counts, sizes and paths, prompt tables included', counts.opportunities === 6 && counts.prompts === 2 && counts.prompt_matches === 9 && counts.prompt_answers === 3 && counts.applications === 3 && counts.intake === 0 && snap.storage.rawFiles === 4 && snap.storage.rawBytes > 0 && snap.storage.dbBytes > 0 && snap.storage.home === home)
 const jr = withDb(home, (db) => db.journey(FIXTURE.raw.northwind))
 check(
   'journey: the item, its stage events in order, and what it produced',
@@ -286,6 +379,71 @@ check('progress was streamed as updates', updates.length >= 3)
 const none = new RunManager(() => {})
 none.start({ repo: path.join(tmp, 'no-repo'), home })
 check('a missing Python is reported, not thrown', !none.current.running && /No Python at/.test(none.current.error ?? ''))
+
+// ---- 6. Saving the prompt ----
+// A stand-in engine: prints its argv, home and stdin to stderr, then answers like `prompt set`.
+const engine = (body: string[]) => {
+  const dir = path.join(tmp, `engine-${Math.random().toString(36).slice(2, 8)}`)
+  mkdirSync(path.join(dir, '.venv', 'bin'), { recursive: true })
+  const py = path.join(dir, '.venv', 'bin', 'python')
+  writeFileSync(py, ['#!/bin/sh', ...body].join('\n'))
+  chmodSync(py, 0o755)
+  return dir
+}
+const echoRepo = engine([
+  'input=$(cat)',
+  'echo "args: $*" >&2',
+  'echo "home: $JOBCRAWLER_HOME" >&2',
+  'printf "%s" "$input" > "$JOBCRAWLER_HOME/stdin.txt"',
+  'echo "reading the prompt"',
+  'echo \'{"id":7,"version":3,"created":true}\'',
+])
+const saveHome = path.join(tmp, 'save-home')
+mkdirSync(saveHome)
+const tricky = "Founding roles; don't \"quote\" me $(rm -rf /) `id`\nSecond line"
+const saved = await setPrompt({ repo: echoRepo, home: saveHome }, `  ${tricky}  `)
+check('prompt set: argv, JOBCRAWLER_HOME, the reply parsed', saved.ok && saved.version === 3 && saved.id === 7 && saved.created && PROMPT_SET_ARGS.join(' ') === '-m jobcrawler prompt set', JSON.stringify(saved))
+check('prompt set: the text goes on stdin as given (trimmed), never through a shell', readFileSync(path.join(saveHome, 'stdin.txt'), 'utf8') === tricky)
+const failRepo = engine(['cat > /dev/null', 'echo "agent unavailable; rules fallback failed" >&2', 'exit 2'])
+const failedSave = await setPrompt({ repo: failRepo, home: saveHome }, 'x')
+check('prompt set: a failing engine returns its exit code and stderr', !failedSave.ok && /exited with code 2/.test(failedSave.error) && /rules fallback failed/.test(failedSave.error), JSON.stringify(failedSave))
+const oddRepo = engine(['cat > /dev/null', 'echo "saved"'])
+const odd = await setPrompt({ repo: oddRepo, home: saveHome }, 'x')
+check('prompt set: a reply that is not the contract is an error, not a version', !odd.ok && /not understood/.test(odd.error))
+const slowRepo = engine(['cat > /dev/null', 'sleep 5'])
+const t0 = Date.now()
+const slow = await setPrompt({ repo: slowRepo, home: saveHome }, 'x', 300)
+check('prompt set: a hung engine times out and is stopped', !slow.ok && /did not answer/.test(slow.error) && Date.now() - t0 < 3000, JSON.stringify(slow))
+const noPython = await setPrompt({ repo: path.join(tmp, 'nowhere'), home: saveHome }, 'x')
+check('prompt set: no Python is reported, not thrown', !noPython.ok && /No Python at/.test(noPython.error))
+check(
+  'prompt text: blank, too long, control characters and non-text are refused before the engine starts',
+  !promptInput('   ').ok && !promptInput('x'.repeat(4001)).ok && !promptInput('a\u0000b').ok && !promptInput(42).ok && promptInput('a\tb\r\nc').ok && (promptInput('a\r\nb') as { text: string }).text === 'a\nb',
+)
+{
+  const sent: string[] = []
+  const settings = path.join(tmp, 'save-settings.json')
+  writeFileSync(settings, JSON.stringify({ jobs: { repoPath: echoRepo } }))
+  const s2 = new JobsService({ send: (c) => sent.push(c), openExternal: async () => {}, showItemInFolder: () => {}, settingsFile: () => settings, env: { JOBCRAWLER_HOME: saveHome } })
+  const [a, b] = await Promise.all([s2.savePrompt('first', false), s2.savePrompt('second', false)])
+  check('service: one save at a time; a save announces a change', a.ok && !b.ok && /already in progress/.test(b.error) && sent.includes('jobs:changed'), JSON.stringify([a, b]))
+  // Save and run: the stand-in answers `prompt set` and then serves as the run (it prints a run id first).
+  const both = engine([
+    'if [ "$3" = "prompt" ]; then cat > /dev/null; echo \'{"id":8,"version":4,"created":true}\'; exit 0; fi',
+    'echo run_20260105T100000Z_ab12',
+    'sleep 2',
+  ])
+  writeFileSync(settings, JSON.stringify({ jobs: { repoPath: both } }))
+  const r = await s2.savePrompt('third', true)
+  check('service: Save and run saves, then starts a run on the new version', r.ok && r.version === 4 && r.run?.running === true, JSON.stringify(r))
+  const unchanged = engine(['cat > /dev/null', 'echo \'{"id":8,"version":4,"created":false}\''])
+  s2.cancel()
+  await until(() => !s2.runState().running, 5000)
+  writeFileSync(settings, JSON.stringify({ jobs: { repoPath: unchanged } }))
+  const same = await s2.savePrompt('third', false)
+  check('service: the same text keeps its version (created false) and starts nothing', same.ok && !same.created && same.version === 4 && same.run === null)
+  s2.dispose()
+}
 
 rmSync(tmp, { recursive: true, force: true })
 for (const [name, ok, detail] of results) console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail && !ok ? ` — ${detail}` : ''}`)

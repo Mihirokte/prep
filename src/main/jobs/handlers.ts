@@ -45,6 +45,7 @@ export function jobsHandlers(): Record<string, Handler> {
     'jobs:opportunity': mac(([oppId]) => jobs.opportunity(id(oppId, 'opportunity id'))),
     'jobs:run-state': mac(() => jobs.runState()),
     'jobs:run': mac(() => jobs.runNow()),
+    'jobs:prompt-save': mac(([text, andRun]) => jobs.savePrompt(text, andRun === true)),
     'jobs:cancel': mac(() => jobs.cancel()),
     'jobs:open': mac(([link]) => jobs.open(link)),
     'jobs:reveal': mac(([ref]) => jobs.reveal(revealRef(ref))),

@@ -174,3 +174,18 @@ CREATE INDEX IF NOT EXISTS applications_opp ON applications(opportunity_id);
 
 INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (1, strftime('%Y-%m-%dT%H:%M:%SZ','now'));
 `
+
+// A copy of jobcrawler/migrations/002_prompts.sql as the Career v2 contract
+// fixes it (docs/briefs/v2-_common.md in job-crawler). Test databases only.
+export const MIGRATION_002_SQL = `
+CREATE TABLE prompts (id INTEGER PRIMARY KEY, version INTEGER NOT NULL UNIQUE, text TEXT NOT NULL,
+  query_json TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE prompt_matches (prompt_id INTEGER NOT NULL REFERENCES prompts(id), opportunity_id TEXT NOT NULL REFERENCES opportunities(id) ON DELETE CASCADE,
+  score REAL NOT NULL, reason TEXT NOT NULL, run_id TEXT REFERENCES runs(id), matched_at TEXT NOT NULL, PRIMARY KEY (prompt_id, opportunity_id));
+CREATE TABLE prompt_answers (prompt_id INTEGER NOT NULL REFERENCES prompts(id), run_id TEXT NOT NULL REFERENCES runs(id),
+  created_at TEXT NOT NULL, answer TEXT NOT NULL,
+  agent TEXT, PRIMARY KEY (prompt_id, run_id));
+ALTER TABLE runs ADD COLUMN prompt_id INTEGER REFERENCES prompts(id);
+INSERT OR IGNORE INTO schema_version (version, applied_at) VALUES (2, strftime('%Y-%m-%dT%H:%M:%SZ','now'));
+`

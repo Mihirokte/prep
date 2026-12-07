@@ -1,38 +1,29 @@
-import { SEGMENTS, type Segment } from '../../shared/jobs'
-
 // The Jobs area's hash routes:
-//   #/jobs                                   overview
-//   #/jobs/runs[/<run id>]
-//   #/jobs/problems
-//   #/jobs/journey[/<raw item id>]
-//   #/jobs/opportunities[/<segment>[/<opportunity id>]]
+//   #/jobs                                   Discover: the prompt and the active version's results
+//   #/jobs/prompt/<version>[/<opportunity id>]  one version's results, a role open
+//   #/jobs/activity[/<run id>]               runs, problems and sources that need setup
 //   #/jobs/applications
+//   #/jobs/journey[/<raw item id>]
 //   #/jobs/storage
 
-export type JobsScreen = 'overview' | 'runs' | 'problems' | 'journey' | 'opportunities' | 'applications' | 'storage'
+export type JobsScreen = 'discover' | 'activity' | 'applications' | 'journey' | 'storage'
 
 export interface JobsRoute {
   screen: JobsScreen
-  /** The selected run, raw item or opportunity. */
+  /** Discover: the prompt version shown; null means the active one. */
+  version: number | null
+  /** The selected role, run or raw item. */
   id: string | null
-  segment: Segment
 }
 
-export const DEFAULT_SEGMENT: Segment = 'startup'
-
-/** The Jobs screens in navigation order. */
+/** The Jobs screens in navigation order (the sidebar and ⌘K). */
 export const JOBS_SCREENS: { screen: JobsScreen; label: string; href: string }[] = [
-  { screen: 'overview', label: 'Overview', href: '#/jobs' },
-  { screen: 'opportunities', label: 'Opportunities', href: '#/jobs/opportunities' },
+  { screen: 'discover', label: 'Discover', href: '#/jobs' },
+  { screen: 'activity', label: 'Activity', href: '#/jobs/activity' },
   { screen: 'applications', label: 'Applications', href: '#/jobs/applications' },
-  { screen: 'runs', label: 'Runs', href: '#/jobs/runs' },
-  { screen: 'problems', label: 'Problems', href: '#/jobs/problems' },
   { screen: 'journey', label: 'Journey', href: '#/jobs/journey' },
   { screen: 'storage', label: 'Storage', href: '#/jobs/storage' },
 ]
-
-const SCREENS = new Set<string>(JOBS_SCREENS.map((s) => s.screen))
-const isSegment = (s: string | undefined): s is Segment => SEGMENTS.some((x) => x.key === s)
 
 const decode = (s: string | undefined): string | null => {
   if (!s) return null
@@ -43,25 +34,27 @@ const decode = (s: string | undefined): string | null => {
   }
 }
 
-/** The Jobs route for a location hash, or null when the hash is not under #/jobs. */
+/** The Jobs route for a location hash, or null when it names no Jobs page. */
 export function parseJobsHash(hash: string): JobsRoute | null {
   const m = /^#\/jobs(?:\/(.*))?$/.exec(hash)
   if (!m) return null
   const parts = (m[1] ?? '').split('/').filter(Boolean)
-  const screen = parts[0] ?? 'overview'
-  if (!SCREENS.has(screen) || screen === 'overview') return parts.length ? null : { screen: 'overview', id: null, segment: DEFAULT_SEGMENT }
-  if (screen === 'opportunities') {
-    if (parts[1] !== undefined && !isSegment(parts[1])) return null
-    return { screen, id: decode(parts[2]), segment: isSegment(parts[1]) ? parts[1] : DEFAULT_SEGMENT }
+  const [screen, a, b] = parts
+  if (screen === undefined) return { screen: 'discover', version: null, id: null }
+  if (screen === 'prompt') {
+    if (!a || !/^[1-9]\d{0,8}$/.test(a) || parts.length > 3) return null
+    return { screen: 'discover', version: Number(a), id: decode(b) }
   }
-  return { screen: screen as JobsScreen, id: decode(parts[1]), segment: DEFAULT_SEGMENT }
+  if (screen === 'activity' || screen === 'journey') return parts.length > 2 ? null : { screen, version: null, id: decode(a) }
+  if (screen === 'applications' || screen === 'storage') return parts.length > 1 ? null : { screen, version: null, id: null }
+  return null
 }
 
 const enc = encodeURIComponent
 
 export const hrefs = {
-  run: (id: string) => `#/jobs/runs/${enc(id)}`,
+  prompt: (version: number) => `#/jobs/prompt/${version}`,
+  role: (version: number, id: string) => `#/jobs/prompt/${version}/${enc(id)}`,
+  run: (id: string) => `#/jobs/activity/${enc(id)}`,
   journey: (rawItemId: string) => `#/jobs/journey/${enc(rawItemId)}`,
-  segment: (segment: Segment) => `#/jobs/opportunities/${segment}`,
-  opportunity: (segment: Segment, id: string) => `#/jobs/opportunities/${segment}/${enc(id)}`,
 }

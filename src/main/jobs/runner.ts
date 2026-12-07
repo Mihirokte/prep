@@ -53,7 +53,7 @@ export class RunManager {
     try {
       accessSync(python, constants.X_OK)
     } catch {
-      this.set({ ...idleRun(), error: `No Python at ${python}. Set jobs.repoPath in Prep's settings.json.` })
+      this.set({ ...idleRun(), error: `No Python at ${python}. Set jobs.repoPath in Career's settings.json.` })
       return this.current
     }
     const child = spawn(python, [...RUN_ARGS], {

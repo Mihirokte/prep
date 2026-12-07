@@ -7,10 +7,13 @@ import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from './fixture'
 import { dbFile } from './paths'
 
 // The Jobs area in verify:app: every screen against a synthetic JOBCRAWLER_HOME
-// (invented rows only), live refresh when the database changes, Run now and
-// Cancel against a stand-in engine, the link and reveal boundary from the page,
-// the missing-database state, and the design audit over every Jobs route.
-// Nothing here touches the real Job Crawler data or opens Finder or a browser.
+// (invented rows only); the prompt saved, saved and run, and switched between
+// versions against a stand-in engine that answers `prompt set` the way the
+// contract says; results grouped by company with their filters; the answer's
+// role links; live refresh; Run now and Cancel; the link and reveal boundary
+// from the page; the missing and pre-prompt databases; and the design audit
+// over every Jobs route. Nothing here touches the real Job Crawler data or
+// opens Finder or a browser.
 
 export interface JobsVerifyKit {
   win: BrowserWindow
@@ -46,6 +49,33 @@ async function until(read: () => Promise<string>, ok: (t: string) => boolean, ms
 
 const enc = encodeURIComponent
 
+const NEW_RUN_ID = 'run_20260105T130000Z_ff66'
+
+/** A stand-in for <repo>/.venv/bin/python. `-m jobcrawler prompt set` reads
+ *  stdin and, for new text, adds an active version with a synthetic reading,
+ *  through the sqlite3 CLI, then prints the contract's reply. Anything else
+ *  behaves like `run`: the run id first, some output, then wait for SIGTERM. */
+const STAND_IN = [
+  '#!/bin/sh',
+  'db="$JOBCRAWLER_HOME/jobcrawler.db"',
+  'if [ "$3" = "prompt" ] && [ "$4" = "set" ]; then',
+  '  text=$(cat)',
+  `  esc=$(printf '%s' "$text" | sed "s/'/''/g")`,
+  `  same=$(/usr/bin/sqlite3 "$db" "SELECT id || ',' || version FROM prompts WHERE active = 1 AND text = '$esc'")`,
+  '  if [ -n "$same" ]; then echo "{\\"id\\":${same%,*},\\"version\\":${same#*,},\\"created\\":false}"; exit 0; fi',
+  '  sleep 0.4',
+  `  /usr/bin/sqlite3 "$db" "UPDATE prompts SET active = 0; INSERT INTO prompts (version, text, query_json, created_at, active) VALUES ((SELECT COALESCE(MAX(version), 0) + 1 FROM prompts), '$esc', '{\\"include\\":[\\"synthetic reading\\"],\\"locations\\":[\\"Remote\\"]}', strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), 1);"`,
+  `  row=$(/usr/bin/sqlite3 "$db" "SELECT id || ',' || version FROM prompts WHERE active = 1")`,
+  '  echo "reading the prompt" >&2',
+  '  echo "{\\"id\\":${row%,*},\\"version\\":${row#*,},\\"created\\":true}"',
+  '  exit 0',
+  'fi',
+  `trap 'echo "run cancelled" >&2; exit 143' TERM`,
+  `echo ${NEW_RUN_ID}`,
+  'echo "collecting board_api" >&2',
+  'i=0; while [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done',
+].join('\n')
+
 export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   const { win, visit, shot, check, js } = kit
   if (!home) {
@@ -54,16 +84,32 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   }
   const text = () => js<string>(win, `document.querySelector('[data-scroll]')?.innerText ?? ''`)
   const has = (t: string, ...parts: string[]) => parts.every((p) => t.includes(p))
+  const click = (label: string) => js(win, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)})?.click()`)
+  const buttonState = (label: string) =>
+    js<'missing' | 'enabled' | 'disabled'>(
+      win,
+      `(() => { const b = [...document.querySelectorAll('[data-scroll] button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing' })()`,
+    )
+  const typePrompt = (value: string) =>
+    js(
+      win,
+      `(() => { const t = document.getElementById('jobs-prompt'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ${JSON.stringify(value)}); t.dispatchEvent(new Event('input', { bubbles: true })) })()`,
+    )
+  const promptValue = () => js<string>(win, `document.getElementById('jobs-prompt')?.value ?? ''`)
+  /** The company blocks of the shown results, with their roles in order. */
+  const companies = () =>
+    js<string[]>(win, `[...document.querySelectorAll('[data-scroll] section[aria-label]')].filter((s) => s.querySelector('h3')).map((s) => s.getAttribute('aria-label') + ':' + s.querySelectorAll('li').length)`)
+  const P = FIXTURE.prompts
 
   const routes: [string, string, string[]][] = [
-    ['jobs-overview', '#/jobs', ['Last run', 'Next scheduled run', 'Problems', FIXTURE.runs.latest, 'payloads']],
-    ['jobs-runs', `#/jobs/runs/${enc(FIXTURE.runs.latest)}`, ['Sources in this run', 'launch_feed', 'HTTP 503 from https://feeds.example.com/launches', 'manual']],
-    ['jobs-problems', '#/jobs/problems', ['Needs setup', 'browser profile not logged in', 'social_posts', 'agent-b timed out after 30s']],
+    ['jobs-discover', '#/jobs', ['Search prompt', 'How the engine reads Prompt 2', 'robot tooling', 'big companies', 'What the crawler found for Prompt 2', 'Small teams stand out for this prompt', 'Tiny Forge', 'Three-person team building developer tools that asks for a first engineer.']],
+    ['jobs-prompt-1', '#/jobs/prompt/1', ['Prompt 1', 'Northwind Labs leads for this prompt', 'Platform Engineer', 'Founding engineer at a seed startup, remote.']],
+    ['jobs-role', `#/jobs/prompt/2/${enc(FIXTURE.opps.northwind)}`, ['Why it matches Prompt 2', 'Seed team hiring a founding engineer, but it does not build tooling.', 'Ways to apply', 'ada@northwind.example.com', 'Ada Example', 'Northwind Labs raised a seed round', 'Fit with your profile', 'Journey']],
+    ['jobs-fallback', `#/jobs/prompt/2/${enc(FIXTURE.opps.forge)}`, ['No apply route recorded', 'posting', 'hello@tinyforge.example.org']],
+    ['jobs-activity', `#/jobs/activity/${enc(FIXTURE.runs.latest)}`, ['Sources in this run', 'launch_feed', 'HTTP 503 from https://feeds.example.com/launches', 'Prompt 2', 'Needs setup', 'browser profile not logged in', 'agent-b timed out after 30s']],
     ['jobs-journey', `#/jobs/journey/${enc(FIXTURE.raw.northwind)}`, ['agent: agent-b', 'agent: agent-a', 'recovered', 'detail_json', 'Records produced', 'Reveal in Finder']],
-    ['jobs-opportunity', `#/jobs/opportunities/startup/${enc(FIXTURE.opps.northwind)}`, ['Why it fits', 'Ways to apply', 'ada@northwind.example.com', 'Ada Example', 'Northwind Labs raised a seed round', 'Journey']],
-    ['jobs-fallback', `#/jobs/opportunities/tiny/${enc(FIXTURE.opps.forge)}`, ['No apply route recorded', 'posting', 'hello@tinyforge.example.org']],
-    ['jobs-applications', '#/jobs/applications', ['awaiting confirm', 'interview', 'preparing', 'Show folder', 'Tailored resume ready']],
-    ['jobs-storage', '#/jobs/storage', ['Rows per table', 'opportunities', 'Raw payloads', home]],
+    ['jobs-applications', '#/jobs/applications', ['Northwind Labs', 'Contoso', 'Tiny Forge', 'awaiting confirm', 'interview', 'preparing', 'Show folder', 'Tailored resume ready']],
+    ['jobs-storage', '#/jobs/storage', ['Rows per table', 'prompt_matches', 'Raw payloads', home]],
   ]
   const missing: string[] = []
   for (const [name, route, parts] of routes) {
@@ -75,14 +121,59 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   }
   check(`Jobs: every screen shows its synthetic data (${routes.length} screens)`, missing.length === 0, missing.slice(0, 3).join(' | '))
 
-  // Order and filters the SwiftUI app had.
-  await visit(win, '#/jobs/problems')
-  const problems = await text()
-  check('Jobs: a waiting skip (min_interval_h) is not listed as needing setup', !problems.includes('min_interval_h'))
-  await visit(win, '#/jobs/opportunities/big')
-  const big = await text()
-  check('Jobs: dismissed opportunities are hidden', big.includes('Backend Engineer, Platform') && !big.includes('Dismissed role'))
-  await visit(win, `#/jobs/opportunities/startup/${enc(FIXTURE.opps.northwind)}`)
+  // Discover: grouped by company by prompt score; dismissed roles hidden.
+  await visit(win, '#/jobs')
+  await until(text, (x) => x.includes('Tiny Forge'), 4000)
+  const groups = await companies()
+  const discover = await text()
+  check(
+    'Jobs: results are grouped by company, best prompt score first, and a dismissed role is hidden',
+    groups.join() === 'Tiny Forge:1,Sam Sample:1,Northwind Labs:2,Contoso:1' && !discover.includes('Dismissed role') && has(discover, '2 roles', '4 companies · 5 roles'),
+    groups.join(),
+  )
+  await js(win, `document.getElementById('results-title')?.scrollIntoView({ block: 'start' }); document.querySelector('[data-scroll]').scrollTop -= 120`)
+  await shot(win, 'jobs-discover-results')
+  await js(win, `document.querySelector('[data-scroll]').scrollTop = 0`)
+  const quote = discover.indexOf('Small teams stand out')
+  check('Jobs: the answer is quoted above the results', quote >= 0 && quote < discover.indexOf('Three-person team building'))
+  const pick = (attr: string, value: string) => js(win, `document.querySelector('[data-scroll] [${attr}="${value}"]')?.click()`)
+  await pick('data-segment', 'tiny')
+  const tiny = await companies()
+  await pick('data-min', '0.85')
+  const strong = await companies()
+  await pick('data-segment', 'all')
+  await pick('data-min', '0')
+  const reset = await companies()
+  check(
+    'Jobs: the segment and minimum-score filters narrow the companies, and clear again',
+    tiny.join() === 'Tiny Forge:1,Sam Sample:1' && strong.join() === 'Tiny Forge:1' && reset.length === 4,
+    JSON.stringify({ tiny, strong, reset }),
+  )
+
+  // The answer's links: opp: citations open that role here; the rest stay safe.
+  const answer = await js<{ opp: string[]; plain: boolean; web: string[]; js: boolean }>(
+    win,
+    `(() => { const q = document.querySelector('[data-answer]'); return {
+      opp: [...q.querySelectorAll('a[data-opp]')].map((a) => a.getAttribute('href')),
+      plain: [...q.querySelectorAll('span')].some((s) => s.textContent === 'A role that was removed') && ![...q.querySelectorAll('a')].some((a) => a.textContent === 'A role that was removed'),
+      web: [...q.querySelectorAll('button[data-link]')].map((b) => b.title),
+      js: [...q.querySelectorAll('a, button')].some((e) => (e.getAttribute('href') || e.title || '').startsWith('javascript')) } })()`,
+  )
+  check(
+    'Jobs: answer citations link to their roles, an unknown id is plain text, web links pass the link check, javascript: is inert',
+    answer.opp.join() === ['#/jobs/prompt/2/opp-forge-fe', '#/jobs/prompt/2/opp-founder-idea', '#/jobs/prompt/2/opp-northwind-fe'].join() &&
+      answer.plain &&
+      answer.web.join() === 'https://notes.example.com/robot-tooling' &&
+      !answer.js,
+    JSON.stringify(answer),
+  )
+  await js(win, `document.querySelector('[data-answer] a[data-opp="opp-founder-idea"]')?.click()`)
+  const cited = await until(text, (x) => has(x, 'Founder exploring robot tooling, looking for a co-builder.', 'Why it matches Prompt 2', 'DMs open'), 4000)
+  const citedHash = await js<string>(win, 'location.hash')
+  check('Jobs: clicking a cited role opens it', citedHash === '#/jobs/prompt/2/opp-founder-idea' && cited.includes('DMs open'), citedHash)
+
+  // Role links in crawled data.
+  await visit(win, `#/jobs/prompt/2/${enc(FIXTURE.opps.northwind)}`)
   await until(text, (x) => x.includes('Ways to apply'), 4000)
   const unsafe = await js<{ links: number; buttons: number; plain: boolean }>(
     win,
@@ -91,28 +182,42 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   check('Jobs: a javascript: link in crawled data is plain text, and every link button is http(s) or mailto:', unsafe.links > 3 && unsafe.buttons === 0 && unsafe.plain, JSON.stringify(unsafe))
 
   // The boundary, called the way the page calls it.
-  const boundary = await js<{ js: boolean; mail: boolean; badRef: string }>(
+  const boundary = await js<{ js: boolean; mail: boolean; badRef: string; empty: unknown }>(
     win,
     `(async () => ({
       js: await window.jobs.open('javascript:alert(1)'),
       mail: await window.jobs.open('mailto:a@example.com?attach=/etc/passwd'),
       badRef: await window.jobs.reveal({ kind: 'place', place: '../../etc' }).then(() => 'accepted', (e) => String(e.message || e)),
+      empty: await window.jobs.savePrompt('   ', false),
     }))()`,
   )
-  check('Jobs: the main process refuses javascript: and mailto: with a query, and unknown reveal targets', !boundary.js && !boundary.mail && /invalid reveal target/.test(boundary.badRef), JSON.stringify(boundary))
+  check(
+    'Jobs: the main process refuses javascript:, mailto: with a query, unknown reveal targets and a blank prompt',
+    !boundary.js && !boundary.mail && /invalid reveal target/.test(boundary.badRef) && (boundary.empty as { ok: boolean }).ok === false,
+    JSON.stringify(boundary),
+  )
   await visit(win, '#/jobs/applications')
   const refused = await js<string>(
     win,
     `(async () => { const li = [...document.querySelectorAll('[data-scroll] li')].find((l) => l.textContent.includes('Phone screen booked')); li?.querySelector('button')?.click(); await new Promise((r) => setTimeout(r, 400)); return li?.querySelector('[role=status]')?.textContent ?? '' })()`,
   )
   check('Jobs: Show folder for a folder outside the allowed roots is refused (no Finder)', /outside/.test(refused), refused)
+  const appGroups = await js<string[]>(win, `[...document.querySelectorAll('[data-scroll] section[aria-label]')].map((s) => s.getAttribute('aria-label'))`)
+  check('Jobs: Applications are grouped by company, most recently updated first', appGroups.join() === 'Tiny Forge,Northwind Labs,Contoso', appGroups.join())
 
-  // Live refresh: a new run written by "the engine" appears without a reload.
-  await visit(win, '#/jobs/runs')
+  // Activity: a waiting skip is not "needs setup"; a database write shows without a reload.
+  await visit(win, '#/jobs/activity')
+  const activity = await until(text, (x) => x.includes('Needs setup'), 3000)
+  const setupPart = activity.slice(activity.lastIndexOf('Needs setup'), activity.lastIndexOf('Problems'))
+  check(
+    'Jobs: a waiting skip (min_interval_h) is not listed as needing setup',
+    setupPart.includes('browser profile not logged in') && !setupPart.includes('min_interval_h') && activity.includes('1 source needs setup'),
+    setupPart.slice(0, 200),
+  )
   const newRun = 'run_20260105T120000Z_ee55'
   const db = new DatabaseSync(dbFile(home))
   try {
-    db.prepare("INSERT INTO runs VALUES (?, 'schedule', '2026-01-05T12:00:00Z', '2026-01-05T12:01:00Z', 'ok', '{}')").run(newRun)
+    db.prepare(`INSERT INTO runs (id, "trigger", started_at, finished_at, status, summary_json, prompt_id) VALUES (?, 'schedule', '2026-01-05T12:00:00Z', '2026-01-05T12:01:00Z', 'ok', '{}', ?)`).run(newRun, P.active.id)
   } finally {
     db.close()
   }
@@ -120,24 +225,77 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   const live = await until(text, (x) => x.includes(newRun), 8000)
   check('Jobs: a database write shows on screen without a reload', live.includes(newRun), `${Date.now() - t0} ms`)
 
-  // Run now and Cancel against a stand-in engine that behaves like the CLI.
+  // The prompt: save, no-op, save and run, switch versions, edit from an old one.
   const repo = path.join(path.dirname(home), 'repo')
   mkdirSync(path.join(repo, '.venv', 'bin'), { recursive: true })
   const python = path.join(repo, '.venv', 'bin', 'python')
-  writeFileSync(
-    python,
-    ['#!/bin/sh', "trap 'echo \"run cancelled\" >&2; exit 143' TERM", 'echo run_20260105T130000Z_ff66', 'echo "collecting board_api" >&2', 'i=0; while [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done'].join('\n'),
-  )
+  writeFileSync(python, STAND_IN)
   chmodSync(python, 0o755)
   writeFileSync(path.join(kit.userData, 'settings.json'), JSON.stringify({ jobs: { repoPath: repo } }))
   await visit(win, '#/jobs')
-  await js(win, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent === 'Run now')?.click()`)
-  const running = await until(text, (x) => x.includes('Running run_20260105T130000Z_ff66') && x.includes('collecting board_api'), 6000)
-  check('Jobs: Run now starts the engine, shows the run id and streams its output', has(running, 'Running run_20260105T130000Z_ff66', 'Cancel run', 'collecting board_api'))
-  await shot(win, 'jobs-run-now')
-  await js(win, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent === 'Cancel run')?.click()`)
+  await until(text, (x) => x.includes('Runs use Prompt 2.'), 4000)
+  const idle = { save: await buttonState('Save'), run: await buttonState('Run now'), saveRun: await buttonState('Save and run') }
+  const third = 'Robot tooling startups in Bengaluru or remote. Founding or first engineer.'
+  await typePrompt(third)
+  const dirty = await until(text, (x) => x.includes('Unsaved changes. Saving keeps them as Prompt 3.'), 2000)
+  const edited = { save: await buttonState('Save'), saveRun: await buttonState('Save and run'), run: await buttonState('Run now') }
+  check(
+    'Jobs: Save is enabled only when the text changed; Save and run replaces Run now while it is changed',
+    idle.save === 'disabled' && idle.run === 'enabled' && idle.saveRun === 'missing' && edited.save === 'enabled' && edited.saveRun === 'enabled' && edited.run === 'missing' && dirty.includes('Unsaved changes'),
+    JSON.stringify({ idle, edited }),
+  )
+  await shot(win, 'jobs-prompt-edited')
+  await click('Save')
+  const saved = await until(text, (x) => has(x, 'Saved as Prompt 3.', 'How the engine reads Prompt 3', 'synthetic reading', 'No matches for Prompt 3 yet') || x.includes('Not saved'), 8000)
+  const tabs = await js<string[]>(win, `[...document.querySelectorAll('nav[aria-label="Prompt versions"] a')].map((a) => a.innerText.replace(/\\s+/g, ' ').trim())`)
+  check(
+    'Jobs: Save runs prompt set, and the new version becomes active with its reading and an empty result',
+    has(saved, 'Saved as Prompt 3.', 'How the engine reads Prompt 3', 'synthetic reading', 'No matches for Prompt 3 yet', 'No answer for Prompt 3 yet') && tabs[0]?.startsWith('Prompt 3 active') && tabs.length === 3 && (await promptValue()) === third,
+    `${tabs.join(' | ')} :: ${saved.slice(0, 300)}`,
+  )
+  await shot(win, 'jobs-prompt-saved')
+  // Saving the same text again changes nothing; the field follows the active prompt.
+  check('Jobs: after saving, Save is disabled again', (await buttonState('Save')) === 'disabled')
+  const fourth = `${third} Not big companies.`
+  await typePrompt(fourth)
+  await until(text, (x) => x.includes('Saving keeps them as Prompt 4.'), 2000)
+  await click('Save and run')
+  const running = await until(text, (x) => has(x, `Running ${NEW_RUN_ID}`, 'collecting board_api', 'Saved as Prompt 4.'), 8000)
+  check(
+    'Jobs: Save and run saves Prompt 4, then starts a run that streams its output, with Cancel run offered',
+    has(running, `Running ${NEW_RUN_ID}`, 'collecting board_api', 'Saved as Prompt 4.', 'The run has started.') && (await buttonState('Cancel run')) === 'enabled',
+    running.slice(0, 300),
+  )
+  await shot(win, 'jobs-save-and-run')
+  await click('Cancel run')
   const cancelled = await until(text, (x) => x.includes('The manual run was cancelled.'), 6000)
-  check('Jobs: Cancel stops the run (exit 143) and Run now is offered again', has(cancelled, 'The manual run was cancelled.', 'run cancelled', 'Run now'))
+  check('Jobs: Cancel stops the run (exit 143) and Run now is offered again', has(cancelled, 'The manual run was cancelled.', 'run cancelled') && (await buttonState('Run now')) === 'enabled')
+  // Switch versions with the tabs.
+  await js(win, `[...document.querySelectorAll('nav[aria-label="Prompt versions"] a')].find((a) => a.innerText.startsWith('Prompt 1'))?.click()`)
+  const v1 = await until(text, (x) => x.includes('Northwind Labs leads for this prompt'), 4000)
+  const v1Groups = await companies()
+  check(
+    'Jobs: the version tabs switch to Prompt 1, with its own answer and matches, still grouped by company',
+    (await js<string>(win, 'location.hash')) === '#/jobs/prompt/1' && v1.includes('Northwind Labs leads for this prompt') && v1Groups.join() === 'Northwind Labs:2,Contoso:1' && !v1.includes('Small teams stand out'),
+    v1Groups.join(),
+  )
+  await js(win, `document.querySelector('[data-scroll] details summary')?.click()`)
+  await click('Edit from this version')
+  const reused = await until(text, (x) => x.includes('Saving keeps them as Prompt 5.'), 2000)
+  check('Jobs: Edit from this version puts that text in the editor as unsaved changes', (await promptValue()) === P.first.text && reused.includes('Unsaved changes'))
+  await shot(win, 'jobs-prompt-1')
+  await typePrompt(fourth)
+  await visit(win, '#/jobs')
+  await until(text, (x) => x.includes('Runs use Prompt 4.'), 3000)
+
+  // A database from before migration 002: the editor explains the update.
+  const old = path.join(path.dirname(home), 'before-prompts')
+  buildSyntheticHome(old, { prompts: false })
+  process.env.JOBCRAWLER_HOME = old
+  win.webContents.send('jobs:changed')
+  const pre = await until(text, (x) => x.includes('This database is from before prompts'), 5000)
+  check('Jobs: a database from before prompts shows the editor and how to update the engine', has(pre, 'Search prompt', 'python -m jobcrawler migrate') && !pre.includes('What the crawler found'))
+  await shot(win, 'jobs-before-prompts')
 
   // No database yet.
   process.env.JOBCRAWLER_HOME = path.join(path.dirname(home), 'never-ran')
@@ -147,7 +305,7 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   await shot(win, 'jobs-missing')
   // First run on a new Mac: no database and no Python where settings.json points. Run now must say so.
   writeFileSync(path.join(kit.userData, 'settings.json'), JSON.stringify({ jobs: { repoPath: path.join(path.dirname(home), 'no-checkout') } }))
-  await js(win, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent === 'Run now')?.click()`)
+  await click('Run now')
   const firstRun = await until(text, (x) => x.includes('No Python at'), 4000)
   check('Jobs: Run now with no database and no Python shows the error on the first-run screen', has(firstRun, "Job Crawler hasn't run yet", 'No Python at'), firstRun.slice(0, 200))
   await shot(win, 'jobs-missing-run')
@@ -160,16 +318,16 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   const older = addSyntheticRuns(many, 200)
   process.env.JOBCRAWLER_HOME = many
   win.webContents.send('jobs:changed')
-  await visit(win, '#/jobs/runs')
+  await visit(win, '#/jobs/activity')
   await until(text, (x) => x.includes(older[150].id), 5000)
-  const pick = older[150].id
+  const chosen = older[150].id
   // The fixture's three runs are newer than all 200, so the run is row 3 + 150.
   await js(
     win,
     `(() => { const row = document.querySelectorAll('[data-scroll] tr[aria-selected]')[153]
       const box = row?.closest('[data-slot=data-table]'); if (box) box.scrollTop = row.offsetTop - 40; row?.click() })()`,
   )
-  await until(text, (x) => x.includes(`synthetic error for ${pick}`), 4000)
+  await until(text, (x) => x.includes(`synthetic error for ${chosen}`), 4000)
   const layout = await js<{ heading: number; pane: number; listScrolls: boolean; stickyGap: number; selectedVisible: boolean }>(
     win,
     `(() => {
@@ -189,9 +347,9 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
     layout.heading > 0 && layout.heading < layout.pane - 120 && layout.listScrolls && Math.abs(layout.stickyGap) <= 2 && layout.selectedVisible,
     JSON.stringify(layout),
   )
-  await shot(win, 'jobs-runs-200')
+  await shot(win, 'jobs-activity-200')
   // A deep link to a run lower in the list scrolls the list to it.
-  await visit(win, `#/jobs/runs/${enc(older[180].id)}`)
+  await visit(win, `#/jobs/activity/${enc(older[180].id)}`)
   await until(text, (x) => x.includes(`synthetic error for ${older[180].id}`), 4000)
   const deep = await js<boolean>(
     win,
@@ -201,18 +359,19 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
 
   // A run outside the snapshot (the snapshot holds the newest 200) is read directly.
   const oldest = older.at(-1)!.id
-  await visit(win, `#/jobs/runs/${enc(oldest)}`)
+  await visit(win, `#/jobs/activity/${enc(oldest)}`)
   const outside = await until(text, (x) => x.includes(`synthetic error for ${oldest}`), 4000)
+  const outsideSources = outside.slice(outside.indexOf('Sources in this run'), outside.indexOf('Needs setup'))
   check(
     'Jobs: a run link older than the newest 200 shows that run, not the latest',
-    has(outside, 'Sources in this run', oldest, `synthetic error for ${oldest}`) && !outside.includes('HTTP 503 from https://feeds.example.com/launches'),
+    has(outside, 'Sources in this run', oldest, `synthetic error for ${oldest}`) && !outsideSources.includes('HTTP 503 from https://feeds.example.com/launches'),
     outside.slice(0, 200),
   )
-  await visit(win, `#/jobs/runs/${enc('run_20990101T000000Z_zz99')}`)
+  await visit(win, `#/jobs/activity/${enc('run_20990101T000000Z_zz99')}`)
   const gone = await until(text, (x) => x.includes('Run unavailable'), 4000)
   check(
     'Jobs: a run id that is not in the database shows "Run unavailable", not the latest run',
-    gone.includes('Run unavailable') && !gone.includes('Sources in this run') && !gone.includes('HTTP 503 from https://feeds.example.com/launches'),
+    gone.includes('Run unavailable') && !gone.includes('Sources in this run'),
     gone.slice(0, 200),
   )
 
@@ -229,12 +388,12 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
     await sleep(400)
     const audit = kit.audit(`${theme}, selected failed and cancelled runs`)
     for (const id of [failedRun, cancelledRun]) {
-      await visit(win, `#/jobs/runs/${enc(id)}`)
+      await visit(win, `#/jobs/activity/${enc(id)}`)
       await until(text, (x) => x.includes(`synthetic error for ${id}`), 4000)
       // A hidden window paints only when captured, so the shot also lets the
       // theme's colour transition finish before the audit reads the colours.
       await shot(win, `jobs-run-selected-${id === failedRun ? 'failed' : 'cancelled'}-${theme}`)
-      await audit.run(win, `#/jobs/runs/${id}`)
+      await audit.run(win, `#/jobs/activity/${id}`)
     }
     audit.report()
   }
@@ -242,7 +401,7 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   process.env.JOBCRAWLER_HOME = home
   win.webContents.send('jobs:changed')
   await visit(win, '#/jobs')
-  await until(text, (x) => x.includes('Last run'), 5000)
+  await until(text, (x) => x.includes('Search prompt') && x.includes('Prompt 4'), 5000)
 
   // Journey at a 1,050px window: the pane is under 880px, so the list and detail
   // stack. Search and the chooser come first, in view and in focus order.
@@ -261,6 +420,16 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
     JSON.stringify(stack),
   )
   await shot(win, 'jobs-journey-1050')
+  // Discover at 1,050px: the company list stacks above the role, and nothing overflows sideways.
+  await visit(win, `#/jobs/prompt/2/${enc(FIXTURE.opps.northwind)}`)
+  await until(text, (x) => x.includes('Why it matches Prompt 2'), 4000)
+  const narrow = await js<{ overflow: number; listAbove: boolean }>(
+    win,
+    `(() => { const pane = document.querySelector('[data-scroll]'); const list = pane.querySelector('[data-slot=split-list]'); const d = pane.querySelector('article.panel')
+      return { overflow: pane.scrollWidth - pane.clientWidth, listAbove: !!list && !!d && list.getBoundingClientRect().bottom <= d.getBoundingClientRect().top + 1 } })()`,
+  )
+  check('Jobs: Discover at 1,050px stacks companies above the open role without sideways scrolling', narrow.overflow <= 0 && narrow.listAbove, JSON.stringify(narrow))
+  await shot(win, 'jobs-discover-1050')
   win.setSize(1280, 900)
   await sleep(300)
 

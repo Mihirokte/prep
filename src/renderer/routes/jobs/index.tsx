@@ -3,18 +3,18 @@ import { jobsBridge } from '../../jobs/api'
 import { JOBS_SCREENS, parseJobsHash } from '../../jobs/route'
 import { useJobsSnapshot } from '../../jobs/store'
 import { EmptyState, PageHeader } from '../../ui/layout'
+import { Activity } from './Activity'
 import { Applications } from './Applications'
+import { Discover } from './Discover'
 import { Journey } from './Journey'
-import { Opportunities } from './Opportunities'
-import { Overview } from './Overview'
-import { Problems } from './Problems'
 import { RunButtons, RunOutput } from './RunControl'
-import { Runs } from './Runs'
 import { Storage } from './Storage'
 
-// The Jobs area: everything the SwiftUI Job Crawler app showed, read from the
-// engine's database through the main process. The shell routes every
-// #/jobs... hash here (the default export) and lists `nav` in its sidebar.
+// The Jobs area, built around one search prompt: Discover (the prompt and its
+// results by version, grouped by company), Activity, Applications, Journey and
+// Storage, read from the engine's database through the main process. The shell
+// routes every #/jobs... hash here (the default export) and lists `nav` in its
+// sidebar and the ⌘K palette.
 
 /** The Jobs entries for the shell's sidebar. */
 export const nav: { label: string; href: string }[] = JOBS_SCREENS.map(({ label, href }) => ({ label, href }))
@@ -26,7 +26,7 @@ export default function JobsArea({ hash }: { hash: string }) {
     return (
       <>
         <PageHeader title="Jobs" />
-        <EmptyState title="Jobs is on the Mac only">Open Prep on the Mac to see Job Crawler's runs and opportunities.</EmptyState>
+        <EmptyState title="Jobs is on the Mac only">Open Career on the Mac to search with your prompt and see what Job Crawler found.</EmptyState>
       </>
     )
   }
@@ -34,7 +34,7 @@ export default function JobsArea({ hash }: { hash: string }) {
     return (
       <>
         <PageHeader title="Jobs" />
-        <EmptyState title="Not found" action={<a href="#/jobs">Jobs overview</a>}>
+        <EmptyState title="Not found" action={<a href="#/jobs">Discover</a>}>
           There is no Jobs page at this address.
         </EmptyState>
       </>
@@ -63,16 +63,12 @@ export default function JobsArea({ hash }: { hash: string }) {
   } else {
     const s = result.snapshot
     body =
-      route.screen === 'overview' ? (
-        <Overview snapshot={s} />
-      ) : route.screen === 'runs' ? (
-        <Runs snapshot={s} id={route.id} />
-      ) : route.screen === 'problems' ? (
-        <Problems snapshot={s} />
+      route.screen === 'discover' ? (
+        <Discover snapshot={s} version={route.version} id={route.id} />
+      ) : route.screen === 'activity' ? (
+        <Activity snapshot={s} id={route.id} />
       ) : route.screen === 'journey' ? (
         <Journey snapshot={s} id={route.id} />
-      ) : route.screen === 'opportunities' ? (
-        <Opportunities snapshot={s} segment={route.segment} id={route.id} />
       ) : route.screen === 'applications' ? (
         <Applications snapshot={s} />
       ) : (
