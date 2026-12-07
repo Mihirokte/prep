@@ -26,28 +26,13 @@ This lesson is about the structural shift this represents. 2D seg, detection, an
 ## The Concept
 
 ### The three generations
-```text
-flowchart LR
-    subgraph SAM1["SAM (2023)"]
-        A1["Image + point/box prompt"] --> A2["ViT encoder"] --> A3["Mask decoder"]
-        A3 --> A4["Mask for that prompt"]
-    end
-    subgraph GSAM2["Grounded SAM 2 (2024)"]
-        B1["Text"] --> B2["Grounding DINO"] --> B3["Boxes"] --> B4["SAM 2"] --> B5["Masks + tracking"]
-        B6["Image"] --> B2
-        B6 --> B4
-    end
-    subgraph SAM3["SAM 3 (2025)"]
-        C1["Text OR image exemplar"] --> C2["Shared backbone"]
-        C3["Image"] --> C2
-        C2 --> C4["Image detector + memory tracker<br/>+ presence head"]
-        C4 --> C5["All matching masks<br/>+ instance IDs"]
-    end
 
-    style SAM1 fill:#e5e7eb,stroke:#6b7280
-    style GSAM2 fill:#fef3c7,stroke:#d97706
-    style SAM3 fill:#dcfce7,stroke:#16a34a
-```
+| Generation | Input | Pipeline | Output |
+|---|---|---|---|
+| SAM (2023) | Image + point/box prompt | ViT encoder, then mask decoder | Mask for that prompt |
+| Grounded SAM 2 (2024) | Text and image | Grounding DINO turns the text and image into boxes; SAM 2 takes the boxes and the image | Masks + tracking |
+| SAM 3 (2025) | Text OR image exemplar, plus the image | Shared backbone, then image detector + memory tracker + presence head | All matching masks + instance IDs |
+
 ### Promptable Concept Segmentation
 
 A "concept prompt" is a short noun phrase (`"yellow school bus"`, `"striped red umbrella"`, `"hand holding a mug"`) or an image exemplar. The model returns segmentation masks for every instance in the image that matches the concept, plus a unique instance ID per match.

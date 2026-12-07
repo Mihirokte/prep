@@ -54,40 +54,21 @@ The optimizer updates parameters using their gradients. SGD: `param -= lr * grad
 Batching matters for two reasons. First, you cannot fit the entire dataset in memory for large problems. Second, mini-batch gradient descent provides noise that helps escape local minima. The DataLoader splits data into batches and optionally shuffles between epochs.
 
 ### Framework Architecture
-```text
-graph TD
-    subgraph "Modules"
-        Linear["Linear<br/>W*x + b"]
-        ReLU["ReLU<br/>max(0, x)"]
-        Sigmoid["Sigmoid<br/>1/(1+e^-x)"]
-        Dropout["Dropout<br/>random zero mask"]
-        BatchNorm["BatchNorm<br/>normalize activations"]
-    end
 
-    subgraph "Containers"
-        Sequential["Sequential<br/>chains modules"]
-    end
+| Group | Class | What it does | Connects to |
+|---|---|---|---|
+| Modules | Linear | `W*x + b` | contained by Sequential |
+| Modules | ReLU | `max(0, x)` | contained by Sequential |
+| Modules | Sigmoid | `1/(1+e^-x)` | |
+| Modules | Dropout | random zero mask | |
+| Modules | BatchNorm | normalize activations | |
+| Containers | Sequential | chains modules | contains Linear and ReLU; runs forward/backward through MSELoss |
+| Loss Functions | MSELoss | `(pred - target)^2` | Sequential's forward/backward |
+| Loss Functions | BCELoss | binary cross-entropy | |
+| Optimizers | SGD | `param -= lr * grad` | updates Sequential |
+| Optimizers | Adam | adaptive moments | |
+| Data | DataLoader | batching + shuffle | feeds Sequential |
 
-    subgraph "Loss Functions"
-        MSE["MSELoss<br/>(pred - target)^2"]
-        BCE["BCELoss<br/>binary cross-entropy"]
-    end
-
-    subgraph "Optimizers"
-        SGD["SGD<br/>param -= lr * grad"]
-        Adam["Adam<br/>adaptive moments"]
-    end
-
-    subgraph "Data"
-        DataLoader["DataLoader<br/>batching + shuffle"]
-    end
-
-    Sequential --> |"contains"| Linear
-    Sequential --> |"contains"| ReLU
-    Sequential --> |"forward/backward"| MSE
-    SGD --> |"updates"| Sequential
-    DataLoader --> |"feeds"| Sequential
-```
 ### Training Loop
 ```mermaid
 sequenceDiagram

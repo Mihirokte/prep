@@ -163,28 +163,20 @@ Missing a fraudulent transaction (FN) costs 100x more than a false alarm (FP). T
 
 This is the most principled approach when you can estimate real-world costs. A missed cancer diagnosis has a very different cost than a false alarm that leads to an extra biopsy. Making these costs explicit forces the right tradeoffs.
 
-### Decision Flowchart
-```text
-flowchart TD
-    A[Start: Imbalanced Dataset] --> B{How imbalanced?}
-    B -->|"< 70/30"| C["Mild: try class weights first"]
-    B -->|"70/30 to 95/5"| D["Moderate: SMOTE + class weights"]
-    B -->|"> 95/5"| E["Severe: combine multiple strategies"]
-    C --> F{Enough data?}
-    D --> F
-    E --> F
-    F -->|"< 1000 samples"| G["Oversample or SMOTE, avoid undersampling"]
-    F -->|"1000-10000"| H["SMOTE + threshold tuning"]
-    F -->|"> 10000"| I["Undersampling OK, or class weights"]
-    G --> J[Train + Evaluate with F1/AUPRC]
-    H --> J
-    I --> J
-    J --> K{Recall high enough?}
-    K -->|No| L[Lower threshold]
-    K -->|Yes| M{Precision acceptable?}
-    M -->|No| N[Raise threshold or add features]
-    M -->|Yes| O[Ship it]
-```
+### Decision Steps
+
+1. Start from the imbalanced dataset and ask how imbalanced it is:
+   - Mild (below 70/30): try class weights first.
+   - Moderate (70/30 to 95/5): SMOTE + class weights.
+   - Severe (above 95/5): combine multiple strategies.
+2. Then ask whether you have enough data:
+   - Fewer than 1,000 samples: oversample or SMOTE, avoid undersampling.
+   - 1,000 to 10,000: SMOTE + threshold tuning.
+   - More than 10,000: undersampling is OK, or class weights.
+3. Train, and evaluate with F1 or AUPRC.
+4. If recall is not high enough, lower the threshold.
+5. If recall is high enough but precision is not acceptable, raise the threshold or add features.
+6. If recall and precision are both acceptable, ship it.
 
 ## Build It
 

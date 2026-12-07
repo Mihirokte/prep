@@ -146,38 +146,23 @@ Fine-tuning a 7B model on 10,000 high-quality instruction pairs takes approximat
 - 10.24M / 3,000 = ~3,400 seconds = ~57 minutes
 
 For our mini GPT (4 layers, 128 dims), training is nearly instant. The point is understanding the mechanics, not the scale.
-```text
-graph TD
-    subgraph SFT["Supervised Fine-Tuning Pipeline"]
-        direction TB
-        D["Instruction Dataset\n(10K-100K examples)"] --> F["Format into\n(instruction, response) pairs"]
-        F --> T["Tokenize with\nchat template"]
-        T --> M["Create loss mask\n(1 for response, 0 for instruction)"]
-        M --> FW["Forward pass\n(full sequence)"]
-        FW --> L["Compute masked loss\n(response tokens only)"]
-        L --> BW["Backward pass"]
-        BW --> U["Update weights\n(lr=2e-5, 1-3 epochs)"]
-    end
 
-    subgraph Base["Base Model\n(pre-trained)"]
-        B1["Knows language"]
-        B2["Knows facts"]
-        B3["No conversation pattern"]
-    end
+The supervised fine-tuning pipeline turns a base model into a chat model:
 
-    subgraph Chat["Chat Model\n(after SFT)"]
-        C1["Knows language"]
-        C2["Knows facts"]
-        C3["Follows instructions"]
-    end
+1. Start from an instruction dataset (10K-100K examples).
+2. Format it into (instruction, response) pairs.
+3. Tokenize with the chat template.
+4. Create the loss mask (1 for response, 0 for instruction).
+5. Forward pass (full sequence).
+6. Compute the masked loss (response tokens only).
+7. Backward pass.
+8. Update weights (lr=2e-5, 1-3 epochs).
 
-    Base --> SFT --> Chat
-
-    style D fill:#1a1a2e,stroke:#e94560,color:#fff
-    style L fill:#1a1a2e,stroke:#e94560,color:#fff
-    style B3 fill:#1a1a2e,stroke:#e94560,color:#fff
-    style C3 fill:#1a1a2e,stroke:#51cf66,color:#fff
-```
+| | Base model (pre-trained) | Chat model (after SFT) |
+|---|---|---|
+| Language | Knows language | Knows language |
+| Facts | Knows facts | Knows facts |
+| Conversation | No conversation pattern | Follows instructions |
 
 ## Build It
 

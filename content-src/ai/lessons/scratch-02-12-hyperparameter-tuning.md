@@ -57,20 +57,13 @@ Grid search has a fundamental flaw: if one hyperparameter matters and the other 
 ### Random Search
 
 Random search samples hyperparameters from distributions instead of a grid. With the same budget of 9 evaluations, you get 9 unique values of each hyperparameter.
-```text
-flowchart LR
-    subgraph Grid Search
-        G1[3 unique learning rates]
-        G2[3 unique max depths]
-        G3[9 total evaluations]
-    end
 
-    subgraph Random Search
-        R1[9 unique learning rates]
-        R2[9 unique max depths]
-        R3[9 total evaluations]
-    end
-```
+| | Grid search | Random search |
+|---|---|---|
+| Unique learning rates | 3 | 9 |
+| Unique max depths | 3 | 9 |
+| Total evaluations | 9 | 9 |
+
 Why random beats grid (Bergstra & Bengio, 2012):
 
 - Most hyperparameters have low effective dimensionality. Only 1-2 of 6 hyperparameters usually matter for a given problem.

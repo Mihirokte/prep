@@ -22,16 +22,15 @@ You will spend more time in the terminal than in any editor. Training runs, GPU 
 This lesson covers the terminal skills that matter for AI work. No history of Unix. No deep-dive into Bash scripting. Just what you need.
 
 ## The Concept
-```text
-graph TD
-    subgraph tmux["tmux session: training"]
-        subgraph top["Top row"]
-            P1["Pane 1: Training run<br/>python train.py<br/>Epoch 12/100 ..."]
-            P2["Pane 2: GPU monitor<br/>watch -n1 nvidia-smi<br/>GPU: 78% | Mem: 14/24G"]
-        end
-        P3["Pane 3: Logs + experiments<br/>tail -f logs/train.log | grep loss"]
-    end
-```
+
+One tmux session, `training`, split into three panes:
+
+| Pane | Where | Runs | Shows |
+|---|---|---|---|
+| 1. Training run | Top row | `python train.py` | `Epoch 12/100 ...` |
+| 2. GPU monitor | Top row | `watch -n1 nvidia-smi` | `GPU: 78% \| Mem: 14/24G` |
+| 3. Logs + experiments | Bottom row | `tail -f logs/train.log \| grep loss` | |
+
 Three things running at once. One terminal. You can detach, go home, SSH back in, and reattach. The training keeps running.
 
 ## Build It

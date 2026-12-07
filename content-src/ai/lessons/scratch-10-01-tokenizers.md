@@ -144,21 +144,14 @@ Llama 2 uses SentencePiece BPE with a vocabulary of 32,000 tokens. T5 uses Sente
 ### Vocabulary Size Tradeoffs
 
 This is a real engineering decision with measurable consequences.
-```text
-graph LR
-    subgraph Small["Small Vocab (32K)\ne.g., BERT, T5"]
-        S1["More tokens per text"]
-        S2["Longer sequences"]
-        S3["Smaller embedding matrix"]
-        S4["Better rare-word handling"]
-    end
-    subgraph Large["Large Vocab (128K+)\ne.g., Llama 3, GPT-4o"]
-        L1["Fewer tokens per text"]
-        L2["Shorter sequences"]
-        L3["Larger embedding matrix"]
-        L4["Faster inference"]
-    end
-```
+
+| | Small vocab (32K), e.g. BERT, T5 | Large vocab (128K+), e.g. Llama 3, GPT-4o |
+|---|---|---|
+| Tokens per text | More | Fewer |
+| Sequence length | Longer | Shorter |
+| Embedding matrix | Smaller | Larger |
+| Advantage | Better rare-word handling | Faster inference |
+
 Concrete numbers. For a 128K vocabulary with 4,096-dimensional embeddings, the embedding matrix alone is 128,000 x 4,096 = 524 million parameters. For a 32K vocabulary, it is 131 million parameters. That is a 400M parameter difference from the tokenizer choice alone.
 
 But larger vocabularies compress text more aggressively. The same English paragraph that takes 100 tokens with a 32K vocabulary might take 70 tokens with a 128K vocabulary. That means 30% fewer forward passes during generation. For a model serving millions of requests, that is a direct reduction in compute cost.

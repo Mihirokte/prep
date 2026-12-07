@@ -47,34 +47,17 @@ The test set is your hold-out guarantee that the reported performance reflects h
 ### K-Fold Cross-Validation
 
 With small datasets, a single train/validation split wastes data and gives noisy estimates. K-fold cross-validation uses all the data for both training and validation:
-```text
-flowchart TB
-    subgraph Fold1["Fold 1"]
-        direction LR
-        V1["Val"] --- T1a["Train"] --- T1b["Train"] --- T1c["Train"] --- T1d["Train"]
-    end
-    subgraph Fold2["Fold 2"]
-        direction LR
-        T2a["Train"] --- V2["Val"] --- T2b["Train"] --- T2c["Train"] --- T2d["Train"]
-    end
-    subgraph Fold3["Fold 3"]
-        direction LR
-        T3a["Train"] --- T3b["Train"] --- V3["Val"] --- T3c["Train"] --- T3d["Train"]
-    end
-    subgraph Fold4["Fold 4"]
-        direction LR
-        T4a["Train"] --- T4b["Train"] --- T4c["Train"] --- V4["Val"] --- T4d["Train"]
-    end
-    subgraph Fold5["Fold 5"]
-        direction LR
-        T5a["Train"] --- T5b["Train"] --- T5c["Train"] --- T5d["Train"] --- V5["Val"]
-    end
-    Fold1 --> R["Average scores"]
-    Fold2 --> R
-    Fold3 --> R
-    Fold4 --> R
-    Fold5 --> R
-```
+
+| | Part 1 | Part 2 | Part 3 | Part 4 | Part 5 |
+|---|---|---|---|---|---|
+| Fold 1 | **Val** | Train | Train | Train | Train |
+| Fold 2 | Train | **Val** | Train | Train | Train |
+| Fold 3 | Train | Train | **Val** | Train | Train |
+| Fold 4 | Train | Train | Train | **Val** | Train |
+| Fold 5 | Train | Train | Train | Train | **Val** |
+
+The five fold scores are averaged.
+
 1. Split data into $K$ equal-sized folds
 2. For each fold, train on $K-1$ folds and validate on the remaining fold
 3. Average the $K$ validation scores

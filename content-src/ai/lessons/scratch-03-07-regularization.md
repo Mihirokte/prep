@@ -126,24 +126,13 @@ That's it. No mean computation, no beta parameter. The observation: the re-cente
 LLaMA, LLaMA 2, LLaMA 3, Mistral, and most modern LLMs use RMSNorm instead of LayerNorm. At the scale of billions of parameters and trillions of tokens, that 10% savings is significant.
 
 ### Normalization Comparison
-```text
-graph TD
-    subgraph "Batch Normalization"
-        BN_D["Normalize across BATCH<br/>for each feature"]
-        BN_S["Batch: [x1, x2, x3, x4]<br/>Feature 1: normalize [x1f1, x2f1, x3f1, x4f1]"]
-        BN_P["Needs batch > 32<br/>Different train vs eval<br/>Used in CNNs"]
-    end
-    subgraph "Layer Normalization"
-        LN_D["Normalize across FEATURES<br/>for each sample"]
-        LN_S["Sample x1: normalize [f1, f2, f3, f4]"]
-        LN_P["Batch-independent<br/>Same train vs eval<br/>Used in Transformers"]
-    end
-    subgraph "RMS Normalization"
-        RN_D["Like LayerNorm<br/>but skip mean subtraction"]
-        RN_S["Just divide by RMS<br/>No centering"]
-        RN_P["10% faster than LayerNorm<br/>Same accuracy<br/>Used in LLaMA, Mistral"]
-    end
-```
+
+| Method | Normalizes | Example | Trade-offs | Used in |
+|---|---|---|---|---|
+| Batch Normalization | across the batch, for each feature | Batch [x1, x2, x3, x4]: feature 1 normalizes [x1f1, x2f1, x3f1, x4f1] | Needs batch > 32. Different in train and eval. | CNNs |
+| Layer Normalization | across the features, for each sample | Sample x1: normalize [f1, f2, f3, f4] | Batch-independent. Same in train and eval. | Transformers |
+| RMS Normalization | like LayerNorm, but skips mean subtraction | Just divide by RMS, no centering | 10% faster than LayerNorm, same accuracy. | LLaMA, Mistral |
+
 ### Data Augmentation as Regularization
 
 Not a model modification but a data modification. Transform training inputs while preserving labels:

@@ -160,28 +160,15 @@ Llama 3 405B on 16,384 H100s:
 This 3D decomposition (8 x 16 x 128 = 16,384) is how you scale to thousands of GPUs. Each GPU sees a different data shard (data parallel), holds one slice of each layer (tensor parallel), and computes a different set of layers (pipeline parallel).
 
 DeepSeek V3 took a different approach. Their Mixture of Experts architecture activates only 37B out of 671B parameters per token. This means each GPU only needs to compute (and store activations for) the active parameters. They trained on 2,048 H800 GPUs -- less than 1/8 of Meta's GPU count -- for $5.6M vs Meta's estimated $100M.
-```text
-graph TD
-    subgraph ThreeD["3D Parallelism (Llama 3 405B)"]
-        direction TB
-        subgraph DP["Data Parallel (128-way)\nSplit batch across 128 groups"]
-            subgraph PP["Pipeline Parallel (16-way)\nSplit layers across 16 stages"]
-                subgraph TP["Tensor Parallel (8-way)\nSplit each layer across 8 GPUs"]
-                    G1["GPU 1\nSlice of layers 1-N"]
-                    G2["GPU 2\nSlice of layers 1-N"]
-                    G8["GPU 8\nSlice of layers 1-N"]
-                end
-            end
-        end
-    end
 
-    N1["Total: 8 x 16 x 128 = 16,384 GPUs"]
+3D parallelism for Llama 3 405B, outermost level first:
 
-    style G1 fill:#1a1a2e,stroke:#0f3460,color:#fff
-    style G2 fill:#1a1a2e,stroke:#0f3460,color:#fff
-    style G8 fill:#1a1a2e,stroke:#0f3460,color:#fff
-    style N1 fill:#1a1a2e,stroke:#e94560,color:#fff
-```
+| Level | Degree | Splits |
+|---|---|---|
+| Data Parallel | 128-way | the batch across 128 groups |
+| Pipeline Parallel | 16-way | the layers across 16 stages |
+| Tensor Parallel | 8-way | each layer across 8 GPUs: GPU 1 to GPU 8 each hold a slice of layers 1-N |
+| Total | 8 x 16 x 128 | 16,384 GPUs |
 
 ## Build It
 

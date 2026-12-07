@@ -91,24 +91,14 @@ Phase 2 (T/2 to T):    lr ramps from lr_max to lr_max/10000
 1cycle often trains faster than cosine annealing for a fixed compute budget. The tradeoff: you must know the total number of steps in advance.
 
 ### Schedule Shapes
-```text
-graph LR
-    subgraph "Constant"
-        C1["lr"] --- C2["lr"] --- C3["lr"]
-    end
 
-    subgraph "Step Decay"
-        S1["0.1"] --- S2["0.1"] --- S3["0.01"] --- S4["0.001"]
-    end
+| Schedule | Learning rate over training |
+|---|---|
+| Constant | lr, lr, lr |
+| Step Decay | 0.1, 0.1, 0.01, 0.001 |
+| Cosine Annealing | starts at lr_max, falls gradually, then steeply, and ends at lr_min |
+| Warmup + Cosine | rises from 0 to lr_max, then follows a cosine down to lr_min |
 
-    subgraph "Cosine Annealing"
-        CS1["lr_max"] --> CS2["gradual"] --> CS3["steep"] --> CS4["lr_min"]
-    end
-
-    subgraph "Warmup + Cosine"
-        WC1["0"] --> WC2["lr_max"] --> WC3["cosine"] --> WC4["lr_min"]
-    end
-```
 ### Decision Table
 
 Choosing a LR schedule:
@@ -121,15 +111,13 @@ Choosing a LR schedule:
 | Yes | Moderate | Cosine Annealing (safe default) | Set lr_min = lr_max / 10 |
 
 ### Real Numbers from Published Models
-```text
-graph TD
-    subgraph "Published LR Configs"
-        L3["Llama 3 (405B)<br/>Peak: 3e-4<br/>Warmup: 2000 steps<br/>Schedule: Cosine to 3e-5"]
-        G3["GPT-3 (175B)<br/>Peak: 6e-4<br/>Warmup: 375M tokens<br/>Schedule: Cosine to 0"]
-        R50["ResNet-50<br/>Peak: 0.1<br/>Warmup: none<br/>Schedule: Step decay x0.1 at 30,60,90"]
-        B["BERT (340M)<br/>Peak: 1e-4<br/>Warmup: 10K steps<br/>Schedule: Linear decay"]
-    end
-```
+
+| Model | Peak LR | Warmup | Schedule |
+|---|---|---|---|
+| Llama 3 (405B) | 3e-4 | 2000 steps | Cosine to 3e-5 |
+| GPT-3 (175B) | 6e-4 | 375M tokens | Cosine to 0 |
+| ResNet-50 | 0.1 | none | Step decay x0.1 at 30, 60, 90 |
+| BERT (340M) | 1e-4 | 10K steps | Linear decay |
 
 ## Build It
 

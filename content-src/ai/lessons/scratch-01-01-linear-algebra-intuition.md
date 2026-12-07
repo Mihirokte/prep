@@ -114,16 +114,16 @@ Projection is everywhere in ML:
 - Linear regression minimizes the distance from observations to the column space -- the solution IS a projection
 - PCA projects data onto the directions of maximum variance
 - Attention in transformers computes projections of queries onto keys
-```text
-graph LR
-    subgraph Projection["Projection of a onto b"]
-        direction TB
-        O["Origin"] --> |"b (direction)"| B["b"]
-        O --> |"a (original)"| A["a"]
-        O --> |"proj_b(a)"| P["projection"]
-        A -.-> |"residual (perpendicular)"| P
-    end
-```
+
+The vectors in a projection of **a** onto **b**:
+
+| Vector | Runs | Role |
+|---|---|---|
+| b | from the origin | the direction |
+| a | from the origin | the original vector |
+| proj_b(a) | from the origin, along b | the projection |
+| residual | between a and the projection | perpendicular to b |
+
 **Example:** $a = [3, 4]$, $b = [1, 0]$
 
 $\mathop{\mathrm{proj}}_b(a) = (3 \cdot 1 + 4 \cdot 0) / (1 \cdot 1 + 0 \cdot 0) \cdot [1, 0] = 3 \cdot [1, 0] = [3, 0]$

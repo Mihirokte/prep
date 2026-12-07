@@ -8,7 +8,8 @@ import type { Content, Lesson } from './types'
 //
 // Diagrams are static. The only diagram is a Mermaid sequenceDiagram; the old
 // animated `flow` and `steps` blocks are errors (write a sequence diagram, a
-// numbered list or a table instead).
+// numbered list or a table instead), and so is Mermaid flowchart/graph source
+// in a fence of any language.
 
 export interface BlockLint {
   errors: string[]
@@ -19,6 +20,19 @@ export interface BlockLint {
 export const RETIRED_BLOCKS: Record<string, string> = {
   flow: 'flow diagrams are retired: write a mermaid sequenceDiagram if actors exchange messages, otherwise a numbered list or a table',
   steps: 'steps blocks are retired: write a numbered list',
+}
+
+/** A Mermaid flowchart header (`flowchart TD`, `graph LR`, or bare
+ *  `flowchart` / `graph`) on a line of its own. Flowcharts are retired in
+ *  every fence, whatever its language: hiding one in a `text` block still
+ *  puts a flowing diagram's source on the page. */
+const FLOWCHART_HEADER = /^[ \t]*(?:flowchart|graph)(?:[ \t]+(?:TD|TB|BT|LR|RL))?[ \t]*;?[ \t]*$/m
+export const FLOWCHART_SOURCE =
+  'Mermaid flowchart/graph source is retired in any fence: write a mermaid sequenceDiagram if actors exchange messages, otherwise a numbered list or a table'
+
+/** True when a fenced block's text carries Mermaid flowchart source. */
+export function hasFlowchartSource(text: string): boolean {
+  return FLOWCHART_HEADER.test(text)
 }
 
 function fences(md: string): { lang: string; text: string }[] {
@@ -116,7 +130,9 @@ export function lintBlocks(md: string, at: string): BlockLint {
   const warnings: string[] = []
   for (const { lang, text } of fences(md)) {
     const where = `${at} (${lang})`
-    if (lang in RETIRED_BLOCKS) {
+    if (hasFlowchartSource(text)) {
+      errors.push(`${where}: ${FLOWCHART_SOURCE}`)
+    } else if (lang in RETIRED_BLOCKS) {
       errors.push(`${where}: ${RETIRED_BLOCKS[lang]}`)
     } else if (lang === 'stack' || lang === 'bars') {
       const rows = text.split('\n').filter((l) => l.includes('|') && !/^(title|unit):/i.test(l.trim()))

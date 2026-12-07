@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Chapter, Content, Course, Lesson, Pattern } from '../src/shared/types'
 import { buildCurriculum, buildPatternCurriculum, dsaStart, lessonKind, nextUnread, parsePrerequisites, progressOf, stripPrerequisites } from '../src/shared/curriculum'
-import { lintSequence } from '../src/shared/blocks'
+import { FLOWCHART_SOURCE, lintBlocks, lintSequence } from '../src/shared/blocks'
 
 const results: [string, boolean, string][] = []
 const check = (name: string, ok: boolean, detail = '') => results.push([name, ok, detail])
@@ -173,6 +173,23 @@ check('seed: both agent-loop diagrams draw the loop as a loop frame', loops.leng
 const seqBlocks = allLessons.flatMap((l) => [...`${l.body}\n${l.deeper ?? ''}`.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => ({ id: l.id, src: m[1] })))
 const badSeq = seqBlocks.filter((b) => !lintOk(b.src))
 check(`seed: all ${seqBlocks.length} sequence diagrams pass the block lint`, badSeq.length === 0, badSeq.slice(0, 3).map((b) => b.id).join())
+
+// ---- 4. flowchart source is rejected in any fence ----
+const flowErrors = (md: string) => lintBlocks(md, 't').errors.filter((e) => e.includes(FLOWCHART_SOURCE))
+const fenced = (lang: string, ...lines: string[]) => ['Intro.', '```' + lang, ...lines, '```', ''].join('\n')
+check('lint: flowchart source in a text fence is an error', flowErrors(fenced('text', 'flowchart TD', '    A[Start] --> B{Done?}')).length === 1)
+check('lint: graph source in an unlabeled fence is an error', flowErrors(fenced('', 'graph LR', '    A --> B')).length === 1)
+check('lint: a mermaid flowchart is an error, named as a flowchart', flowErrors(fenced('mermaid', 'flowchart LR', '    A --> B')).length === 1)
+check('lint: an indented or bare graph header is an error', flowErrors(fenced('text', '  graph', '    A --> B')).length === 1 && flowErrors(fenced('text', 'flowchart', '  A --> B')).length === 1)
+check('lint: a directive line before the header does not hide it', flowErrors(fenced('text', '%%{init: {}}%%', 'graph TB', '    A --> B')).length === 1)
+check(
+  'lint: words like graph inside code and prose are not flowcharts',
+  lintBlocks(fenced('python', 'graph = build_graph(nodes)', 'flowchart_id = 3', '# a graph TD layout'), 't').errors.length === 0 &&
+    lintBlocks('A flowchart TD header in prose is fine.\n\ngraph LR\n', 't').errors.length === 0,
+)
+check('lint: a sequence diagram is still accepted', lintBlocks(fenced('mermaid', 'sequenceDiagram', '    participant A', '    participant B', '    A->>B: hi'), 't').errors.length === 0)
+const flowLessons = allLessons.filter((l) => flowErrors(l.body ?? '').length + flowErrors(l.deeper ?? '').length > 0)
+check(`seed: no lesson carries flowchart/graph source in any fence (${allLessons.length} lessons)`, flowLessons.length === 0, flowLessons.slice(0, 5).map((l) => l.id).join())
 
 let failed = 0
 for (const [name, ok, detail] of results) {

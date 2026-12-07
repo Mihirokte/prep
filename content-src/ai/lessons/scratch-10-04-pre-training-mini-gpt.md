@@ -92,38 +92,22 @@ output = attention_weights @ V
 The causal mask is what makes GPT autoregressive. Position 5 can attend to positions 0-5 but not 6, 7, 8, and so on. This prevents the model from "cheating" by looking at future tokens during training.
 
 **Multi-head attention** splits the 768-dimensional space into 12 heads of 64 dimensions each. Each head learns a different attention pattern. One head might track syntactic relationships (subject-verb agreement). Another might track semantic similarity (synonyms). Another might track positional proximity (nearby words). The outputs from all 12 heads are concatenated and projected back to 768 dimensions.
-```text
-graph LR
-    subgraph MultiHead["Multi-Head Attention (12 heads)"]
-        direction TB
-        I["Input (768)"] --> S1["Split into 12 heads"]
-        S1 --> H1["Head 1\n(64 dims)"]
-        S1 --> H2["Head 2\n(64 dims)"]
-        S1 --> H3["..."]
-        S1 --> H12["Head 12\n(64 dims)"]
-        H1 --> C["Concat (768)"]
-        H2 --> C
-        H3 --> C
-        H12 --> C
-        C --> O["Output Projection\n(768 -> 768)"]
-    end
 
-    subgraph SingleHead["Each Head Computes"]
-        direction TB
-        Q["Q = X @ W_q"] --> A["scores = Q @ K^T / 8"]
-        K["K = X @ W_k"] --> A
-        A --> M["Apply causal mask"]
-        M --> SM["Softmax"]
-        SM --> MUL["weights @ V"]
-        V["V = X @ W_v"] --> MUL
-    end
+Multi-head attention (12 heads):
 
-    style I fill:#1a1a2e,stroke:#e94560,color:#fff
-    style O fill:#1a1a2e,stroke:#e94560,color:#fff
-    style Q fill:#1a1a2e,stroke:#0f3460,color:#fff
-    style K fill:#1a1a2e,stroke:#0f3460,color:#fff
-    style V fill:#1a1a2e,stroke:#0f3460,color:#fff
-```
+1. Input (768).
+2. Split into 12 heads: Head 1 to Head 12, 64 dims each.
+3. Concat the head outputs (768).
+4. Output projection (768 -> 768).
+
+Each head computes:
+
+1. `Q = X @ W_q` and `K = X @ W_k`.
+2. `scores = Q @ K^T / 8`.
+3. Apply the causal mask.
+4. Softmax.
+5. `weights @ V`, with `V = X @ W_v`.
+
 The division by $\sqrt{d_k}$ -- $\sqrt{64} = 8$ -- is scaling. Without it, the dot products grow large for high-dimensional vectors, pushing softmax into regions where gradients are nearly zero. This was one of the key insights in the original "Attention Is All You Need" paper.
 
 ### KV Cache: Why Inference Is Fast

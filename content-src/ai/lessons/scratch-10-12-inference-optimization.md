@@ -51,20 +51,13 @@ The fundamental insight: *decode is memory-bound because you read the entire mod
 During attention, each token's query attends to every previous token's key and value vectors. Without caching, generating token N requires recomputing the key and value projections for all N-1 preceding tokens. Token 1 gets projected when generating token 2, then again for token 3, then again for token 4. By token 1,000, you have projected token 1 a total of 999 times.
 
 The KV cache stores the key and value projections from all previous tokens. When generating token N, you only compute the key and value for token N, then concatenate them with the cached K/V from tokens 1 through N-1.
-```text
-graph TD
-    subgraph "Without KV Cache"
-        A1["Token 5: recompute K,V for tokens 1-4"]
-        A2["Token 6: recompute K,V for tokens 1-5"]
-        A3["Token 7: recompute K,V for tokens 1-6"]
-    end
 
-    subgraph "With KV Cache"
-        B1["Token 5: compute K5,V5, read K1-4,V1-4 from cache"]
-        B2["Token 6: compute K6,V6, read K1-5,V1-5 from cache"]
-        B3["Token 7: compute K7,V7, read K1-6,V1-6 from cache"]
-    end
-```
+| Generating | Without KV cache | With KV cache |
+|---|---|---|
+| Token 5 | recompute K,V for tokens 1-4 | compute K5,V5, read K1-4,V1-4 from cache |
+| Token 6 | recompute K,V for tokens 1-5 | compute K6,V6, read K1-5,V1-5 from cache |
+| Token 7 | recompute K,V for tokens 1-6 | compute K7,V7, read K1-6,V1-6 from cache |
+
 **Memory formula for KV cache:**
 ```
 KV cache size = 2 * num_layers * num_kv_heads * head_dim * seq_len * bytes_per_param
@@ -109,22 +102,14 @@ The throughput improvement depends on how much output lengths vary. With uniform
 The KV cache for each request is a contiguous block of memory. As requests arrive and depart, memory fragments -- exactly like RAM fragmentation in operating systems. A 4K-token request needs 1.28 GB contiguous. Even if you have 2 GB free total, you might not have 1.28 GB *contiguous*. You either waste memory or reject the request.
 
 PagedAttention (from vLLM) applies OS-style virtual memory to KV cache. Instead of allocating one contiguous block per request, it allocates fixed-size "pages" (typically 16 tokens each). Pages can be anywhere in physical GPU memory. A page table maps each request's logical sequence positions to physical page locations.
-```text
-graph TD
-    subgraph "Contiguous allocation"
-        C1["Request A: 2GB block"]
-        C2["[free: 0.5GB]"]
-        C3["Request B: 1GB block"]
-        C4["[free: 1.5GB -- but fragmented]"]
-    end
 
-    subgraph "PagedAttention"
-        P1["Page pool: 256 pages of 16 tokens each"]
-        P2["Request A: pages 3,7,12,45,88..."]
-        P3["Request B: pages 1,4,9,22,67..."]
-        P4["No fragmentation, no waste"]
-    end
-```
+| | Contiguous allocation | PagedAttention |
+|---|---|---|
+| Memory | one block per request | a page pool: 256 pages of 16 tokens each |
+| Request A | 2GB block | pages 3, 7, 12, 45, 88... |
+| Request B | 1GB block | pages 1, 4, 9, 22, 67... |
+| Free space | 0.5GB free after A; 1.5GB free after B, but fragmented | no fragmentation, no waste |
+
 PagedAttention also enables **copy-on-write** for shared prefixes. If 50 requests share the same system prompt, the KV cache pages for that system prompt are stored once and referenced by all 50 requests. Only when a request diverges (different user messages) does it get its own pages. This cuts memory usage dramatically for applications with shared system prompts.
 
 vLLM reports near-zero memory waste (~4% vs ~60-80% in naive allocation) through PagedAttention.

@@ -43,35 +43,27 @@ Total elements = product of all sizes. A shape `(2, 3, 4)` holds $2 \cdot 3 \cdo
 ### Tensor shapes in deep learning
 
 Different data types map to specific tensor shapes by convention.
-```text
-graph TD
-    subgraph Vision
-        V1["(B, C, H, W)<br/>32, 3, 224, 224"]
-    end
-    subgraph NLP
-        N1["(B, T, D)<br/>16, 128, 768"]
-    end
-    subgraph Attention
-        A1["(B, H, T, D)<br/>16, 12, 128, 64"]
-    end
-    subgraph Weights
-        W1["Linear: (out, in)<br/>Conv2D: (out_c, in_c, kH, kW)<br/>Embedding: (vocab, dim)"]
-    end
-```
+
+| Data | Shape | Example sizes |
+|---|---|---|
+| Vision | `(B, C, H, W)` | 32, 3, 224, 224 |
+| NLP | `(B, T, D)` | 16, 128, 768 |
+| Attention | `(B, H, T, D)` | 16, 12, 128, 64 |
+| Weights: Linear | `(out, in)` | |
+| Weights: Conv2D | `(out_c, in_c, kH, kW)` | |
+| Weights: Embedding | `(vocab, dim)` | |
+
 PyTorch uses NCHW (channels-first). TensorFlow defaults to NHWC (channels-last). Mismatched layouts cause silent slowdowns or errors.
 
 ### How memory layout works
 
 A 2D array in memory is a 1D sequence of bytes. **Strides** tell you how many elements to skip to move one step along each axis.
-```text
-graph LR
-    subgraph "Row-major (C order)"
-        R["a b c d e f<br/>strides: (3, 1)"]
-    end
-    subgraph "Column-major (F order)"
-        C["a d b e c f<br/>strides: (1, 2)"]
-    end
-```
+
+| Order | Elements in memory | Strides |
+|---|---|---|
+| Row-major (C order) | a b c d e f | (3, 1) |
+| Column-major (F order) | a d b e c f | (1, 2) |
+
 Transpose does not move data. It swaps the strides, making the tensor **non-contiguous** -- the elements for a row are no longer adjacent in memory.
 
 ### Broadcasting rules
@@ -86,13 +78,13 @@ Result:       (8, 7, 6, 5)
 ### Einsum: the universal tensor operation
 
 Einstein summation labels each axis with a letter. Axes in the input but not the output get summed. Axes in both are kept.
-```text
-graph LR
-    subgraph "matmul: ik,kj -> ij"
-        A["A(I,K)"] --> |"sum over k"| C["C(I,J)"]
-        B["B(K,J)"] --> |"sum over k"| C
-    end
-```
+
+Matmul as einsum, `ik,kj -> ij`:
+
+1. Take A(I,K) and B(K,J).
+2. Sum over k.
+3. The result is C(I,J).
+
 Key patterns: `i,i->` (dot product), `i,j->ij` (outer product), `ii->` (trace), `ij->ji` (transpose), `bij,bjk->bik` (batch matmul), `bhtd,bhsd->bhts` (attention scores).
 
 ## Build It
