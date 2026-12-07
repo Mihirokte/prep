@@ -298,3 +298,23 @@ export function buildPatternCurriculum(families: { name: string; patterns: Patte
   const unplaced = drills.filter((d) => !home[d.id])
   return { modules, home, unplaced, total: Object.keys(home).length }
 }
+
+/** The DSA page's main action. A first visit (no problem touched yet) starts
+ *  with the first pattern's lesson, since each module is read before it is
+ *  solved. Once any problem has progress it resumes at the first unsolved
+ *  problem. Null when every problem is solved. */
+export interface DsaStart {
+  kind: 'pattern' | 'drill'
+  href: string
+  number: string
+  title: string
+}
+
+export function dsaStart(c: PatternCurriculum, statusOf: (id: string) => string): DsaStart | null {
+  const all = c.modules.flatMap((m) => m.problems)
+  const touched = all.some((p) => statusOf(p.id) !== 'none')
+  const first = c.modules[0]
+  if (!touched && first) return { kind: 'pattern', href: `#/pattern/${first.key}`, number: `Module ${first.number}`, title: first.name }
+  const next = all.find((p) => statusOf(p.id) !== 'solved')
+  return next ? { kind: 'drill', href: `#/drill/${next.id}`, number: next.number, title: next.title } : null
+}

@@ -7,7 +7,7 @@ import { Button } from '../ui/button'
 import { Input } from '../ui/input'
 import { pixelText } from '../components/pixelText'
 import { Meter, Num, useDsaCurriculum } from '../components/curriculum'
-import type { PatternModule, PatternProblem } from '../../shared/curriculum'
+import { dsaStart, type PatternModule, type PatternProblem } from '../../shared/curriculum'
 
 // DSA as a curriculum: one module per pattern, in the order the patterns build
 // on each other, and every problem numbered once (04.02) under the first
@@ -81,7 +81,7 @@ export function DsaList() {
   if (!area) return <NotFound />
   const all = dsa.modules.flatMap((mod) => mod.problems)
   const solved = all.filter((p) => statusOf(p.id) === 'solved').length
-  const next = all.find((p) => statusOf(p.id) !== 'solved')
+  const start = dsaStart(dsa, statusOf)
 
   const keep = (p: PatternProblem, mod: PatternModule) => {
     if (f.diff !== 'all' && p.difficulty.toLowerCase() !== f.diff) return false
@@ -113,11 +113,11 @@ export function DsaList() {
               <Meter value={solved} total={all.length} label="DSA progress" />
             </div>
           </div>
-          {next && (
+          {start && (
             <Button asChild>
-              <a href={`#/drill/${next.id}`} className="max-w-full min-w-0">
+              <a href={start.href} className="max-w-full min-w-0" data-dsa-start={start.kind}>
                 <span className="min-w-0 truncate">
-                  {solved === 0 ? 'Start' : 'Continue'} with {next.number} {pixelText(next.title)}
+                  {start.kind === 'pattern' ? 'Start' : 'Continue'} with {start.number} {pixelText(start.title)}
                 </span>
               </a>
             </Button>

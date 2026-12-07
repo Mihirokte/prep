@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Chapter, Content, Course, Lesson, Pattern } from '../src/shared/types'
-import { buildCurriculum, buildPatternCurriculum, lessonKind, nextUnread, parsePrerequisites, progressOf, stripPrerequisites } from '../src/shared/curriculum'
+import { buildCurriculum, buildPatternCurriculum, dsaStart, lessonKind, nextUnread, parsePrerequisites, progressOf, stripPrerequisites } from '../src/shared/curriculum'
 
 const results: [string, boolean, string][] = []
 const check = (name: string, ok: boolean, detail = '') => results.push([name, ok, detail])
@@ -88,6 +88,13 @@ check('DSA: each problem is numbered once, under its first pattern', JSON.string
 check('DSA: a later pattern lists it as a revisit with its number', JSON.stringify(dsa.modules[1].revisits) === JSON.stringify([{ id: '2', number: '01.02', title: 'T2' }]))
 check('DSA: the first home records where else it appears', dsa.modules[0].problems[1].alsoIn.join() === 'pointers')
 check('DSA: unknown ids are skipped and unlisted problems are kept', dsa.unplaced.map((x) => x.id).join() === '5' && dsa.total === 4)
+const startFresh = dsaStart(dsa, () => 'none')
+check('DSA start: a first visit opens the first pattern page, not a drill', startFresh?.kind === 'pattern' && startFresh.href === '#/pattern/window', JSON.stringify(startFresh))
+const startBack = dsaStart(dsa, (id) => (id === '1' ? 'attempted' : 'none'))
+check('DSA start: once a problem has progress it resumes at the first unsolved drill', startBack?.kind === 'drill' && startBack.href === '#/drill/1', JSON.stringify(startBack))
+const startOn = dsaStart(dsa, (id) => (id === '1' ? 'solved' : 'none'))
+check('DSA start: after a solve it continues with the next drill', startOn?.kind === 'drill' && startOn.href === '#/drill/2' && startOn.number === '01.02', JSON.stringify(startOn))
+check('DSA start: nothing to start when every problem is solved', dsaStart(dsa, () => 'solved') === null)
 
 // ---- 2. the shipped seed ----
 const seed = JSON.parse(readFileSync(path.resolve('seed', 'content.json'), 'utf8')) as Content

@@ -725,6 +725,24 @@ async function curriculumPages(h: AppHandles, win: BrowserWindow) {
   )
   const drills = c.areas.find((a) => a.key === 'dsa')?.drills.length ?? 0
   check('DSA map: one module per pattern and every problem numbered once', dsa.modules === c.patterns.length && dsa.problems === drills && dsa.unique === drills, JSON.stringify(dsa))
+  // The main action: a learner who has touched no problem starts on the first
+  // pattern page; anyone with progress resumes on a drill.
+  const dsaIds = new Set(c.areas.find((a) => a.key === 'dsa')?.drills.map((d) => d.id) ?? [])
+  let touched = false
+  try {
+    touched = Object.entries(storedProblems()).some(([id, p]) => dsaIds.has(id) && (p.status ?? 'none') !== 'none')
+  } catch {
+    touched = false // no progress file yet: a first visit
+  }
+  const dsaAction = await js<{ kind: string; href: string; firstModule: string }>(
+    win,
+    `(() => { const a = document.querySelector('[data-dsa-start]'); return { kind: a?.getAttribute('data-dsa-start') ?? '', href: a?.getAttribute('href') ?? '', firstModule: document.querySelector('a.module-tile')?.getAttribute('href') ?? '' } })()`,
+  )
+  check(
+    touched ? 'DSA start: with progress, the main action resumes on a drill' : 'DSA start: a first visit opens the first pattern page',
+    touched ? dsaAction.kind === 'drill' && dsaAction.href.startsWith('#/drill/') : dsaAction.kind === 'pattern' && dsaAction.href === dsaAction.firstModule && dsaAction.href.startsWith('#/pattern/'),
+    JSON.stringify(dsaAction),
+  )
   const traceFails: string[] = []
   for (const p of c.patterns) {
     await visit(win, `#/pattern/${p.key}`)
