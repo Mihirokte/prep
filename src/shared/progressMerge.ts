@@ -24,7 +24,8 @@ const since = <V extends { updatedAt?: string }>(records: Record<string, V>, res
 
 /** Merge incoming progress into current: a record is replaced only by a newer one
  *  (by updatedAt), a card only by one reviewed more often. Records only in
- *  incoming are added. Time spent keeps the larger value. After a reset, records
+ *  incoming are added. Time spent keeps the larger value whichever record is
+ *  newer, and the first solve date is kept. After a reset, records
  *  from either side that are not newer than the reset are dropped, so a stale
  *  copy can never bring them back. */
 export function mergeProgress<T extends ProgressShape>(current: T, incoming: T): T {
@@ -34,9 +35,20 @@ export function mergeProgress<T extends ProgressShape>(current: T, incoming: T):
   const problems = since(current.problems, resetAt)
   for (const [id, p] of Object.entries(since(incoming.problems, resetAt))) {
     const cur = problems[id]
-    if (!cur) problems[id] = p
-    else if (newer(p.updatedAt, cur.updatedAt))
-      problems[id] = { ...p, seconds: Math.max(p.seconds ?? 0, cur.seconds ?? 0) || undefined, solvedAt: cur.solvedAt ?? p.solvedAt }
+    if (!cur) {
+      problems[id] = p
+      continue
+    }
+    // Status, code and notes come from the newer record. Time spent and the
+    // first solve date are merged on their own, so the result is the same
+    // whichever record arrives first.
+    const [newest, oldest] = newer(p.updatedAt, cur.updatedAt) ? [p, cur] : [cur, p]
+    const seconds = Math.max(p.seconds ?? 0, cur.seconds ?? 0)
+    const solvedAt = oldest.solvedAt ?? newest.solvedAt
+    const next = { ...newest }
+    delete next.seconds
+    delete next.solvedAt
+    problems[id] = { ...next, ...(seconds ? { seconds } : {}), ...(solvedAt ? { solvedAt } : {}) }
   }
   const recall = since(current.recall ?? {}, resetAt)
   for (const [id, c] of Object.entries(since(incoming.recall ?? {}, resetAt))) if (!recall[id] || c.seen > recall[id].seen) recall[id] = c

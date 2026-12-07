@@ -68,6 +68,36 @@ check('merge keeps the larger time and the first solve date', merged.problems['p
 check('merge keeps the more-reviewed card', merged.recall['c-1'].seen === 6)
 check('merge into empty progress equals the file', JSON.stringify(mergeProgress({ lessons: {}, problems: {}, recall: {} }, good)) === JSON.stringify(good))
 
+// The reviewer's case: a newer solved record with 60 seconds and an older
+// attempted record with 300 seconds. Either arrival order gives the newer
+// status and notes with the larger time.
+const newerSolved: ProgressState = {
+  lessons: {},
+  problems: { 'p-t': { status: 'solved', updatedAt: '2026-11-10T00:00:00Z', notes: 'newer', seconds: 60, solvedAt: '2026-11-10T00:00:00Z' } },
+  recall: {},
+}
+const olderAttempted: ProgressState = {
+  lessons: {},
+  problems: { 'p-t': { status: 'attempted', updatedAt: '2026-11-01T00:00:00Z', notes: 'older', seconds: 300 } },
+  recall: {},
+}
+const timeOk = (s: ProgressState) => {
+  const p = s.problems['p-t']
+  return p.status === 'solved' && p.notes === 'newer' && p.seconds === 300 && p.solvedAt === '2026-11-10T00:00:00Z'
+}
+check('merge time: an older record arriving after a newer one keeps the larger time', timeOk(mergeProgress(newerSolved, olderAttempted)))
+check('merge time: a newer record arriving after an older one keeps the larger time', timeOk(mergeProgress(olderAttempted, newerSolved)))
+check(
+  'merge time: both arrival orders give the same record',
+  JSON.stringify(mergeProgress(newerSolved, olderAttempted).problems) === JSON.stringify(mergeProgress(olderAttempted, newerSolved).problems),
+)
+const cutoff = '2026-11-05T00:00:00Z'
+check(
+  'merge time: a record from before the reset never adds its time',
+  mergeProgress({ ...newerSolved, resetAt: cutoff }, olderAttempted).problems['p-t'].seconds === 60 &&
+    mergeProgress(olderAttempted, { ...newerSolved, resetAt: cutoff }).problems['p-t'].seconds === 60,
+)
+
 // ---- 2. cross-device writes through the main-process store ----
 const lessonsIn = (raw: string | null) => (parsePersisted(raw)?.lessons ?? {}) as ProgressState['lessons']
 // The same blob redux-persist writes from either device.
