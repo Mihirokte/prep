@@ -136,6 +136,19 @@ For a production diffusion server the budget conversation is the same as product
 
 Source: [AI Engineering from Scratch, phase 8, 06-diffusion-ddpm-from-scratch](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/06-diffusion-ddpm-from-scratch), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why can DDPM training sample any timestep t for any image without running the chain step by step?
+A: The cumulative forward step q(x_t | x_0) is Gaussian with mean sqrt(alpha_bar_t) * x_0 and variance 1 - alpha_bar_t. So you draw one noise sample and compute x_t in one shot, then regress the net's output onto that noise.
+Q: How does the DDPM objective avoid the instability of GAN training?
+A: It is a single MSE loss on predicted noise, with no minimax, no KL and no reparameterization tricks. The ELBO's per-step KL terms reduce to weighted noise MSE, and dropping the weights (the "simple" loss) actually improved quality.
+Q: Why does passing raw t as a float work in the 1-D toy but not for images, and what replaces it?
+A: The net must know which noise level it is denoising, and a raw float is too fragile a signal for image models. Use a sinusoidal embedding through an MLP, and in production U-Nets inject it per block as FiLM scale and bias.
+Q: When would you switch from epsilon-prediction to v-prediction?
+A: When very small or very large t matter, because epsilon has poor signal-to-noise there. V-prediction (v = alpha * eps - sigma * x) is more stable and is what SDXL, SD3 and Flux use.
+Q: 1000 reverse steps is too slow to ship. What are the three levers, and which require retraining?
+A: A faster sampler (DDIM, DPM-Solver++, UniPC) reuses the trained weights and cuts latency 20-50x. Distillation (Consistency Models, LCM, SDXL-Turbo) needs retraining and cuts another 5-10x. Caching and compilation (torch.compile, SDPA, bf16) cuts per-step cost about 2x and stacks with both.
+```
+
 ===DEEPER===
 ## Exercises
 

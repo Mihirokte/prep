@@ -296,32 +296,22 @@ The denominator is an integral over all possible parameter values. It is often i
 ### Multivariable Chain Rule in a Computation Graph
 
 The chain rule does not just apply to scalar functions in a line. In a neural network, variables fan out and merge. Here is how derivatives flow through a simple forward pass:
-```flow
-dir: LR
-x: x (input) | step
-z1: z1 = w*x | step
-z2: z2 = w*x + b | step
-a: a = sigmoid(z2) | step
-L: L = -(y*log(a) + (1-y)*log(1-a)) | store
-x -> z1 : *w
-z1 -> z2 : +b
-z2 -> a : sigmoid
-a -> L : loss fn
-```
+
+1. **`x` (input).** Multiply by `w` to get `z1`.
+2. **`z1 = w*x`.** Add `b` to get `z2`.
+3. **`z2 = w*x + b`.** Apply sigmoid to get `a`.
+4. **`a = sigmoid(z2)`.** Apply the loss fn to get `L`.
+5. **`L = -(y*log(a) + (1-y)*log(1-a))`.**
+
 The backward pass computes gradients right to left:
-```flow
-dir: LR
-dL: dL/dL = 1 | step
-da: dL/da = -y/a + (1-y)/(1-a) | step
-dz2: dL/dz2 = dL/da * a(1-a) | step
-dw: dL/dw = dL/dz2 * x | step
-db: dL/db = dL/dz2 * 1 | store
-dL -> da : dL/da
-da -> dz2 : da/dz2 = a(1-a)
-dz2 -> dw : dz2/dw = x
-dz2 -> db : dz2/db = 1
-```
-Each arrow multiplies by the local derivative. The gradient for any parameter is the product of all local derivatives along the path from loss to that parameter. When paths branch and merge, you sum the contributions (multivariate chain rule).
+
+1. **`dL/dL = 1`.** Multiply by `dL/da`.
+2. **`dL/da = -y/a + (1-y)/(1-a)`.** Multiply by the local derivative `da/dz2 = a(1-a)`.
+3. **`dL/dz2 = dL/da * a(1-a)`.** Branch: multiply by `dz2/dw = x` for `w`, and by `dz2/db = 1` for `b`.
+4. **`dL/dw = dL/dz2 * x`.**
+5. **`dL/db = dL/dz2 * 1`.**
+
+Each step multiplies by the local derivative. The gradient for any parameter is the product of all local derivatives along the path from loss to that parameter. When paths branch and merge, you sum the contributions (multivariate chain rule).
 
 This is all backpropagation is: the chain rule applied systematically through a computation graph, from output to inputs.
 
@@ -343,31 +333,23 @@ You will not compute Jacobians by hand for neural networks. PyTorch handles it. 
 ### Why this matters for neural networks
 
 Every weight in a neural network gets a gradient. The gradient tells you how to adjust that weight to reduce the loss.
-```flow
-dir: LR
-I: input | step
-W1: W1 | step
-R: relu | step
-W2: W2 | step
-S: softmax | step
-L: loss | step
-I -> W1
-W1 -> R
-R -> W2
-W2 -> S
-S -> L
-```
 
-```flow
-dir: LR
-dL: dL/dloss | step
-dW2: dL/dW2 | step
-d2: ... | step
-dW1: dL/dW1 | step
-dL -> dW2
-dW2 -> d2
-d2 -> dW1
-```
+Forward, in order:
+
+1. input
+2. W1
+3. relu
+4. W2
+5. softmax
+6. loss
+
+Backward, in order:
+
+1. `dL/dloss`
+2. `dL/dW2`
+3. ...
+4. `dL/dW1`
+
 Each weight update:
 - `W1 = W1 - lr * dL/dW1`
 - `W2 = W2 - lr * dL/dW2`

@@ -10,17 +10,17 @@ Serving is where throughput, latency, and GPU memory collide. The engineering th
 
 Static batching groups a fixed set of requests, runs them together, and waits for the slowest before starting the next batch, so the GPU idles while short requests wait on a long one. Continuous batching (also called in-flight batching) instead admits and evicts requests at the token level: as soon as one request finishes a token or completes, a waiting request takes its slot. The GPU stays busy, which raises throughput sharply under mixed request lengths.
 
-```flow
-dir: LR
-q: Request queue | store
-sched: Scheduler | gate
-gpu: GPU decode step | model
-done: Finished | step
-q -> sched : admit
-sched -> gpu : batched step
-gpu -> sched : token done
-gpu -> done : sequence done
-done --> sched : free slot
+```mermaid
+sequenceDiagram
+    participant Q as Request queue
+    participant S as Scheduler
+    participant G as GPU decode step
+    participant D as Finished
+    Q->>S: admit
+    S->>G: batched step
+    G-->>S: token done
+    G->>D: sequence done
+    D-->>S: free slot
 ```
 
 ## Paged attention

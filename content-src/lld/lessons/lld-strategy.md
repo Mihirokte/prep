@@ -26,16 +26,11 @@ class ShoppingCart:
 - **URL Shortener** — a `ShortCodeGenerator` strategy: base62 counter vs. random-with-collision-check vs. hash-of-URL. (The LLD version is about the in-memory map and the generation algorithm, not distributed IDs — say so if the prompt is ambiguous.)
 - Parking-fee calculation by vehicle type, surge vs. flat pricing, discount rules — all Strategy.
 
-```flow
-dir: LR
-cart: Context (ShoppingCart) | step
-iface: PaymentStrategy | gate
-card: CreditCardPayment | step
-upi: UpiPayment | step
-cart -> iface : delegates pay()
-card -> iface : implements
-upi -> iface : implements
-```
+| Component | Relation | Target |
+|---|---|---|
+| Context (ShoppingCart) | delegates pay() | PaymentStrategy |
+| CreditCardPayment | implements | PaymentStrategy |
+| UpiPayment | implements | PaymentStrategy |
 
 ```check
 Q: You are designing an expense-sharing application like Splitwise that must calculate how expenses are divided among participants using equal shares, exact dollar amounts, or percentages. How should this be structured?

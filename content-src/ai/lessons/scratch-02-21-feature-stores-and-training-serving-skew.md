@@ -40,29 +40,18 @@ Training and serving ask for features in different shapes:
 | Storage | Offline store: full history with timestamps, in columnar files or a warehouse | Online store: the latest value per entity, in a key-value database |
 
 A feature store keeps both stores filled from one set of feature definitions. Materialization is the job that copies the latest values from the offline store to the online store.
-```flow
-dir: LR
-R: Raw events | step
-D: Feature definitions in the registry | store
-O: Offline store history with timestamps | store
-J: Point-in-time join with labels | step
-T: Training set | step
-M: Materialize | step
-N: Online store latest value per entity | store
-S: Serving request | step
-L: Logged features | step
-K: Skew check | step
-R -> D
-D -> O
-O -> J
-J -> T
-O -> M
-M -> N
-N -> S
-S -> L
-L -> K
-J -> K
-```
+
+1. **Raw events.** Feed the feature definitions in the registry.
+2. **Feature definitions in the registry.** Fill the offline store.
+3. **Offline store, history with timestamps.** Feeds both the point-in-time join (step 4) and materialize (step 6).
+4. **Point-in-time join with labels.** Produces the training set, and also feeds the skew check.
+5. **Training set.**
+6. **Materialize.** Fills the online store.
+7. **Online store, latest value per entity.** Answers the serving request.
+8. **Serving request.** Its features are logged.
+9. **Logged features.** Go to the skew check.
+10. **Skew check.** Takes the logged features and the point-in-time join.
+
 ### Entities, timestamps, and TTL
 
 Four terms describe every feature row:

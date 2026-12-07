@@ -8,16 +8,9 @@ If you remember only three principles, make it these — in this order of interv
 
 **KISS — keep it simple.** The most commonly *violated* principle in LLD rounds is KISS, not SOLID. Candidates over-engineer to show off pattern knowledge — factories, builders, decorators where a plain class and a conditional would do. Interviewers read that as over-engineering, not sophistication. Add complexity only when simplicity *stops working*: a class balloons past 10 responsibilities, or a new payment method means touching five places.
 
-```flow
-dir: LR
-simple: Start simple | step
-pain: Simplicity hurts? | gate
-keep: Keep it simple | step
-abstract: Add abstraction | step
-simple -> pain
-pain -> keep : no, not yet
-pain -> abstract : yes, pain is real
-```
+1. **Start simple.** Then ask: does simplicity hurt?
+2. **No, not yet.** Keep it simple.
+3. **Yes, pain is real.** Add abstraction.
 
 **DRY — don't repeat yourself, but not blindly.** Pull duplicated logic into one place only when it's *conceptually the same thing*, not merely textually similar. Two validators that happen to look alike but serve different domain concepts should stay separate — forcing them to share code creates coupling where a change for one reason breaks the other.
 
@@ -29,8 +22,8 @@ The senior tell is holding DRY and KISS in tension out loud: "I'd keep this inli
 Q: You notice that ShippingAddressValidator and BillingAddressValidator contain identical regex checks for standard 5-digit zip codes. Following the guidance on KISS, DRY, and YAGNI, what should you do?
 - Deduplicate the logic immediately by extracting a shared PostalCodeValidator helper to uphold DRY.
 - Build a configurable RuleEngine that supports future regional postal formats to avoid code duplication.
-* Keep the validation logic separate in each class for now because they represent different domain concepts.
-- Extract an abstract AddressValidator base class that both classes inherit from.
+* Keep the validation separate in each class because they represent different domain concepts.
+- Extract an abstract AddressValidator base class that both validator classes inherit the regex from.
 Why: DRY applies when duplication represents conceptually the same domain concept, not mere textual similarity. Forcing two distinct domain concepts (shipping vs. billing rules) into a shared validator creates tight coupling where changing one breaks the other. Building rule engines or abstract base classes over-engineers the solution and violates both KISS and YAGNI.
 ```
 

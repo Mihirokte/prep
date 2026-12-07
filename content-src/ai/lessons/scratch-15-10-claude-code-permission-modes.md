@@ -77,6 +77,19 @@ Anthropic shipped Auto Mode as a research preview. The documentation is explicit
 
 Source: [AI Engineering from Scratch, phase 15, 10-claude-code-permission-modes](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/10-claude-code-permission-modes), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: You are about to run an agent on an unfamiliar, production-adjacent repo. Which permission mode do you start in, and why?
+A: Start in plan, where the agent proposes a plan and every action is reviewed before execution. Reading the plan is cheaper than rolling back a bad run.
+Q: How do acceptEdits and dontAsk differ in what happens to an action that would otherwise need approval?
+A: acceptEdits auto-approves file writes but still prompts for shell exec and network calls. dontAsk never prompts at all: any action not pre-approved by permission rules is denied.
+Q: Why can a trajectory be harmful even though Auto Mode's classifier approved every single action?
+A: The classifier judges each action against the request; it does not re-derive the user's intent across the whole trajectory. Writing data to a file you own and then git pushing to a public repo is a sequence of allowed actions whose composition is the exfiltration.
+Q: Why does Anthropic say the Auto Mode classifier is not sufficient on its own, and what should accompany it?
+A: It is a research preview and a layer, not a solution: subtle prompt injection and semantic misbehavior can pass it, and offline evals can differ from real sessions. It should be combined with budgets like max_turns and max_budget_usd, allowlists, isolated workspaces and trajectory audits.
+Q: When is bypassPermissions acceptable?
+A: Only inside ephemeral containers you are willing to throw away, where both the container and its credentials are disposable.
+```
+
 ===DEEPER===
 ## Exercises
 

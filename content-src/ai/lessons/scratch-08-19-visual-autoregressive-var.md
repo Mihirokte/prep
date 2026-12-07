@@ -99,6 +99,19 @@ This lesson produces `outputs/skill-var-tokenizer-designer.md` — a skill for d
 
 Source: [AI Engineering from Scratch, phase 8, 19-visual-autoregressive-var](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/19-visual-autoregressive-var), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What generation-order problem hurt PixelCNN and token-by-token image AR models, and how does VAR remove it?
+A: They visit a 2D grid in a 1D raster order, so an early corner token commits before it knows what the image becomes. VAR predicts whole token grids at increasing scales, so each scale sees all of the previous coarser scale and there is no "left-of" or "above" bias.
+Q: Why must VAR's multi-scale tokenizer be residual rather than tokenizing each scale independently?
+A: The decoder sums the upsampled embeddings of all scales to reconstruct the latent f. Each scale therefore has to encode only what scales 1 to k-1 missed.
+Q: How is attention masked in VAR, and what does that buy at inference?
+A: It is causal across scales and full within a scale: a token at scale k attends to every token of scales 1 to k, including all of scale k. All positions of a scale are predicted in one pass, so K = 10 scales means 10 forward passes for a 256x256 image versus DiT's 28-50.
+Q: What does adding more scales trade off in VAR?
+A: More scales give finer residuals and better reconstruction quality, but each scale adds one autoregressive transformer pass at inference.
+Q: How do VAR and diffusion differ in the way they split up generation?
+A: Diffusion adds noise step by step and learns to undo one step, while VAR adds resolution and learns to predict the next scale. VAR needs fewer passes, all parallel within a scale, and follows a clean power-law scaling of FID with compute.
+```
+
 ===DEEPER===
 ## Exercises
 

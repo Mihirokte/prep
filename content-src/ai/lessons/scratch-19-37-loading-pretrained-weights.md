@@ -23,27 +23,17 @@ Published weights are not packaged for your architecture. They carry the names t
 A loader that copies blindly puts the right tensor in the wrong place and you get a model that generates nonsense. A loader that refuses to copy when the shape differs but logs nothing leaves you guessing which tensor failed to land. The loader in this lesson is explicit: every assignment is logged, every shape is checked, and a `LoadReport` summarizes hits, misses, and shape mismatches so you can read what happened.
 
 ## The Concept
-```flow
-dir: LR
-SF: safetensors file gpt2-stub.safetensors | step
-R: Reader safe_open | step
-N: Parameter name iterator | step
-M: Name mapper pretrained -> local | step
-S: Shape check | step
-A: Assign tensor under torch.no_grad | step
-E: Log mismatch do not assign | store
-RP: LoadReport | step
-G: generate sanity sample | step
-SF -> R
-R -> N
-N -> M
-M -> S
-S -> A : match
-S -> E : mismatch
-A -> RP
-E -> RP
-RP -> G
-```
+
+1. **safetensors file** (`gpt2-stub.safetensors`).
+2. **Reader** (`safe_open`).
+3. **Parameter name iterator.**
+4. **Name mapper** (pretrained -> local).
+5. **Shape check.** Match -> step 6. Mismatch -> step 7.
+6. **Assign tensor** under `torch.no_grad`, then go to step 8.
+7. **Log mismatch, do not assign,** then go to step 8.
+8. **LoadReport.**
+9. **Generate sanity sample.**
+
 The name mapper is just a function from string to string. The shape check is one if. The assignment happens inside `torch.no_grad()` so autograd does not track the load. The report holds the outcome of every name.
 
 ### The GPT-2 naming convention

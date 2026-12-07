@@ -120,6 +120,19 @@ Before shipping any consensus mechanism:
 
 Source: [AI Engineering from Scratch, phase 16, 14-consensus-and-bft](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/14-consensus-and-bft), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Which of classical BFT's assumptions do LLM agents break?
+A: PBFT assumes independent faults, truly honest honest nodes, and a ground-truth answer. Agents on the same base model share faults, honest LLMs still hallucinate, and on ambiguous questions there is no external oracle.
+Q: Why does classical BFT not protect against correlated-error monoculture?
+A: Three agents sharing a base model can honestly hallucinate the same wrong answer and pass every signature check, so the majority is wrong. BFT aligns disagreement; it does not decide whether the agreed output is right.
+Q: Why does the aggregator cluster answers semantically before counting votes?
+A: "The study reports 4.2%" and "4.2% improvement" are the same answer, and naive string equality would split them into separate clusters. Production systems use a cheap embedding model or explicit canonicalization.
+Q: What happens if the acceptance threshold is set too low or too high, and what do you do below it?
+A: Too low accepts weak majorities, and too high never accepts anything; the empirical range is 0.5-0.67 for 5-7 agents, higher for smaller n. Below threshold, retry or escalate to a human or a different ensemble.
+Q: Why enforce bounded rounds rather than debate until agreement?
+A: When agents can observe prior rounds they start agreeing with each other regardless of truth, so unbounded debate rewards sycophancy. Bound rounds to 2-3 and send the consensus output to an independent verifier.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -12,13 +12,11 @@ Infrastructure as Code (IaC) means your servers, networks, databases, and DNS ar
 - **`terraform apply`** executes that plan.
 - **State file** — Terraform records what it currently manages so it knows the delta next time. This state is shared and must live in a locked remote backend (not on one laptop), or two engineers applying at once will corrupt it.
 
-```steps
-Write | Describe the desired end state in version-controlled config files
-Plan | Run terraform plan to see the exact create, update, delete diff before anything happens
-Review | Treat the plan as a reviewable diff and approve it like code
-Apply | Run terraform apply to execute the planned changes
-Record state | Terraform updates the locked remote state so it knows the delta next time
-```
+1. **Write.** Describe the desired end state in version-controlled config files.
+2. **Plan.** Run terraform plan to see the exact create, update, delete diff before anything happens.
+3. **Review.** Treat the plan as a reviewable diff and approve it like code.
+4. **Apply.** Run terraform apply to execute the planned changes.
+5. **Record state.** Terraform updates the locked remote state so it knows the delta next time.
 
 Two disciplines separate mature IaC from a mess: prefer **immutable infrastructure** (replace servers rather than mutating them in place, so drift can't accumulate) and never make **out-of-band manual changes** — a console edit that Terraform doesn't know about causes confusing "drift" the next plan tries to undo.
 

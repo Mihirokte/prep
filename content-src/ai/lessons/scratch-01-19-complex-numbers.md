@@ -140,14 +140,11 @@ Multiplying the complex number $(x + yi)$ by $e^{i\theta}$ rotates the point $(x
 \end{aligned}
 ```
 They produce identical results. Complex multiplication IS 2D rotation. The rotation matrix is just complex multiplication written in matrix notation.
-```flow
-dir: TB
-A: z = x + yi Point (x, y) | step
-B: z' = z * e^(i*theta) Point rotated by... | step
-D: D | step
-A -> B : multiply by e^(i*theta)
-B --> D : same result
-```
+
+1. **`z = x + yi`**, the point (x, y). Multiply by `e^(i*theta)`.
+2. **`z' = z * e^(i*theta)`**, the point rotated by theta.
+3. **Same result** as the rotation matrix above.
+
 ### Phasors and rotating signals
 
 A complex exponential $e^{i\omega t}$ is a point rotating around the unit circle at angular frequency $\omega$. As $t$ increases, the point traces the circle.
@@ -219,23 +216,20 @@ The sin and cos pairs are the real and imaginary parts of complex exponentials a
 | Phase | $\mathop{\mathrm{atan2}}(b, a)$ | Angle from positive real axis |
 | Division | multiply by conjugate | Reverse rotation and rescale |
 | Power | $r^n e^{in\theta}$ | Rotate $n$ times, scale by $r^n$ |
-```flow
-dir: LR
-U1: e^(i*0) = 1 | step
-U2: e^(i*pi/2) = i | step
-U3: e^(i*pi) = -1 | step
-U4: e^(i*3pi/2) = -i | step
-A1: Euler's formula: e^(i*theta) = cos +... | step
-A2: DFT uses roots of unity: e^(2*pi*i*k/N) | step
-A3: RoPE uses rotation: q * e^(i*m*theta) | step
-U1 --> U2
-U2 --> U3
-U3 --> U4
-U4 --> U1
-U1 -> A1
-U1 -> A2
-U1 -> A3
-```
+
+Around the unit circle, in order:
+
+1. `e^(i*0) = 1`
+2. `e^(i*pi/2) = i`
+3. `e^(i*pi) = -1`
+4. `e^(i*3pi/2) = -i`, then back to `e^(i*0) = 1`
+
+From `e^(i*0) = 1`:
+
+1. **Euler's formula:** `e^(i*theta) = cos(theta) + i*sin(theta)`
+2. **DFT** uses roots of unity: `e^(2*pi*i*k/N)`
+3. **RoPE** uses rotation: `q * e^(i*m*theta)`
+
 
 ## Build It
 

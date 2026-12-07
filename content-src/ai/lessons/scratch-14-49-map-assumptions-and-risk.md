@@ -48,22 +48,12 @@ The lab uses three dimensions from one to five:
 - **Irreversibility:** cost of learning after commitment.
 
 The example score multiplies impact and uncertainty, then adds irreversibility. The formula is not universal. Its purpose is to force the team to state why one unknown should be resolved before another.
-```flow
-dir: LR
-A: Assumptions | step
-S: Score risk | step
-H: Highest open risk | step
-X: Cheapest decisive experiment | step
-E: Evidence | gate
-B: Bounded build | step
-R: Reframe or stop | step
-A -> S
-S -> H
-H -> X
-X -> E
-E -> B : Supports
-E -> R : Rejects
-```
+
+1. **Assumptions.**
+2. **Score risk.**
+3. **Highest open risk.**
+4. **Cheapest decisive experiment.**
+5. **Evidence.** Supports -> bounded build. Rejects -> reframe or stop.
 
 ## Design an Experiment, Not a Confirmation Ritual
 

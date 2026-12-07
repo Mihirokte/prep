@@ -10,19 +10,19 @@ Opening a database connection is expensive (TCP + auth + session setup), and dat
 
 The catch is **replication lag** — a replica may be milliseconds-to-seconds behind, so a user who just wrote and immediately reads from a replica might not see their own change ("read-your-writes" violation). Fixes: route that user's reads to the primary briefly, or read from the primary for read-after-write paths. Name this trade-off when you propose replicas — it's the follow-up the interviewer is waiting for.
 
-```flow
-dir: LR
-app: App servers | step
-pool: Connection pool | gate
-primary: Primary | store
-r1: Replica 1 | store
-r2: Replica 2 | store
-app -> pool
-pool -> primary : writes
-pool -> r1 : reads
-pool -> r2 : reads
-primary --> r1 : stream changes
-primary --> r2 : stream changes
+```mermaid
+sequenceDiagram
+    participant App as App servers
+    participant Pool as Connection pool
+    participant P as Primary
+    participant R1 as Replica 1
+    participant R2 as Replica 2
+    App->>Pool: via connection pool
+    Pool->>P: writes
+    P-->>R1: stream changes
+    P-->>R2: stream changes
+    Pool->>R1: reads
+    Pool->>R2: reads
 ```
 
 ```check

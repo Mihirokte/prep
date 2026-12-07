@@ -15,20 +15,11 @@ The powerful idea is the **error budget**. If your SLO is 99.9% success, then 0.
 - **Budget remaining** → you can take risks: ship features faster, run experiments, do a bold migration.
 - **Budget exhausted** → you stop shipping risky changes and spend engineering effort on reliability until you're back in budget.
 
-```flow
-dir: LR
-sli: Measure SLI | store
-slo: Compare to SLO | gate
-budget: Error budget | store
-ship: Ship features, take risks | step
-freeze: Freeze risky changes | gate
-sli -> slo : success ratio
-slo -> budget : spend or remaining
-budget -> ship : budget remaining
-budget -> freeze : budget exhausted
-freeze -> sli : fix reliability
-ship -> sli : keep measuring
-```
+1. **Measure SLI.** Pass the success ratio on to compare to the SLO.
+2. **Compare to SLO.** The result is error budget spent or remaining.
+3. **Error budget.** Budget remaining -> ship features, take risks. Budget exhausted -> freeze risky changes.
+4. **Ship features, take risks.** Keep measuring (back to step 1).
+5. **Freeze risky changes.** Fix reliability, then measure the SLI again (back to step 1).
 
 This dissolves the classic dev-vs-ops fight ("ship faster" vs "stay stable") into a shared, data-driven rule. 100% reliability is the wrong target — it's impossible, ruinously expensive, and users can't tell the difference between 99.9% and 100% anyway. The error budget makes the *right* amount of unreliability an explicit, spendable resource.
 

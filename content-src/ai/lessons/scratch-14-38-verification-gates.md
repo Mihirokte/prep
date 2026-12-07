@@ -26,26 +26,14 @@ Agents declare success too easily. Three failure shapes dominate:
 The workbench fix is a single verification gate that reads the artifacts the agent has already produced and makes the call. The gate is deterministic. The gate is in version control. The gate is wired into CI. The agent cannot bribe it.
 
 ## The Concept
-```flow
-dir: TB
-Diff: Diff | step
-Gate: verify_agent.py | step
-Scope: scope_report.json | step
-Rules: rule_report.json | step
-Feedback: feedback_record.jsonl | step
-Verdict: verification_report.json | step
-Pass: passed? | gate
-Review: Reviewer Agent | step
-Refuse: refuse done + surface to human | actor
-Diff -> Gate
-Scope -> Gate
-Rules -> Gate
-Feedback -> Gate
-Gate -> Verdict
-Verdict -> Pass
-Pass -> Review : yes
-Pass -> Refuse : no
-```
+
+1. **Diff, scope_report.json, rule_report.json, feedback_record.jsonl.** All four go into verify_agent.py.
+2. **verify_agent.py.** Produces verification_report.json.
+3. **verification_report.json.** Goes to the passed? check.
+4. **passed?** If yes, go to step 5. If no, go to step 6.
+5. **Reviewer Agent.**
+6. **refuse done + surface to human.**
+
 ### What the gate checks
 
 | Check | Source artifact | Severity |

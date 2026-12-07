@@ -40,20 +40,14 @@ Rotation + scale build a 3x3 covariance: `Sigma = R S S^T R^T`. That is the shap
 A scene typically has 1-5 million Gaussians. Each stores roughly 60 floats (3 + 4 + 3 + 1 + 48 + misc). That is 240 MB for a five-million-Gaussian scene — far smaller than the equivalent point cloud with per-point texture, and an order of magnitude smaller than a NeRF's MLP weights re-rendered at high resolution.
 
 ### Rasterisation, not ray marching
-```flow
-dir: LR
-SCENE: Millions of 3D Gaussians (position, r... | step
-PROJ: Project to 2D (camera extrinsics + in... | step
-TILES: Assign to tiles (16x16 screen-space) | step
-SORT: Depth-sort per tile | step
-ALPHA: Alpha-composite front-to-back | step
-PIX: Pixel colour | step
-SCENE -> PROJ
-PROJ -> TILES
-TILES -> SORT
-SORT -> ALPHA
-ALPHA -> PIX
-```
+
+1. **Millions of 3D Gaussians** (position, rotation, scale, opacity, SH colour).
+2. **Project to 2D** (camera extrinsics + intrinsics).
+3. **Assign to tiles** (16x16 screen-space).
+4. **Depth-sort per tile.**
+5. **Alpha-composite front-to-back.**
+6. **Pixel colour.**
+
 Five steps, all GPU-friendly. No MLP query per pixel. A single RTX 3080 Ti renders 6 million splats at 147 fps.
 
 ### The projection step

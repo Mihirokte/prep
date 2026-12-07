@@ -48,22 +48,15 @@ f(P) = \max_{p \in P} \mathop{\mathrm{MLP}}(p)
 This is the entire core of PointNet. Deeper variants (PointNet++, Point Transformer) add hierarchical sampling and local aggregation but the symmetric-function trick is unchanged.
 
 ### The PointNet architecture
-```flow
-dir: LR
-PTS: N points (x, y, z) | step
-MLP1: shared MLP (64, 64) | step
-MLP2: shared MLP (64, 128, 1024) | step
-MAX: max pool (symmetric) | step
-FEAT: global feature (1024,) | step
-FC: MLP classifier | model
-CLS: class logits | step
-PTS -> MLP1
-MLP1 -> MLP2
-MLP2 -> MAX
-MAX -> FEAT
-FEAT -> FC
-FC -> CLS
-```
+
+1. **N points (x, y, z).** The input point set.
+2. **shared MLP (64, 64).**
+3. **shared MLP (64, 128, 1024).**
+4. **max pool (symmetric).**
+5. **global feature (1024,).**
+6. **MLP classifier.**
+7. **class logits.** The output.
+
 "Shared MLP" means the same MLP runs on every point independently. Implemented as a 1x1 conv over the point dimension for efficiency.
 
 ### Neural Radiance Fields (NeRFs)

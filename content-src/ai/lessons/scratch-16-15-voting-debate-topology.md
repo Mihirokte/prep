@@ -129,6 +129,19 @@ For any ensemble:
 
 Source: [AI Engineering from Scratch, phase 16, 15-voting-debate-topology](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/15-voting-debate-topology), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does swapping one agent for a different base model usually help more than adding one more agent?
+A: Self-consistency and same-model ensembles have correlated errors by construction, so another copy adds little. Each new independent-error source is worth more, which is why three different models beat five copies of one on most ground-truth tasks.
+Q: According to MultiAgentBench, which topology wins for which task type?
+A: Graph wins on research tasks because agents can critique any-to-any, star wins on fast factual tasks because the hub consolidates, and chain wins on stepwise pipelines with staged refinement.
+Q: What is the coordination tax, and why does it appear around 4 agents?
+A: Past about 4 agents in graph topology, wall-clock and token cost grow faster than quality. Each agent's context fills with peers' outputs, so the marginal value of one more agent drops once everyone sees everyone.
+Q: When does multi-agent debate tend to lose to plain self-consistency?
+A: When MAD variants are structurally similar to self-consistency (independent sampling plus aggregation) at the same budget. It helps most when agents are genuinely heterogeneous and one agent argues against the others.
+Q: Why is AgentVerse's conformity behavior a reason to bound debate rounds and add a separate judge?
+A: Agents adjust their stance to match a critic even when the critic is wrong, so debate-until-agreement rewards bullies. Bounded rounds with a separate judge limit that pressure.
+```
+
 ===DEEPER===
 ## Exercises
 

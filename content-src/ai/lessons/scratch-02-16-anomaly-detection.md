@@ -37,22 +37,13 @@ Not all anomalies are the same:
 - **Collective anomalies.** A sequence of data points that is unusual as a group, even though each individual point might be normal. Five login failures is normal. Fifty in a row is a brute-force attack.
 
 Most methods detect point anomalies. Contextual anomalies need time or location features. Collective anomalies need sequence-aware methods.
-```flow
-dir: TB
-A: Anomaly Types | step
-B: Point Anomaly | step
-C: Contextual Anomaly | step
-D: Collective Anomaly | step
-B1: Single unusual value Temperature: 500F | step
-C1: Unusual in context 90F in January | step
-D1: Unusual sequence 50 failed logins | step
-A -> B
-A -> C
-A -> D
-B -> B1
-C -> C1
-D -> D1
-```
+
+| Anomaly type | What it is | Example |
+|---|---|---|
+| Point Anomaly | Single unusual value | Temperature: 500F |
+| Contextual Anomaly | Unusual in context | 90F in January |
+| Collective Anomaly | Unusual sequence | 50 failed logins |
+
 ### The Unsupervised Framing
 
 In standard classification, you have labels for both classes. In anomaly detection, you typically have one of three situations:
@@ -121,24 +112,13 @@ The default factor is 1.5.
 ### Isolation Forest
 
 The key insight: anomalies are few and different. In a random partitioning of the data, anomalies are easier to isolate -- they need fewer random splits to be separated from the rest.
-```flow
-dir: TB
-A: All Data Points | step
-B: Random Feature + Random Split | gate
-C: Left Partition | step
-D: Right Partition | step
-E: Random Feature + Random Split | gate
-F: Normal Point - deep in tree | step
-G: More splits needed... | step
-H: Anomaly - isolated quickly (short path) | step
-A -> B
-B -> C
-B -> D
-C -> E
-E -> F
-E -> G
-D -> H
-```
+
+1. **All Data Points.** Go into a random feature + random split.
+2. **Random Feature + Random Split.** Divides the points into a left partition and a right partition.
+3. **Left Partition.** Goes into another random feature + random split.
+4. **Second Random Feature + Random Split.** One branch reaches a normal point, deep in the tree. The other branch shows more splits needed...
+5. **Right Partition.** Leads to an anomaly, isolated quickly (short path).
+
 **How it works:**
 1. Build many random trees (an isolation forest)
 2. At each node, pick a random feature and a random split value between the feature's min and max
@@ -199,20 +179,14 @@ Evaluating anomaly detectors is harder than evaluating classifiers:
 - **Extreme class imbalance.** With 0.1% anomalies, predicting "normal" for everything gives 99.9% accuracy. Accuracy is useless.
 - **AUROC is misleading.** With heavy imbalance, AUROC can look good even when the model misses most anomalies at practical thresholds.
 - **Better metrics:** Precision@k (of the top $k$ flagged items, how many are real anomalies), AUPRC (area under precision-recall curve), and recall at a fixed false positive rate.
-```flow
-dir: LR
-A: Raw Data | step
-B: Train on Normal Data Only | step
-C: Score All Test Data | step
-D: Rank by Anomaly Score | step
-E: Evaluate Top-K Flagged Items | step
-F: Precision at K / AUPRC | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-```
+
+1. **Raw Data.**
+2. **Train on Normal Data Only.**
+3. **Score All Test Data.**
+4. **Rank by Anomaly Score.**
+5. **Evaluate Top-K Flagged Items.**
+6. **Precision at K / AUPRC.**
+
 ### Anomaly Detection Pipeline
 
 In practice, anomaly detection follows this workflow:

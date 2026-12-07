@@ -8,15 +8,13 @@ AI design questions are open-ended on purpose, and interviewers are grading your
 
 ## The seven steps
 
-```steps
-Clarify | Pin scope, stakes, volume, latency, and what must not be automated
-Data | What knowledge, where it lives, how it changes, who may see it
-Model | Capability tier, context size, the latency price quality triangle
-Architecture | The request path: retrieval, generation, tools, gates
-Eval | How you measure quality per stage, before and after launch
-Cost and latency | Per-request budget and the levers to hit it
-Risks | Failure modes, guardrails, and human checkpoints
-```
+1. **Clarify.** Pin scope, stakes, volume, latency, and what must not be automated
+2. **Data.** What knowledge, where it lives, how it changes, who may see it
+3. **Model.** Capability tier, context size, the latency price quality triangle
+4. **Architecture.** The request path: retrieval, generation, tools, gates
+5. **Eval.** How you measure quality per stage, before and after launch
+6. **Cost and latency.** Per-request budget and the levers to hit it
+7. **Risks.** Failure modes, guardrails, and human checkpoints
 
 Do them roughly in order, but loop back: a cost constraint can change the model, a risk can change the architecture. The discipline is to not skip clarify and data, which is where weak candidates lose the most points.
 
@@ -36,18 +34,18 @@ Pick a capability tier, not a brand. Reasoning task, or simple extraction? Does 
 
 Draw the request path.
 
-```flow
-dir: LR
-user: User | actor
-guard: Input gate | gate
-retr: Retrieve | store
-model: Generate | model
-check: Output gate | gate
-user -> guard : request
-guard -> retr : query
-retr -> model : context
-model -> check : draft
-check -> user : response
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant G as Input gate
+    participant R as Retrieve
+    participant M as Generate
+    participant O as Output gate
+    U->>G: request
+    G->>R: query
+    R->>M: context
+    M->>O: draft
+    O->>U: response
 ```
 
 Keep components swappable and name why each exists. Gates bracket the model; retrieval grounds it; tools let it act. Prefer the simplest shape that meets the bar: a workflow before an agent, prompting before fine-tuning.

@@ -134,6 +134,19 @@ Save as `outputs/skill-realtime-designer.md`. Design a real-time audio pipeline 
 
 Source: [AI Engineering from Scratch, phase 6, 11-real-time-audio-processing](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/11-real-time-audio-processing), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: You buffer 500 ms of audio "to be safe". Why is that a mistake?
+A: The buffer is your latency floor. The whole hear -> respond loop targets about 400 ms, and anything above 500 ms feels robotic, so a 500 ms buffer alone already breaks the budget.
+Q: What three techniques took voice pipelines from about 2500 ms in 2022 to a few hundred ms?
+A: Streaming everywhere, asynchronous pipelining with partial results, and interruptible generation.
+Q: The bot starts transcribing its own voice. What is missing?
+A: Acoustic echo cancellation. Without AEC, TTS output re-enters the mic and triggers ASR on the bot's voice; WebRTC AEC3 is the open-source default.
+Q: How do you size a jitter buffer, and what happens if it is wrong?
+A: Too small gives audible gaps or pops, too large adds latency; 60-80 ms is typical. It exists because network packets arrive late and out of order.
+Q: What must happen on barge-in, and how fast?
+A: Detect the user's speech, stop the TTS, and discard the remaining LLM output, all within 100 ms. Otherwise the user perceives a deaf assistant.
+```
+
 ===DEEPER===
 ## Exercises
 

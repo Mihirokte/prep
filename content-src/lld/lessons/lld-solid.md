@@ -12,23 +12,18 @@ SOLID came from inheritance-heavy Java/C#-era design. Applying it *maximally* is
 - **I — Interface Segregation.** Don't force implementers to stub methods they don't need. A `Robot` shouldn't implement `eat()`/`sleep()` as no-ops — split into small `Workable` / `Feedable` interfaces composed per capability.
 - **D — Dependency Inversion.** Depend on an abstraction your business logic defines, not a concrete class. `NotificationService` takes a `MessageSender` interface in its constructor (dependency injection is the technique; DIP is the principle) — now you unit-test with a mock and swap email for SMS with zero changes.
 
-```flow
-dir: LR
-svc: NotificationService | step
-iface: MessageSender | gate
-email: EmailSender | tool
-sms: SmsSender | tool
-svc -> iface : depends on
-email -> iface : implements
-sms -> iface : implements
-```
+| Component | Relation | Target |
+|---|---|---|
+| NotificationService | depends on | MessageSender |
+| EmailSender | implements | MessageSender |
+| SmsSender | implements | MessageSender |
 
 ```check
 Q: A codebase contains a base class Bird with a method fly(). When adding Penguin, the developer overrides fly() to raise NotImplementedError. Which SOLID principle does this directly violate?
-- Violates Single Responsibility Principle because Bird handles both flying and walking.
-* Violates Liskov Substitution Principle because Penguin cannot be safely substituted where Bird is expected without breaking caller assumptions.
-- Violates Interface Segregation Principle because callers are forced to depend on methods they do not use.
-- Violates Dependency Inversion Principle because Bird depends on concrete flight implementations.
+- Violates Single Responsibility Principle because Bird handles both flying and walking behavior together.
+* Violates Liskov Substitution Principle because Penguin cannot safely stand in where Bird is expected.
+- Violates Interface Segregation Principle because callers must depend on methods they do not use.
+- Violates Dependency Inversion Principle because Bird depends directly on concrete flight implementation classes.
 Why: Liskov Substitution Principle requires that subtypes be substitutable for their base types without breaking caller expectations. Having a Penguin subclass throw an exception on fly() breaks code expecting any Bird to successfully fly. While splitting capabilities into interfaces relates to design, raising NotImplementedError in an inherited method is a textbook LSP violation.
 ```
 

@@ -129,6 +129,19 @@ See `outputs/skill-seq2seq-picker.md`. The skill picks between encoder-decoder a
 
 Source: [AI Engineering from Scratch, phase 7, 08-t5-bart-encoder-decoder](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/08-t5-bart-encoder-decoder), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why is caching the encoder output a free speedup in an encoder-decoder model?
+A: The encoder runs once per input, and the decoder cross-attends to that same output at every autoregressive step. Caching it avoids recomputation, which matters for long inputs.
+Q: How does T5's span corruption differ from BART's denoising, and what does that change in cost?
+A: T5 replaces random spans with sentinel tokens and the decoder outputs only those spans. BART applies noise like infilling and sentence permutation and the decoder reconstructs the full sequence, so BART's pretraining compute is higher.
+Q: Why is beam search standard for translation and summarization but not chat?
+A: Translation and summarization have a narrower output distribution, so a beam of width 4-5 works well. Chat has no persistent input and is handled by decoder-only models.
+Q: Why has decoder-only taken over many tasks encoder-decoder used to own, and where does encoder-decoder still hold?
+A: Instruction-tuned decoder-only LLMs generalize to anything via prompting, one architecture scales more easily than two, and RLHF assumes a decoder. Encoder-decoder holds where the input modality differs, such as speech in Whisper, or where beam search quality matters.
+Q: How can one T5 model handle dozens of tasks?
+A: Every task is reframed as text-in, text-out, with the task name written into the input, such as "translate English to French: ...". One architecture, vocabulary and loss cover all of them.
+```
+
 ===DEEPER===
 ## Exercises
 

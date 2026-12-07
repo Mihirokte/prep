@@ -12,18 +12,11 @@ For each token the model builds three vectors: a query (what am I looking for), 
 
 The cost: comparing every token's query against every token's key is an n by n operation for a sequence of length n. That quadratic term is why processing a long input (prefill) gets expensive fast.
 
-```flow
-dir: LR
-tok: New token | step
-q: Query | model
-kv: Cached K and V | store
-att: Attend | model
-out: Next-token logits | model
-tok -> q : project
-q -> att : query
-kv -> att : all past K, V
-att -> out : weighted values
-```
+1. **New token.** Projected into a query.
+2. **Query.** Sent to attention as the query.
+3. **Cached K and V.** All past K and V go to attention.
+4. **Attend.** Produces weighted values.
+5. **Next-token logits.** Built from the weighted values.
 
 ## Prefill is quadratic, decode reuses the cache
 

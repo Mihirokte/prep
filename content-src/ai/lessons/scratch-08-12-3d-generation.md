@@ -129,6 +129,19 @@ For most 2026 products, the right answer is "run a multi-view diffusion model on
 
 Source: [AI Engineering from Scratch, phase 8, 12-3d-generation](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/12-3d-generation), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does the 2026 3D stack generate 2D multi-view images first and fit 3D afterwards?
+A: Clean 3D data is scarce (Objaverse-XL has about 10M mostly low-quality objects) and 3D supervision is usually just a few 2D views. Multi-view diffusion reuses pretrained image diffusion, and a 3D representation such as Gaussian splatting is then fit to those views.
+Q: What makes 3D Gaussian Splatting practical compared with NeRF for real-time use?
+A: Rendering is projection plus alpha-compositing of about 1M Gaussians, which is differentiable and runs around 100 fps at 1080p on a 4090. NeRF integrates an MLP along rays and is 100-1000x slower to render.
+Q: You generate 4 views independently and the 3D fit comes out blurry. Why, and what fixes it?
+A: The independently generated views disagree about object structure, so no single 3D shape fits them all. Use multi-view diffusion with shared attention so the views are consistent.
+Q: What goes wrong if Gaussian splat training is left unconstrained?
+A: The cloud grows to around 10M splats and overfits. Densification and pruning heuristics from the original 3DGS paper keep it in check.
+Q: How should a product split multi-view diffusion and 3DGS reconstruction between serving systems?
+A: Run the multi-view diffusion model on request on a GPU inference server, reconstruct to 3DGS asynchronously in an offline optimizer, then serve the 3DGS for real-time viewing. SDS-style methods are per-asset optimization, so they belong in jobs, not request handlers.
+```
+
 ===DEEPER===
 ## Exercises
 

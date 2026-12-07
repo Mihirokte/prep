@@ -22,20 +22,14 @@ You ask the agent to fix a bug. It edits four files, runs the tests, and reports
 Acceptance is necessary, not sufficient. The reviewer asks the questions acceptance cannot ask: did this solve the right problem? Did it expand scope without flagging it? Did it document assumptions that should have been questioned? Did it leave the workbench in a state the next session can pick up?
 
 ## The Concept
-```flow
-dir: LR
-Builder: Builder Agent | step
-Artifacts: diff + state + feedback + verdict | step
-Reviewer: Reviewer Agent | step
-Rubric: reviewer_checklist.md | step
-Report: review_report.json | step
-Human: Human Sign-Off | actor
-Builder -> Artifacts
-Artifacts -> Reviewer
-Reviewer -> Rubric
-Reviewer -> Report
-Report -> Human
-```
+
+1. **Builder Agent.** Produces the artifacts.
+2. **Artifacts:** diff + state + feedback + verdict. They go to the reviewer.
+3. **Reviewer Agent.** Uses the rubric and writes the report.
+4. **Rubric:** `reviewer_checklist.md`.
+5. **Report:** `review_report.json`. It goes to the human.
+6. **Human Sign-Off.**
+
 ### Reviewer rubric
 
 Five dimensions, each scored 0 to 2.

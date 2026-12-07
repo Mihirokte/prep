@@ -168,6 +168,19 @@ Refuse to run MC on non-episodic tasks without a finite horizon cap. Refuse to r
 
 Source: [AI Engineering from Scratch, phase 9, 03-monte-carlo-methods](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/03-monte-carlo-methods), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What does Monte Carlo give up and gain compared with dynamic programming?
+A: It drops the need for a known model and only samples episodes from the environment, so it applies far more widely. The cost is much higher variance, because it averages full sampled returns instead of computing exact backups.
+Q: How do first-visit and every-visit MC differ in bias and data use?
+A: First-visit counts only the first visit per episode and is unbiased with iid samples. Every-visit uses all visits, so it uses more data and often converges faster, but it can be slightly biased after finitely many episodes; both converge to V^pi.
+Q: What happens if you run greedy MC control on a fresh Q table, and what fixes it?
+A: MC only sees states and actions the policy visits, so a greedy policy with ties keeps trying one action and other values stay at zero forever. Explore with exploring starts, epsilon-greedy, or off-policy data with importance sampling.
+Q: Why swap the 1/n step size for a constant alpha during MC control?
+A: In MC control the policy keeps changing, so old returns come from a different policy. Constant alpha tracks a non-stationary target, while a sample average weights stale returns equally, and that same move leads from MC to TD.
+Q: Why does off-policy MC with importance sampling get worse on long episodes?
+A: The weights pi(a|s)/mu(a|s) multiply across the whole trajectory, so variance explodes with horizon. Cap it with per-decision or weighted importance sampling, or switch to TD.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -22,22 +22,12 @@ The session ends. The agent says "great, we made progress." The next session ope
 The cost of a bad handoff is paid every session for the life of the task. The fix is a packet generated automatically at session end: what changed, why, what was tried, what failed, what is left, what to do first next time.
 
 ## The Concept
-```flow
-dir: LR
-State: agent_state.json | step
-Generator: generate_handoff.py | step
-Verdict: verification_report.json | step
-Review: review_report.json | step
-Feedback: feedback_record.jsonl | step
-Handoff: handoff.md + handoff.json | step
-Next: Next Session | step
-State -> Generator
-Verdict -> Generator
-Review -> Generator
-Feedback -> Generator
-Generator -> Handoff
-Handoff -> Next
-```
+
+1. **Inputs.** `agent_state.json`, `verification_report.json`, `review_report.json` and `feedback_record.jsonl` all feed the generator.
+2. **generate_handoff.py.** Produces `handoff.md` + `handoff.json`.
+3. **handoff.md + handoff.json.** Passed to the next session.
+4. **Next Session.**
+
 ### Seven fields every handoff carries
 
 | Field | Question it answers |

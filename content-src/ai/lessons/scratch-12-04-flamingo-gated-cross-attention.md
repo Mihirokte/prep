@@ -119,6 +119,19 @@ This lesson produces `outputs/skill-gated-bridge-diagnostic.md`. Given an open V
 
 Source: [AI Engineering from Scratch, phase 12, 04-flamingo-gated-cross-attention](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/04-flamingo-gated-cross-attention), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does Flamingo initialize the cross-attention gate alpha at zero?
+A: The block computes tanh(alpha) * cross + x, and tanh(0) = 0, so at step 0 the new layers are no-ops and the model is exactly the frozen Chinchilla 70B on text. Visual information then flows in smoothly as alpha moves away from zero.
+Q: What problem does the Perceiver resampler solve?
+A: Different image sizes produce different patch counts. The resampler's 64 learnable latents cross-attend over whatever patches exist and always output 64 tokens per image, so a 196-patch image and a 900-patch image look the same downstream.
+Q: In an interleaved prompt with several images, which image can a text token attend to?
+A: Only the most recent image before it; the tokens of every other image are masked. So what each text token sees in cross-attention has the same shape no matter how many images the prompt holds.
+Q: How do Flamingo and BLIP-2 differ in where vision enters the LLM, and what does Flamingo gain?
+A: BLIP-2 runs its Q-Former once and feeds 32 tokens at the input layer. Flamingo inserts gated cross-attention every 4 LLM layers, which gives native interleaved inputs and strong few-shot in-context learning, at the cost of about 10B trained parameters and far more compute.
+Q: A fine-tune of a Flamingo-style model degraded its text performance. What is the likely cause?
+A: The gate got too wide too fast. The zero-initialized gate exists so visual conditioning is added gradually on top of the LLM's text representation, and opening it quickly loses that protection.
+```
+
 ===DEEPER===
 ## Exercises
 

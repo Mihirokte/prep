@@ -50,20 +50,11 @@ A tool is defined by a name, a description, and a typed input schema (JSON Schem
 
 Modern models can emit several independent tool calls at once (for example, look up three cities' weather together). Run independent calls concurrently to cut latency; keep dependent calls sequential, where one call's output feeds the next. Your executor should handle a batch of calls, not assume exactly one.
 
-```flow
-dir: LR
-model: Model | model
-plan: Independent calls? | gate
-par: Run in parallel | tool
-seq: Run in sequence | tool
-back: Results to model | step
-model -> plan : tool calls
-plan -> par : independent
-plan -> seq : dependent
-par -> back : all results
-seq -> back : chained results
-back -> model : observations
-```
+1. **Model.** Emits tool calls.
+2. **Independent calls?** The check sends independent calls to run in parallel and dependent calls to run in sequence.
+3. **Run in parallel.** Returns all results.
+4. **Run in sequence.** Returns chained results.
+5. **Results to model.** The results go back to the model as observations.
 
 ## Errors as observations
 

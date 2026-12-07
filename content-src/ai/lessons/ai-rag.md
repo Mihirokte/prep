@@ -10,24 +10,13 @@ Retrieval-Augmented Generation is the default way to ground a model in private o
 
 RAG is two pipelines sharing one embedding model. The offline (indexing) path runs once per document: chunk, embed, store. The online (query) path runs per request: embed the query, retrieve, optionally rerank, then generate. The embedding model must be identical on both sides, a query embedded by one model cannot be compared to chunks embedded by another.
 
-```flow
-dir: LR
-docs: Documents | store
-chunk: Chunk and embed | model
-idx: Vector index | store
-q: User query | actor
-emb: Embed query | model
-rr: Rerank | model
-llm: LLM | model
-docs -> chunk : offline
-chunk -> idx : vectors
-q -> emb : online
-emb -> idx : search
-idx -> rr : top-k
-rr -> llm : top-n
-q -> llm : question
-llm -> q : grounded answer
-```
+1. **Documents.** Offline, go to chunk and embed.
+2. **Chunk and embed.** Writes the vectors to the vector index.
+3. **User query.** Online, goes to embed query.
+4. **Embed query.** Searches the vector index.
+5. **Vector index.** Passes the top-k to rerank.
+6. **Rerank.** Passes the top-n to the LLM.
+7. **LLM.** Also receives the question from the user query, and returns a grounded answer to the user.
 
 ## A worked example with numbers
 

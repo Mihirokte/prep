@@ -29,21 +29,12 @@ Derive questions:
 - Does the workflow increase alert dismissal or operator workload?
 
 Then choose metrics that operationalize those questions.
-```flow
-dir: LR
-G: Goal | step
-Q1: Question about outcome | step
-Q2: Question about risk | step
-M1: Outcome metric | step
-M2: Guardrail metric | step
-D: Decision rule | step
-G -> Q1
-G -> Q2
-Q1 -> M1
-Q2 -> M2
-M1 -> D
-M2 -> D
-```
+
+1. **Goal.** Splits into a question about outcome and a question about risk.
+2. **Question about outcome.** Becomes the outcome metric.
+3. **Question about risk.** Becomes the guardrail metric.
+4. **Outcome metric and guardrail metric.** Both feed the decision rule.
+5. **Decision rule.**
 
 ## A Metric Needs a Contract
 

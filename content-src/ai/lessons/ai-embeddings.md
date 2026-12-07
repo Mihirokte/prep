@@ -10,18 +10,11 @@ An embedding is a text turned into a vector of numbers so that meaning becomes g
 
 A model maps text to a fixed-length vector, say 768 or 1536 numbers. Training pulls vectors of related texts together and pushes unrelated ones apart. The individual numbers are not interpretable; only distances and angles between vectors mean anything. Two paraphrases should sit close; a question and its answer should sit close if the model was trained for retrieval.
 
-```flow
-dir: LR
-q: Query text | actor
-m: Embedding model | model
-v: Query vector | step
-idx: Vector index | store
-res: Nearest neighbours | step
-q -> m : text
-m -> v : vector
-v -> idx : search
-idx -> res : top-k by similarity
-```
+1. **Query text.** Sent to the embedding model as text.
+2. **Embedding model.** Turns the text into a vector.
+3. **Query vector.** Used to search the vector index.
+4. **Vector index.** Returns the top-k by similarity.
+5. **Nearest neighbours.** The result of the search.
 
 ## Cosine, dot product, and L2
 

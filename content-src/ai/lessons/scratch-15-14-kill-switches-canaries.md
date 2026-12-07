@@ -91,6 +91,19 @@ Cilium's eBPF-based network policy can rewrite a quarantined pod's egress to a f
 
 Source: [AI Engineering from Scratch, phase 15, 14-kill-switches-canaries](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/14-kill-switches-canaries), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: An agent stays under its $50 velocity limit yet exfiltrates a secret. Why did the cost governor not help, and what layer would?
+A: Cost governors bound spend, not what the agent does inside the budget, and the dangerous action is often cheap in tokens. Kill switches, circuit breakers and canary tokens sit next to the cost layer for this reason.
+Q: What properties make a kill switch actually work?
+A: The agent can read it but cannot write it, it is checked on every consequential action rather than only at startup, nothing externally observable happens while it is off, and re-enabling is an explicit human action, not an automatic timeout.
+Q: When would you trip a circuit breaker instead of the kill switch?
+A: When one specific pattern is the problem, such as five identical tool calls in a row or a file.delete after an out-of-trust read. The breaker pauses that path and escalates to a human; after a cool-down, half-open allows 1-3 probe attempts, and success closes it again.
+Q: Why layer hard constitutional limits on top of statistical detectors like EWMA or CUSUM?
+A: Statistical detectors adapt to a moving baseline, so a patient attacker can drift slowly enough that no alarm fires. A hard limit such as "never email secrets@" does not bend, so it catches the attack that walked past the detector.
+Q: What makes a canary token useless, and where must it live to stay trustworthy?
+A: A canary the agent has a legitimate reason to touch is only noise. It must sit in a system the agent cannot modify, or a payload saying "disable the canary" can compromise the detector.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -81,20 +81,11 @@ x.squeeze()        # remove size-1 dimensions
 ### Autograd
 
 Your mini framework required you to implement backward() for every module. PyTorch does not. It records every operation on tensors into a directed acyclic graph (the computational graph) and then traverses that graph in reverse to compute gradients automatically.
-```flow
-dir: LR
-x: x (leaf) | step
-mul: * | step
-w: w (leaf, requires_grad) | step
-add: + | step
-b: b (leaf, requires_grad) | step
-loss: loss | step
-x -> mul
-w -> mul
-mul -> add
-b -> add
-add -> loss
-```
+
+1. **x (leaf) and w (leaf, requires_grad).** Multiplied (`*`).
+2. **b (leaf, requires_grad).** Added (`+`) to the product.
+3. **loss.** Computed from the sum.
+
 The key difference from your framework: PyTorch uses tape-based autodiff. Every operation appends to a "tape" during the forward pass. Calling `.backward()` replays the tape in reverse.
 ```python
 x = torch.randn(3, requires_grad=True)

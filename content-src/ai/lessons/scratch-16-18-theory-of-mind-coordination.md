@@ -133,6 +133,19 @@ Coordination claims checklist:
 
 Source: [AI Engineering from Scratch, phase 16, 18-theory-of-mind-coordination](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/18-theory-of-mind-coordination), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What did Riedl find about when coordination really emerges in an LLM population?
+A: Only under the ToM-prompt condition did identity-linked differentiation, goal-directed complementarity and higher-order synergy all show signal above baseline. Without it, moderate-capacity models hovered near chance, so emergence is prompt-conditional and model-dependent.
+Q: A demo claims emergent coordination. What would convince you it is real rather than prompt dressing?
+A: A control condition without the coordination prompt, a significant difference at p < 0.05, and measured complementarity over time. Also look for anticipation that turned out correct and correction of misread beliefs within a couple of turns.
+Q: Why does ToM degrade on long horizons, and how do you mitigate it?
+A: Context limits make agents forget which belief belongs to whom, and hallucination adds false beliefs to other-agent models, so errors compound. Keep an explicit {agent_id: belief_list} ToM state, use shorter reasoning chains, or store the ToM model outside the context and inject only relevant parts.
+Q: How does first-order ToM differ from second-order ToM in an agent's state?
+A: First-order keeps one model per other agent of what that agent believes ("Alice believes X"). Second-order adds what each agent thinks another agent believes ("Alice believes Bob believes X").
+Q: When can good ToM make an agent worse off in production?
+A: In adversarial settings, because an opponent can model what the agent models of it and exploit that. It also generalizes poorly across heterogeneous teams and can distract on tasks where correctness depends on facts, not beliefs.
+```
+
 ===DEEPER===
 ## Exercises
 

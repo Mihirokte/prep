@@ -29,22 +29,14 @@ This lesson builds decision trees from scratch using recursive splitting, then b
 ### What a decision tree does
 
 A decision tree partitions the feature space into rectangular regions by asking a sequence of yes/no questions.
-```flow
-dir: TB
-A: Age < 30? | step
-B: Income > 50k? | step
-C: Credit Score > 700? | step
-D: Approve | step
-E: Deny | step
-F: Approve | step
-G: Deny | step
-A -> B : Yes
-A -> C : No
-B -> D : Yes
-B -> E : No
-C -> F : Yes
-C -> G : No
-```
+
+| Age < 30? | Next question | Answer | Leaf |
+|---|---|---|---|
+| Yes | Income > 50k? | Yes | Approve |
+| Yes | Income > 50k? | No | Deny |
+| No | Credit Score > 700? | Yes | Approve |
+| No | Credit Score > 700? | No | Deny |
+
 Each internal node tests a feature against a threshold. Each leaf node makes a prediction. To classify a new data point, you start at the root and follow the branches until you reach a leaf.
 
 The tree is built top-down by choosing, at each node, the feature and threshold that best separate the data. "Best" is defined by a split criterion.
@@ -128,31 +120,12 @@ Pick the split that reduces variance the most. The tree partitions the input spa
 ### Random forests: the power of ensembles
 
 A single decision tree is high variance. Small changes in the data can produce completely different trees. Random forests fix this by averaging many trees.
-```flow
-dir: TB
-D: Training Data | step
-B1: Bootstrap Sample 1 | step
-B2: Bootstrap Sample 2 | step
-B3: Bootstrap Sample 3 | step
-BN: Bootstrap Sample N | step
-T1: Tree 1 (random feature subset) | step
-T2: Tree 2 (random feature subset) | step
-T3: Tree 3 (random feature subset) | step
-TN: Tree N (random feature subset) | step
-V: Aggregate Predictions (majority vote... | step
-D -> B1
-D -> B2
-D -> B3
-D -> BN
-B1 -> T1
-B2 -> T2
-B3 -> T3
-BN -> TN
-T1 -> V
-T2 -> V
-T3 -> V
-TN -> V
-```
+
+1. **Training Data.** Feeds Bootstrap Sample 1, 2, 3, and so on up to N.
+2. **Bootstrap Sample 1, 2, 3, ..., N.** Each sample trains its own tree.
+3. **Tree 1, 2, 3, ..., N (random feature subset).** Every tree passes its prediction to the aggregate.
+4. **Aggregate Predictions (majority vote or average).**
+
 Two sources of randomness make the trees diverse:
 
 **Bagging (bootstrap aggregating):** Each tree is trained on a bootstrap sample, a random sample with replacement from the training data. About 63% of the original samples appear in each bootstrap (the rest are out-of-bag samples that can be used for validation).

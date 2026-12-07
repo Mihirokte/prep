@@ -68,17 +68,12 @@ You measure an ML system at three layers, plus a set of limits:
 | Online metric | During launch, on live traffic | Offer acceptance rate, share of users scored, score distribution |
 | Business metric | Weeks after launch, with an experiment | 30-day churn rate in the treated group versus a holdout group |
 | Guardrail metric | All the time | Offer cost per saved user, unsubscribe rate, p99 latency |
-```flow
-dir: LR
-A: Offline metric held-out data | step
-B: Online metric live traffic | step
-C: Business metric experiment result | step
-G: Guardrails must not get worse | step
-A -> B
-B -> C
-G --> B
-G --> C
-```
+
+1. **Offline metric** on held-out data, then
+2. **Online metric** on live traffic, then
+3. **Business metric**, the experiment result.
+4. **Guardrails** must not get worse. They apply alongside the online metric and the business metric.
+
 The layers often disagree. An offline metric scores past data, and the past did not contain your model. An online metric depends on how people react to the decision. A business metric moves slowly and carries noise from everything else in the company.
 
 Pick the offline metric that matches the decision. If the job contacts the top 5 percent of users, measure precision in the top 5 percent. AUC averages over every threshold, including thresholds that you never use. Rule #2 of the same guide says to design and implement metrics first, before you decide what the ML system will do.

@@ -121,6 +121,19 @@ Users editing an image expect sub-5-second round trips. A 30-step SDXL-Inpaint a
 
 Source: [AI Engineering from Scratch, phase 8, 09-inpainting-outpainting-editing](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/09-inpainting-outpainting-editing), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does the naive approach (pasting the forward-noised source into the unmasked region each step) leave seams on real images?
+A: The model has no information about what surrounds the masked region, so gradient information does not flow across the mask and boundary artifacts bleed through. A proper inpainting model fixes this, or you dilate the mask by 8-16 pixels.
+Q: What does a proper inpainting U-Net take as input, and why does it produce coherent fills?
+A: 9 channels: the 4-channel noisy latent, the 4-channel VAE-encoded source image and a 1-channel mask. It is trained to denoise only masked regions with the clean surroundings as conditioning, so at inference it can see the context it must match.
+Q: In SDEdit, what changes as you raise the starting noise level t/T from 0.3 to 0.9?
+A: Higher t/T trades fidelity for creative freedom: 0.3 stays nearly identical with small stylistic changes, 0.6 keeps coarse structure, 0.9 keeps almost nothing of the source. Moving from 0.5 to 0.6 can already lose the subject's identity, so sweep and checkpoint.
+Q: When would you use RePaint instead of an inpainting model?
+A: When you only have a standard unconditional diffusion model and no trained inpainting model. It periodically jumps back to a noisier state and re-denoises, which reduces boundary artifacts without retraining.
+Q: An edit request must return in under 5 seconds. Where do you cut latency?
+A: Edits are TTFT-bound at batch 1, so minimize every stage: use SAM-ViT-B (about 40 ms) instead of SAM-H (about 200 ms), and pass previous latents directly to skip a VAE encode. Flux-Kontext collapses the stages into one pass over source image and instruction, about 1.5 s on an H100.
+```
+
 ===DEEPER===
 ## Exercises
 

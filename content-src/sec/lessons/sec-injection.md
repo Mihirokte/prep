@@ -20,28 +20,19 @@ The mitigation is **context-aware output encoding**: escape data for the context
 
 The unifying lesson: **separate code from data** — bind values as parameters (SQLi), encode output for its context (XSS) — and never trust input because it came through your own UI.
 
-```flow
-dir: LR
-input: Untrusted input | actor
-sink: Sink | gate
-sql: SQL query | store
-param: Parameterize | step
-page: Rendered page | step
-encode: Encode output | step
-victim: Victim browser | actor
-input -> sink : data or code
-sink -> sql : query path
-sql -> param : bind values
-sink -> page : output path
-page -> encode : escape for context
-encode -> victim : renders as text
-```
+1. **Untrusted input.** Reaches a sink as data or code.
+2. **Sink.** Leads to the query path or the output path.
+3. **SQL query.** On the query path, parameterize it.
+4. **Parameterize.** Bind values.
+5. **Rendered page.** On the output path, encode the output.
+6. **Encode output.** Escape for context.
+7. **Victim browser.** Renders the encoded output as text.
 
 ```check
 Q: A developer is building a user profile lookup endpoint that queries a SQL database based on a username provided in a web form. Which implementation directly prevents SQL injection attacks?
-- Sanitize the user input by escaping single quote and semicolon characters before concatenating it into the query.
+- Escape single quotes and semicolons in the input before concatenating it into the query.
 * Pass the user input separately as a bound parameter to a prepared statement.
-- Restrict database account permissions so the application runs with least-privilege access.
+- Restrict the database account's permissions so the application always runs with least-privilege access.
 - Validate that the user input matches an alphanumeric pattern before string concatenation.
 Why: Using parameterized queries ensures the query structure is fixed and sent separately from untrusted values so input is never parsed as SQL code. While input sanitization via manual escaping or pattern validation seems intuitive, the lesson notes that string escaping by hand is not the fix and can miss cases. Account least-privilege serves only as defense in depth rather than preventing query manipulation.
 ```

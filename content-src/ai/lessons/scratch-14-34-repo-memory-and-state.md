@@ -22,21 +22,14 @@ The agent finishes a session. The chat closes. The next session opens and asks w
 The workbench fix is repo memory: state lives in JSON files in the repo, written under a schema, persisted atomically, diff-friendly in code review. Chat is a transient feed; the repo is the system of record.
 
 ## The Concept
-```flow
-dir: LR
-Agent: Agent Loop | step
-Manager: StateManager | step
-Schema: agent_state.schema.json | step
-Validate: valid? | gate
-Write: agent_state.json | step
-Reject: refuse + raise | step
-Agent -> Manager
-Manager -> Schema
-Schema -> Validate
-Validate -> Write : yes
-Validate -> Reject : no
-Write -> Manager
-```
+
+1. **Agent Loop.** Hands state to the StateManager.
+2. **StateManager.** Checks it against `agent_state.schema.json`.
+3. **agent_state.schema.json.** Drives the validity check.
+4. **valid?** Yes: write `agent_state.json`. No: refuse + raise.
+5. **agent_state.json.** Written, then control returns to the StateManager.
+6. **refuse + raise.** The rejection path.
+
 ### What belongs in repo memory
 
 | Belongs | Does not belong |

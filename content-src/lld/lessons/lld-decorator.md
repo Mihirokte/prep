@@ -20,13 +20,13 @@ source = CompressionDecorator(EncryptionDecorator(FileDataSource("f")))
 
 The tell for Decorator vs a plain subclass: if the behavior is *fixed at design time* and represents a stable type, subclass it. If it's *optional and combinable at runtime* — "add milk and whip but not sugar" — decorate it. Also maps to pizza/burger toppings and a logging/caching/retry middleware stack around a service call.
 
-```flow
-dir: LR
-comp: CompressionDecorator | step
-enc: EncryptionDecorator | step
-file: FileDataSource | store
-comp -> enc : delegates write
-enc -> file : delegates write
+```mermaid
+sequenceDiagram
+    participant Comp as CompressionDecorator
+    participant Enc as EncryptionDecorator
+    participant File as FileDataSource
+    Comp->>Enc: delegates write
+    Enc->>File: delegates write
 ```
 
 ```check

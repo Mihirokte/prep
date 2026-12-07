@@ -38,18 +38,15 @@ There are three obvious ways to convert text to numbers. Two of them do not work
 **Subword tokenization** finds the sweet spot. Common words stay whole: "the" is one token. Rare words decompose into meaningful pieces: "unhappiness" becomes ["un", "happi", "ness"]. Vocabulary stays manageable (30K to 128K tokens). Sequences stay short. Unknown tokens essentially disappear because any word can be built from subword pieces.
 
 Every modern LLM uses subword tokenization. GPT-2, GPT-4, BERT, Llama 3, Claude -- all of them. The question is which algorithm.
-```flow
-dir: TB
-A: Text: 'unhappiness | step
-B: Tokenization Strategy | gate
-C: ['unhappiness | step
-D: ['u','n','h','a','p','p','i','n','e',... | step
-E: ['un','happi','ness | step
-A -> B
-B -> C : Word-level
-B -> D : Character-level
-B -> E : Subword BPE
-```
+
+Text: 'unhappiness', by tokenization strategy:
+
+| Strategy | Tokens |
+|---|---|
+| Word-level | ['unhappiness'] |
+| Character-level | ['u','n','h','a','p','p','i','n','e','s','s'] |
+| Subword BPE | ['un','happi','ness'] |
+
 ### BPE: Byte Pair Encoding
 
 BPE is a greedy compression algorithm repurposed for tokenization. The idea is simple enough to fit on an index card.
@@ -100,21 +97,14 @@ Step 4 -- Merge (wes,t) -> "west":
 ...continue until target vocab size reached.
 ```
 The merge table is the tokenizer. To encode new text, apply merges in the order they were learned. The training corpus determines which merges exist, and that choice permanently shapes what the model sees.
-```flow
-dir: LR
-T1: Start: character vocabulary | step
-T2: Count all adjacent pairs | step
-T3: Merge most frequent pair | step
-T4: Add merged token to vocab | step
-T5: Reached target vocab size? | gate
-T6: Done: save merge table | step
-T1 -> T2
-T2 -> T3
-T3 -> T4
-T4 -> T5
-T5 -> T2 : No
-T5 -> T6 : Yes
-```
+
+1. **Start: character vocabulary.**
+2. **Count all adjacent pairs.**
+3. **Merge most frequent pair.**
+4. **Add merged token to vocab.**
+5. **Reached target vocab size?** No: go back to step 2. Yes: go to step 6.
+6. **Done: save merge table.**
+
 ### Byte-Level BPE (GPT-2, GPT-3, GPT-4)
 
 Standard BPE operates on Unicode characters. Byte-level BPE operates on raw bytes (0-255). This gives you a base vocabulary of exactly 256, handles any language or encoding, and never produces an unknown token.

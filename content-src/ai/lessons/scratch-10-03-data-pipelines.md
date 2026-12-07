@@ -60,22 +60,15 @@ Raw web data is filthy. A typical Common Crawl dump contains:
 - Non-text content encoded as text
 
 Cleaning this is not optional. It is the difference between a model that generates coherent paragraphs and one that outputs HTML tags mixed with product listings.
-```flow
-dir: TB
-A: Raw Text | step
-B: HTML Strip | step
-C: Language Detection | step
-D: Quality Filter | step
-E: Deduplication | step
-F: PII Removal | step
-G: Clean Text | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-```
+
+1. Raw Text
+2. HTML Strip
+3. Language Detection
+4. Quality Filter
+5. Deduplication
+6. PII Removal
+7. Clean Text
+
 Each step eliminates a category of noise:
 
 **HTML stripping:** Remove all markup. Keep only the visible text content. Libraries like `trafilatura` or `readability` extract article content while discarding navigation, ads, and boilerplate.
@@ -93,22 +86,15 @@ Each step eliminates a category of noise:
 Exact deduplication is easy: hash each document, remove duplicates. But near-duplicates are the real problem. Two copies of the same news article with slightly different ads around it are near-duplicates. The content is 95% identical, but byte-for-byte they differ.
 
 MinHash + Locality-Sensitive Hashing (LSH) solves this efficiently.
-```flow
-dir: LR
-A: Document | step
-B: Shingling | step
-C: MinHash Signature | step
-D: LSH Buckets | step
-E: Candidate Pairs | step
-F: Jaccard Similarity | step
-G: Deduplicated Set | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-```
+
+1. Document
+2. Shingling
+3. MinHash Signature
+4. LSH Buckets
+5. Candidate Pairs
+6. Jaccard Similarity
+7. Deduplicated Set
+
 The idea:
 
 1. **Shingling:** Convert each document into a set of n-grams (e.g., 5-grams of words or characters). "the quick brown fox" with 3-word shingles becomes {"the quick brown", "quick brown fox"}.
@@ -128,18 +114,13 @@ Your model expects fixed-length input sequences. Your documents are variable len
 Naive approach: pad every document to the maximum sequence length. This wastes enormous compute on padding tokens that contribute nothing to learning.
 
 Better approach: pack multiple documents into a single sequence, separated by end-of-sequence tokens. A 2048-token sequence might contain three short documents concatenated with [EOS] tokens between them.
-```flow
-dir: TB
-A1: Doc A (200 tokens) | step
-P1: [PAD | step
-A2: Doc B (500 tokens) | step
-P2: [PAD | step
-A3: Doc C (100 tokens) | step
-P3: [PAD | step
-A1 -> P1
-A2 -> P2
-A3 -> P3
-```
+
+| Sequence | Document | Followed by |
+|---|---|---|
+| 1 | Doc A (200 tokens) | `[PAD]` |
+| 2 | Doc B (500 tokens) | `[PAD]` |
+| 3 | Doc C (100 tokens) | `[PAD]` |
+
 The attention mask must be set correctly. Tokens from Document A should not attend to tokens from Document B within the same packed sequence. This requires a block-diagonal attention mask.
 
 Long documents get truncated or split into chunks at sequence boundaries. The split point matters: splitting mid-sentence forces the model to see incomplete thoughts. Some pipelines align splits to paragraph or sentence boundaries when possible.

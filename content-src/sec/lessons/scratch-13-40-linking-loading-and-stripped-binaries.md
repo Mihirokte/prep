@@ -31,10 +31,10 @@ Only Mach-O links on this machine. The arm64 executables and the dylib were link
 
 ```check
 Q: While inspecting a Mach-O arm64 binary targeting macOS 12 on disk, you observe that a pointer slot in __got at address 0x100004038 contains 0x8010000000000007 before execution. How should an analyst interpret this value?
-- It indicates an invalid corrupted memory pointer caused by stripped relocation tables.
-* It represents a chained fixup entry where bit 63 denotes a bind and the remaining bits encode the next offset and import ordinal to be resolved by the loader.
-- It represents a relative rebase offset pointing to the start of the __cstring segment in memory.
-- It contains a direct pointer to the dynamic linker stub resolver function dyld_stub_binder.
+- An invalid, corrupted memory pointer left behind because the relocation tables were stripped.
+* A chained fixup: bit 63 marks a bind, with the next offset and import ordinal.
+- A relative rebase offset pointing to the start of the __cstring segment in memory.
+- A direct pointer to the dyld_stub_binder resolver function, already written into the slot on disk.
 Why: In modern Mach-O binaries using chained fixups, pointers in writable data sections store fixup chain records before dynamic binding occurs. Bit 63 being 1 marks it as a bind record carrying the target import ordinal and the offset to the next fixup in the chain, rather than a raw pointer or corrupt kernel address. Treating it as a corrupted memory address or an invalid pointer is a common mistake when analyzing static disk bytes as though they were a running memory image.
 ```
 

@@ -33,14 +33,11 @@ Given any matrix $A$, SVD factors it into:
 - $V^T$ rotates vectors in the input space ($n$-dimensional)
 - $\Sigma$ scales along each axis (stretches or compresses)
 - $U$ rotates the result into the output space ($m$-dimensional)
-```flow
-dir: LR
-A: Input space (n-dim) Data cloud (arbit... | step
-B: Scaled space Aligned with axes then s... | step
-C: Output space (m-dim) Rotated to outpu... | step
-A -> B : V^T (rotate)
-B -> C : U (rotate)
-```
+
+1. **Input space (n-dim).** Data cloud (arbitrary orientation). V^T (rotate) takes it to the scaled space.
+2. **Scaled space.** Aligned with axes then scaled by Sigma. U (rotate) takes it to the output space.
+3. **Output space (m-dim).** Rotated to output orientation.
+
 Think of it this way. You hand SVD a matrix. It tells you: "This matrix takes a sphere of inputs, first rotates it by $V^T$, then stretches it into an ellipsoid by $\Sigma$, then rotates the ellipsoid by $U$." The singular values are the lengths of the ellipsoid's axes.
 
 ### The full decomposition
@@ -249,18 +246,13 @@ Noisy data has signal concentrated in the top singular values and noise spread a
 | $\sigma_5$ | Small | Noise |
 | $\sigma_6$ | Small | Noise |
 | $\sigma_7$ | Small | Noise |
-```flow
-dir: TB
-A: All singular values | step
-B: Clear gap? | gate
-C: Signal: keep these (top k) | step
-D: Noise: discard these | step
-E: Reconstruct with A_k to get denoised... | step
-A -> B
-B -> C : Above gap
-B -> D : Below gap
-C -> E
-```
+
+1. **All singular values.** Check for a clear gap.
+2. **Clear gap?** Values above the gap go to step 3. Values below the gap go to step 4.
+3. **Signal: keep these (top k).** Then go to step 5.
+4. **Noise: discard these.**
+5. **Reconstruct with A_k to get denoised version.**
+
 This is used in signal processing, scientific measurement, and data cleaning. Any time you have a matrix corrupted by additive noise, truncated SVD is a principled way to separate signal from noise.
 
 ### Pseudoinverse via SVD

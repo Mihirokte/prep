@@ -26,16 +26,15 @@ The architectural problem is simple to state and not simple to solve: you need t
 ## The Concept
 
 ### Semantic vs instance vs panoptic
-```flow
-dir: LR
-IN: Input image | step
-SEM: Semantic (pixel → class) | step
-INS: Instance (pixel → object id, only for... | step
-PAN: Panoptic (every pixel → class + id) | step
-IN -> SEM
-IN -> INS
-IN -> PAN
-```
+
+From an input image:
+
+| Task | Mapping |
+|---|---|
+| Semantic | pixel -> class |
+| Instance | pixel -> object id, only for things, not stuff |
+| Panoptic | every pixel -> class + id |
+
 - **Semantic** says "this pixel is road, that pixel is car." Two cars next to each other collapse into a single blob.
 - **Instance** says "this pixel is car #3, that pixel is car #5." Ignores background stuff ("stuff" = sky, road, grass).
 - **Panoptic** unifies both: every pixel gets a class label, every instance gets a unique id, stuff and things both segmented.
@@ -43,32 +42,18 @@ IN -> PAN
 This lesson covers semantic. The next lesson (Mask R-CNN) covers instance.
 
 ### The U-Net shape
-```flow
-dir: LR
-E1: 64 H x W | step
-E2: 128 H/2 x W/2 | step
-E3: 256 H/4 x W/4 | step
-E4: 512 H/8 x W/8 | step
-B1: 1024 H/16 x W/16 | step
-D4: 512 H/8 x W/8 | step
-D3: 256 H/4 x W/4 | step
-D2: 128 H/2 x W/2 | step
-D1: 64 H x W | step
-OUT: 1x1 conv classes | step
-E1 -> E2
-E2 -> E3
-E3 -> E4
-D4 -> D3
-D3 -> D2
-D2 -> D1
-E4 -> B1
-B1 -> D4
-E1 --> D1 : skip
-E2 --> D2 : skip
-E3 --> D3 : skip
-E4 --> D4 : skip
-D1 -> OUT
-```
+
+1. **Encoder 1:** 64, H x W. Skip connection to decoder 1.
+2. **Encoder 2:** 128, H/2 x W/2. Skip connection to decoder 2.
+3. **Encoder 3:** 256, H/4 x W/4. Skip connection to decoder 3.
+4. **Encoder 4:** 512, H/8 x W/8. Skip connection to decoder 4.
+5. **Bottleneck:** 1024, H/16 x W/16.
+6. **Decoder 4:** 512, H/8 x W/8.
+7. **Decoder 3:** 256, H/4 x W/4.
+8. **Decoder 2:** 128, H/2 x W/2.
+9. **Decoder 1:** 64, H x W.
+10. **Output:** 1x1 conv to classes.
+
 The encoder halves spatial resolution four times and doubles channels. The decoder reverses: doubles spatial resolution four times and halves channels. The skip connections concatenate matching encoder features with decoder features at every resolution. The final 1x1 conv maps `64 -> num_classes` at full resolution.
 
 Why skip connections are necessary: the decoder has seen only small feature maps by the time it tries to output pixel-level predictions. Without the skips it cannot localise edges accurately because that information was compressed away in the encoder. Skip connections hand it the high-resolution feature maps the encoder computed on the way down.

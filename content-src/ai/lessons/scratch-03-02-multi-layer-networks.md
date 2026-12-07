@@ -36,24 +36,11 @@ A multi-layer network has three types of layers:
 **Hidden layers** -- where the work happens. Each neuron takes every output from the previous layer, applies weights and a bias, then passes the result through an activation function. "Hidden" because you never see these values directly in the training data.
 
 **Output layer** -- the final answer. For binary classification, one neuron with sigmoid. For multi-class, one neuron per class.
-```flow
-dir: LR
-x1: x1 | step
-x2: x2 | step
-h1: h1 | step
-h2: h2 | step
-h3: h3 | step
-y: y | step
-x1 -> h1
-x1 -> h2
-x1 -> h3
-x2 -> h1
-x2 -> h2
-x2 -> h3
-h1 -> y
-h2 -> y
-h3 -> y
-```
+
+1. **Inputs x1, x2.** Each connects to every hidden neuron: h1, h2, h3.
+2. **Hidden h1, h2, h3.** Each connects to the output y.
+3. **Output y.**
+
 This is a 2-3-1 network. Two inputs, three hidden neurons, one output. Every connection carries a weight. Every neuron (except input) carries a bias.
 
 Each layer produces a vector of numbers called a hidden state. For text, hidden states increase dimensionality -- encoding a word as 768 numbers to capture semantic meaning. For images, they reduce dimensionality -- compressing millions of pixels into a manageable representation. The hidden state is where the learning lives.
@@ -75,24 +62,16 @@ Sigmoid squashes any number into the range (0, 1). Large positive inputs push to
 ### Forward Pass: How Data Flows
 
 The forward pass pushes input data through the network, layer by layer, until it reaches the output. No learning happens during the forward pass. It is pure computation: multiply, add, activate, repeat.
-```flow
-dir: TB
-WH: WH | step
-BH: Add Bias Vector b1 (3,) | store
-AH: Apply sigmoid to each element | step
-H: Hidden Output: [h1, h2, h3 | step
-WO: Multiply by Weight Matrix W2 (3x1) | step
-BO: Add Bias Vector b2 (1,) | store
-AO: Apply sigmoid | step
-Y: Output: y | step
-WH -> BH
-BH -> AH
-AH -> H
-H -> WO
-WO -> BO
-BO -> AO
-AO -> Y
-```
+
+1. **Multiply by Weight Matrix W1.**
+2. **Add Bias Vector b1 (3,).**
+3. **Apply sigmoid to each element.**
+4. **Hidden Output:** [h1, h2, h3]
+5. **Multiply by Weight Matrix W2 (3x1).**
+6. **Add Bias Vector b2 (1,).**
+7. **Apply sigmoid.**
+8. **Output:** y
+
 At each layer, three operations happen in sequence:
 ```math
 \begin{aligned}
@@ -123,14 +102,11 @@ In 1989, George Cybenko proved something remarkable: a neural network with a sin
 This does not mean one hidden layer is always best. It means the architecture is theoretically capable. In practice, deeper networks (more layers, fewer neurons per layer) learn the same functions with far fewer total parameters than shallow-wide networks. That is why deep learning works.
 
 The intuition: each neuron in the hidden layer learns one "bump" or feature. Enough bumps placed in the right locations can approximate any smooth curve. More neurons, more bumps, better approximation.
-```flow
-dir: LR
-FewNeurons: FewNeurons | step
-MoreNeurons: MoreNeurons | step
-ManyNeurons: ManyNeurons | step
-FewNeurons -> MoreNeurons
-MoreNeurons -> ManyNeurons
-```
+
+1. Few neurons
+2. More neurons
+3. Many neurons
+
 ### Composability
 
 Neural networks are composable. You can stack them, chain them, run them in parallel. A Whisper model uses an encoder network to process audio and a separate decoder network to generate text. Modern LLMs are decoder-only. BERT is encoder-only. T5 is encoder-decoder. The architecture choice defines what the model can do.

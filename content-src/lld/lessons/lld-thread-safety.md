@@ -32,7 +32,7 @@ Q: You are implementing a digital gift store where a user spends loyalty points 
 - Use atomic variables for user balance and voucher count so both operations remain lock-free.
 * Acquire a lock around the entire operation updating both the user balance and voucher count.
 - Make the user balance and voucher count immutable objects so updates do not race.
-- Wrap each variable update in its own separate fine-grained lock.
+- Wrap the balance update and the stock update each in its own fine-grained lock.
 Why: A purchase changes two related fields that must remain consistent as a single transaction, requiring a single lock around both updates. Learners often mistakenly reach for atomics or separate locks per field, but atomics cannot coordinate multi-variable invariants across fields without racing.
 ```
 

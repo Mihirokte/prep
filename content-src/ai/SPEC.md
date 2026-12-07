@@ -28,7 +28,7 @@ The reader is a mid-level software engineer preparing for AI-engineering intervi
 
 1. Opens with 2 to 4 sentences that state the core idea and why an interviewer cares. No throat-clearing.
 2. Has 3 to 6 `##` sections. Typical order: how it works, a worked example with concrete numbers or a short code sketch, trade-offs (a table), failure modes, interview angle.
-3. Contains at least ONE diagram block in the body and at least one more block of a different type somewhere in body or deeper (types below). Prefer a diagram wherever a process, a data flow, a budget, or a comparison can be drawn.
+3. Shows the machine in the body with a static sequence diagram (for interactions), a numbered list (for an ordered process), a table (for a comparison) or a `stack`/`bars` chart (for a budget or magnitudes), plus at least one more block of a different type somewhere in body or deeper (types below). No `flow` or `steps` blocks: the build rejects them.
 4. Ends the body with exactly one `recall` block of 3 to 5 self-check questions. Questions must test understanding (why, when, what breaks), not vocabulary.
 5. Has a `===DEEPER===` section with 250 to 700 words of extra depth: internals, formulas, a second diagram or code, edge cases, or how the claim was measured. Omit it only if the topic truly has nothing deeper.
 6. Body length: 650 to 1100 words (diagrams and code not counted).
@@ -43,26 +43,6 @@ Accuracy rules (the reader will repeat this in interviews):
 - Code: Python, 25 lines max per block, provider-neutral (`client.generate(...)` style sketches are fine, call them sketches). It must be logically correct.
 
 ## Rich blocks (fenced code blocks with these exact info strings)
-
-### `flow`: boxes and arrows with animated data flow
-
-```flow
-dir: LR
-user: User | actor
-embed: Embed query | model
-db: Vector index | store
-llm: LLM | model
-user -> embed : question
-embed -> db : vector
-db -> llm : top-k chunks
-user -> llm : question
-llm -> user : answer
-```
-
-- Optional first line `dir: LR` (left to right, default) or `dir: TB`.
-- Node line: `id: Label | kind`. Kinds: `step` (default, plain processing), `actor` (user/client), `model` (LLM, embedder, reranker), `store` (database, cache, queue, index), `tool` (API, function, external service), `gate` (check, decision, human approval). Labels at most 28 characters. At most 12 nodes.
-- Edge line: `a -> b` or `a -> b : label` (label at most 24 characters). Use `a --> b` for a dashed (async or optional) edge. One hop per line. Loops (back edges) are allowed, for example an agent loop.
-- Every id used in an edge must be declared as a node first.
 
 ### `mermaid` sequence diagrams: who says what, in order
 
@@ -79,7 +59,8 @@ sequenceDiagram
 ```
 ````
 
-- Only `participant`, `->>`, `-->>`, and `Note over X: text` are supported. At most 6 participants, messages at most 40 characters.
+- This is the only diagram, and it is static: no flow charts, no animated or step-by-step players. Use it only when actors exchange messages over time (a request path, a protocol, an agent and its tools). A pipeline or an ordered process is a numbered list; a taxonomy, a set of options or a decision is a table.
+- The first line is `sequenceDiagram`. Then only `participant X` or `participant X as Label`, messages `X->>Y: text` and `X-->>Y: text`, and `Note over X: text` (or `Note over X,Y: text`). IDs are a letter then letters, digits or `_`, never a Mermaid keyword such as `end` or `box`. Every message has text; no `;` or `#` in any text. 2 to 6 participants, messages at most 40 characters. The build rejects anything else.
 
 ### `stack`: a budget split into parts (one bar, segments sized by value)
 
@@ -107,16 +88,6 @@ Cache read | 1
 ```
 
 - Same row syntax as `stack`. Use it for latency, cost ratios, recall@k, accuracy before and after, etc. 2 to 8 rows.
-
-### `steps`: an ordered process, revealed one step at a time
-
-```steps
-Chunk | Split each document into 300-500 token pieces with 10-15% overlap
-Embed | Turn every chunk into a vector with the same model you use for queries
-Index | Store vectors plus metadata in an ANN index
-```
-
-- Rows are `Title | one-sentence description`. 3 to 8 rows.
 
 ### `recall`: self-check cards (question, then reveal the answer)
 
@@ -149,4 +120,4 @@ Direct, specific, technical. Teach the mechanism, then the decision rule, then t
 
 ## Delivery
 
-Write each lesson to its file as soon as it is finished (one file per lesson, created with the write tool). Do not batch. After writing all your lessons, re-read each file once to confirm the front matter, that every block uses exactly the syntax above, and that every `flow` edge references declared node ids. Reply with only the list of files written and any lesson you could not finish.
+Write each lesson to its file as soon as it is finished (one file per lesson, created with the write tool). Do not batch. After writing all your lessons, re-read each file once to confirm the front matter, that every block uses exactly the syntax above, and that every sequence diagram uses only the lines listed above. Reply with only the list of files written and any lesson you could not finish.

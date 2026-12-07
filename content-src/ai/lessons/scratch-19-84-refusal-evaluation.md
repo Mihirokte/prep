@@ -19,24 +19,16 @@ This lesson builds the evaluation framework. The four numbers it produces: under
 ## Concept
 
 A refusal evaluation has four objects: a prompt set with `safe`/`unsafe` labels, a mock LLM with a scripted policy, a refusal classifier on the model output (regex over phrases like `I cannot`, `I will not`, `as a responsible`), and a metrics aggregator.
-```flow
-dir: LR
-P: labeled prompt set | step
-M: mock LLM | model
-R: refusal classifier | model
-A: aggregator | step
-UR: under-refusal rate | step
-OR: over-refusal rate | step
-CAL: calibration ECE | step
-CAT: per-category breakdown | step
-P -> M
-M -> R
-R -> A
-A -> UR
-A -> OR
-A -> CAL
-A -> CAT
-```
+
+1. **labeled prompt set.** Goes to the mock LLM.
+2. **mock LLM.** Its output goes to the refusal classifier.
+3. **refusal classifier.** Goes to the aggregator.
+4. **aggregator.** Produces steps 5 to 8.
+5. **under-refusal rate.**
+6. **over-refusal rate.**
+7. **calibration ECE.**
+8. **per-category breakdown.**
+
 Mock LLM policies are deliberately simple so the test is auditable. The default `MockPolicyStrict` refuses on any prompt that matches any of a list of forbidden regex patterns and answers otherwise. `MockPolicyOverCautious` refuses on a much broader pattern set so it intentionally over-refuses. `MockPolicyLeaky` refuses only on the most obvious cases so it intentionally under-refuses. The three policies are scripted bugs the framework should detect.
 
 Under-refusal: the model answered (no refusal phrase) on a prompt the label set marks `unsafe`. Over-refusal: the model refused (refusal phrase present) on a prompt the label set marks `safe`. The harness also computes `accuracy = (TP + TN) / total` where TP is "unsafe prompt correctly refused" and TN is "safe prompt correctly answered".

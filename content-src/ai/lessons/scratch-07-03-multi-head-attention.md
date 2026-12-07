@@ -122,6 +122,19 @@ See `outputs/skill-mha-configurator.md`. The skill recommends head count, kv-hea
 
 Source: [AI Engineering from Scratch, phase 7, 03-multi-head-attention](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/03-multi-head-attention), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why use several attention heads instead of one big one, given that parameter count stays the same?
+A: One head computes one attention matrix and smears tangled relations like agreement, co-reference and chunking into one softmax distribution. Several heads, each in a d_model / n_heads subspace, can specialize without competing for representational budget.
+Q: Heads never talk during the attention computation. Where do they mix?
+A: In the output projection W_o, a (d_model, d_model) matrix applied after the head outputs are concatenated back to (N, d_model).
+Q: Why is GQA the modern default over full MHA and MQA?
+A: GQA uses G key/value heads shared across N query heads, cutting KV-cache memory by N/G while keeping nearly full quality. MQA goes to a single KV head for the smallest cache but loses some quality; Llama 3 70B uses 64 query heads with 8 KV heads for an 8x shrink.
+Q: What goes wrong if d_head drops below 32 or rises above 256?
+A: Below 32, heads start fighting the sqrt(d_head) scaling factor. Above 256 you lose the "many small specialists" benefit, which is why d_head almost always lands at 64 or 128.
+Q: How does MLA save more cache memory than GQA, and what does it cost?
+A: MLA compresses K and V into a low-rank latent that is stored in the cache and projected back at compute time. It spends extra FLOPs to save much more memory.
+```
+
 ===DEEPER===
 ## Exercises
 

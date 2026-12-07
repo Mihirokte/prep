@@ -35,30 +35,11 @@ Use this order:
 | Product disagreement | Human decision record |
 
 Earlier controls are cheaper. A type that prevents an invalid state is stronger than a review comment that catches it later. A focused test is stronger than a paragraph asking the agent to remember.
-```flow
-dir: LR
-O: Observed correction | step
-C: Find root cause | step
-T: Earliest owner | gate
-E: Example or type | step
-V: Test or evaluation | step
-S: Scope or policy | step
-A: Automation | step
-H: Human decision | actor
-N: Next run starts stronger | step
-O -> C
-C -> T
-T -> E
-T -> V
-T -> S
-T -> A
-T -> H
-E -> N
-V -> N
-S -> N
-A -> N
-H -> N
-```
+
+1. **Observed correction.**
+2. **Find root cause.**
+3. **Earliest owner.** Route the fix to one owner: example or type, test or evaluation, scope or policy, automation, or a human decision.
+4. **Next run starts stronger.** Every route ends here.
 
 ## The Ratchet Record
 

@@ -24,18 +24,12 @@ You need the opposite. A tiny root file that routes the agent into deeper files 
 Three files. Each one with a job. Each one machine-readable enough to evolve into a real system later.
 
 ## The Concept
-```flow
-dir: LR
-Agent: Agent Loop | step
-Router: AGENTS.md | step
-State: agent_state.json | step
-Board: task_board.json | step
-Agent -> Router
-Router -> State
-Router -> Board
-State -> Agent
-Board -> Agent
-```
+
+1. **Agent Loop.** Goes to AGENTS.md.
+2. **AGENTS.md.** Points to agent_state.json and task_board.json.
+3. **agent_state.json.** Feeds back into the agent loop.
+4. **task_board.json.** Feeds back into the agent loop.
+
 ### AGENTS.md is a router, not a manual
 
 A good `AGENTS.md` is short. It points the agent at:

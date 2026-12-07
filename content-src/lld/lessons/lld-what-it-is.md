@@ -10,22 +10,8 @@ This is **not** system design. System design is architecture at scale — servic
 
 Know the regional variant before you walk in. US big-tech wants partial real code and grades your *reasoning* about patterns; India/Asia mid-size rounds often want you to *name* the pattern (Factory, Strategy, Singleton) directly and may run test cases live. Asking the recruiter which variant to expect is sanctioned, not a weakness signal.
 
-```flow
-dir: TB
-ask: Which variant | gate
-us: US big-tech | step
-asia: India/Asia | step
-reason: Reason about patterns | step
-name: Name the pattern | step
-code: Partial real code | step
-run: Runnable, tests live | step
-ask -> us : grades reasoning
-ask -> asia : grades naming
-us -> reason
-reason -> code
-asia -> name
-name -> run
-```
+1. **Which variant: US big-tech.** Grades reasoning: reason about patterns, then write partial real code.
+2. **Which variant: India/Asia.** Grades naming: name the pattern, then make it runnable, with tests live.
 
 The single most penalised failure mode is the same everywhere: jumping straight to code without scoping, then running out of time.
 

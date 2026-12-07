@@ -43,18 +43,13 @@ In AI, vectors represent everything:
 ### Matrices Are Transformations
 
 A matrix transforms one vector into another. It can rotate, scale, stretch, or project.
-```flow
-dir: LR
-A: Point A | step
-B: Point B | step
-M: M (transformation) | step
-A2: Point A | step
-B2: Point B | step
-A -> M
-B -> M
-M -> A2
-M -> B2
-```
+
+1. **Point A.** Goes into M.
+2. **Point B.** Goes into M.
+3. **M (transformation).** Maps each input point to an output point.
+4. **Point A.** The output of M for point A.
+5. **Point B.** The output of M for point B.
+
 In AI, matrices ARE the model:
 - Neural network weights → matrices that transform input into output
 - Attention scores → matrices that decide what to focus on

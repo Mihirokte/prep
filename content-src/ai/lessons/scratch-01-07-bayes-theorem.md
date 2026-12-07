@@ -355,16 +355,12 @@ Use yesterday's posterior as today's prior.
 $\text{Posterior} = \text{Beta}(8 + 5, 4 + 5) = \text{Beta}(13, 9)$
 - Posterior mean: $13/22 = 0.591$
 - The balanced new data pulled the estimate back toward 0.5
-```flow
-dir: LR
-A: Prior Beta(1,1) mean = 0.50 | step
-B: Posterior 1 Beta(8,4) mean = 0.67 | step
-C: Prior 2 Beta(8,4) | step
-D: Posterior 2 Beta(13,9) mean = 0.59 | step
-A -> B : 7H, 3T
-B -> C : becomes prior
-C -> D : 5H, 5T
-```
+
+1. **Prior Beta(1,1)**, mean = 0.50. Observe 7H, 3T.
+2. **Posterior 1 Beta(8,4)**, mean = 0.67. It becomes the prior.
+3. **Prior 2 Beta(8,4).** Observe 5H, 5T.
+4. **Posterior 2 Beta(13,9)**, mean = 0.59.
+
 The order of observations does not matter. $\text{Beta}(1,1)$ updated with all 12 heads and 8 tails at once gives $\text{Beta}(13, 9)$ -- the same result. Sequential updating and batch updating are mathematically equivalent. But sequential updating lets you make decisions at each step without storing raw data.
 
 This is the foundation of online learning in production ML systems. Thompson sampling for bandits, incremental recommendation systems, and streaming anomaly detectors all use this pattern.

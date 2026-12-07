@@ -10,13 +10,11 @@ A machine-coding solution is not finished when the happy path runs. The intervie
 
 An invariant is a fact that must remain true after every public operation. For a task scheduler: one id identifies at most one live task, execution returns the highest-priority task, equal priorities keep creation order, and a removed task never executes. These statements turn directly into tests and expose design mistakes earlier than broad end-to-end scenarios.
 
-```steps
-State invariants | Write the facts that every operation must preserve
-Partition inputs | Cover normal, boundary, invalid, and repeated calls
-Test public behavior | Prefer the API over private fields and containers
-Force failure | Verify exceptions and partial work do not corrupt state
-Add one race | Coordinate competing operations without arbitrary sleeps
-```
+1. **State invariants.** Write the facts that every operation must preserve.
+2. **Partition inputs.** Cover normal, boundary, invalid, and repeated calls.
+3. **Test public behavior.** Prefer the API over private fields and containers.
+4. **Force failure.** Verify exceptions and partial work do not corrupt state.
+5. **Add one race.** Coordinate competing operations without arbitrary sleeps.
 
 ## Use the cheapest layer
 
@@ -24,18 +22,11 @@ Put a behavior at the cheapest layer that can prove it. Pure selection and state
 
 Mocks are useful at slow or nondeterministic boundaries, such as time, random ids, networks, and payment providers. They are harmful when they merely repeat implementation details. If changing a private helper breaks ten tests while public behavior is unchanged, the tests are coupled to the wrong surface.
 
-```flow
-dir: LR
-rule: Pure rule | step
-unit: Unit test | gate
-store: Database behavior | store
-integration: Integration test | gate
-journey: Public workflow | step
-e2e: Small E2E set | gate
-rule -> unit
-store -> integration
-journey -> e2e
-```
+| What | Test with |
+|---|---|
+| Pure rule | Unit test |
+| Database behavior | Integration test |
+| Public workflow | Small E2E set |
 
 ## Test time and concurrency
 
@@ -45,9 +36,9 @@ Concurrency tests need coordination, not `sleep`. Use a barrier to release worke
 
 ```check
 Q: In a machine-coding round, you need to verify that your cinema booking system correctly handles concurrent attempts to reserve the same seat. How should you write this test?
-- Wrap the booking function in an arbitrary sleep to give parallel threads enough time to execute before checking seat count.
-- Verify that private helper methods and internal collection pointers are updated during a transaction.
-* Synchronize competing operations with a barrier or latch and assert that only one booking succeeds while invariant rules hold.
+- Add an arbitrary sleep in the booking function so parallel threads finish before checking seat count.
+- Verify that private helper methods and internal collection pointers are updated during each booking transaction.
+* Start competing bookings with a barrier or latch and assert only one succeeds and invariants hold.
 - Rely purely on repeated sequential unit test runs to reach a high code coverage percentage.
 Why: Using coordination primitives like barriers or latches ensures competing workers execute concurrently without arbitrary sleeps, which cause flakiness and slowness. Testing internal private structures couples tests to implementation details rather than verifying public invariants, and simply running sequential tests repeatedly provides no guarantee of concurrency safety.
 ```

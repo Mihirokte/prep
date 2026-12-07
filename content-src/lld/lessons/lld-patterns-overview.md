@@ -14,16 +14,16 @@ The eight-ish that actually recur:
 
 Two contrasts worth memorising because interviewers probe them:
 
-```flow
-dir: LR
-input: Type input | actor
-factory: Factory | step
-strat: Strategy object | step
-client: Client | step
-input -> factory : "EQUAL"
-factory -> strat : creates
-strat -> client : handed back
-client -> strat : delegates behavior
+```mermaid
+sequenceDiagram
+    participant Inp as Type input
+    participant F as Factory
+    participant St as Strategy object
+    participant Cl as Client
+    Inp->>F: "EQUAL"
+    F->>St: creates
+    St->>Cl: handed back
+    Cl->>St: delegates behavior
 ```
 
 - **Factory vs Strategy** — Factory decides *which object to create*; Strategy decides *which behavior* an already-created object delegates to. They often appear together (a factory hands back a strategy).

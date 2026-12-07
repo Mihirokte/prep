@@ -12,24 +12,16 @@ Rate limiting protects a service from abuse and overload. The algorithm you name
 
 Where it lives: at the edge (API gateway) for coarse per-client limits, and sometimes per-service for fine-grained ones. State (the counters/buckets) usually lives in Redis so all app servers share one view — a per-server limit is not a real limit behind a load balancer.
 
-```flow
-dir: LR
-req: Request | actor
-refill: Refill tokens by rate | step
-check: Tokens >= 1? | gate
-allow: Spend token, allow | step
-deny: 429 Too Many Requests | step
-req -> refill
-refill -> check
-check -> allow : yes
-check -> deny : no
-```
+1. **Request** arrives.
+2. **Refill tokens by rate**, then check: tokens >= 1?
+3. **Yes** -> spend token, allow.
+4. **No** -> 429 Too Many Requests.
 
 ```check
 Q: An API needs to allow clients to send occasional bursts of up to 50 requests after periods of inactivity, while restricting sustained traffic to no more than 10 requests per second. Which rate-limiting configuration achieves this behavior?
-- A token bucket with a capacity of 10 tokens and a refill rate of 50 tokens per second.
-- A fixed-window limiter that permits up to 50 requests per calendar minute.
-* A token bucket with a capacity of 50 tokens and a refill rate of 10 tokens per second.
+- A token bucket with capacity 10 tokens and a refill rate of 50 per second.
+- A fixed-window limiter that permits up to 50 requests in each calendar minute.
+* A token bucket with capacity 50 tokens and a refill rate of 10 per second.
 - Per-server counters that enforce a limit of 50 requests without sharing state in Redis.
 Why: In a token bucket algorithm, the token capacity governs burst tolerance while the refill rate enforces the sustained throughput limit. Inverting these parameters to a capacity of 10 and a refill rate of 50 is a common mistake that allows high continuous traffic rather than limiting it. A fixed window fails because it cannot properly smooth boundary traffic and risks double-limit bursts.
 ```

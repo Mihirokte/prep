@@ -22,25 +22,14 @@ A naive allreduce over N ranks sends N times the tensor to a root and broadcasts
 Every distributed training framework you will read this track depends on these four primitives. PyTorch DDP synchronises gradients with one allreduce per parameter bucket. ZeRO shards optimiser state by reduce_scatter and broadcasts updated parameters by allgather. FSDP turns the full forward into allgather plus reduce_scatter. Pipeline parallel needs broadcast for activations across stage groups. If you cannot implement the four collectives, you cannot reason about why training stalls, why the gradient mismatch shows up at rank 3, or why the pipeline bubble doubles when you swap topologies.
 
 ## The Concept
-```flow
-dir: LR
-R0: rank 0 | step
-Q01: queue 0 to 1 | store
-R1: rank 1 | step
-Q12: queue 1 to 2 | store
-R2: rank 2 | step
-Q23: queue 2 to 3 | store
-R3: rank 3 | step
-Q30: queue 3 to 0 | store
-R0 -> Q01
-Q01 -> R1
-R1 -> Q12
-Q12 -> R2
-R2 -> Q23
-Q23 -> R3
-R3 -> Q30
-Q30 -> R0
-```
+
+| Sender | Queue | Receiver |
+|---|---|---|
+| rank 0 | queue 0 to 1 | rank 1 |
+| rank 1 | queue 1 to 2 | rank 2 |
+| rank 2 | queue 2 to 3 | rank 3 |
+| rank 3 | queue 3 to 0 | rank 0 |
+
 ### Ring allreduce in two passes
 
 Split the tensor into N equal chunks indexed 0..N-1. Each rank owns chunk index equal to its rank. Pass 1, reduce-scatter, runs N-1 steps. At step s, rank r sends chunk (r - s) mod N to rank (r + 1) mod N and receives chunk (r - s - 1) mod N from rank (r - 1) mod N, accumulating the received chunk into its local copy. After N-1 steps, rank r owns the full sum for chunk r. Pass 2, allgather, runs another N-1 steps and rotates the finished chunks around the ring until every rank holds the full sum for every chunk.

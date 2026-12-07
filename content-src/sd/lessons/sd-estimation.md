@@ -16,23 +16,16 @@ Numbers worth memorising:
 
 If the math doesn't move a box on your diagram, don't do it.
 
-```flow
-dir: LR
-q: Estimation prompt | actor
-check: Will it change design? | gate
-compute: Compute inline (60s) | step
-skip: Skip, say so aloud | step
-q -> check
-check -> compute : yes, forces a decision
-check -> skip : no, just a number
-```
+1. **Estimation prompt** -> ask: will it change the design?
+2. **Yes, forces a decision** -> compute inline (60s).
+3. **No, just a number** -> skip, and say so aloud.
 
 ```check
 Q: During an interview for a service handling 100M active users, you consider whether to estimate storage for user profile attributes versus estimating size for a trending hashtags ranking cache. How should you decide when to do back-of-the-envelope math?
 - Spend 5 minutes upfront calculating the exact storage needed per username and profile bio to ensure completeness.
-* Skip calculating character storage upfront, but calculate the memory footprint of active hashtags later if deciding whether to shard an in-memory ranker.
+* Skip profile storage math, but size the hashtag ranker's memory when deciding whether to shard it.
 - Do back-of-the-envelope math for every entity schema in the core entities phase before drawing any architectural boxes.
-- Avoid performing any math calculations throughout the entire 45-minute interview under all circumstances.
+- Avoid doing any math at all during the 45-minute interview, because estimates never change designs.
 Why: Back-of-the-envelope estimation should only be used when a number directly forces an architectural decision, such as sharding memory for trending topics. Calculating minor data sizes like username bytes is a tempting ritual that burns valuable time without changing any design boxes.
 ```
 

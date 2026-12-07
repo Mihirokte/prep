@@ -116,6 +116,19 @@ In a Stable Diffusion / Flux / SD3 pipeline the VAE is called twice per request 
 
 Source: [AI Engineering from Scratch, phase 8, 02-autoencoders-vae](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/02-autoencoders-vae), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: A plain autoencoder reconstructs well. Why can it not generate?
+A: Its code space is unstructured, so decoding a random point gives noise. A VAE fixes this by having the encoder output a distribution and pulling it toward N(0, I) with a KL penalty, so you can sample z from the prior and decode.
+Q: Why is the reparameterization trick needed?
+A: Sampling z from q(z | x) is not differentiable. Writing z = mu + sigma * epsilon with epsilon ~ N(0, I) makes z a deterministic function of mu and sigma plus pure noise, so gradients flow through them.
+Q: What changes if you raise beta above 1, and what goes wrong if it is too large too early?
+A: Higher beta gives a cleaner, more Gaussian code space but blurrier samples. Too large too early causes posterior collapse, where z carries no information about x; start near 0.01 or anneal from 0.
+Q: Why are VAE samples blurry, and how does Stable Diffusion work around it?
+A: A Gaussian decoder likelihood means MSE reconstruction, which is optimal at the mean, and the mean of plausible digits is a fuzzy digit. Stable Diffusion uses the VAE only as an encoder and runs diffusion on its latents.
+Q: Your SD 1.x pipeline outputs NaNs at 1024x1024 after casting to fp16. Why, and what do you do?
+A: The SD 1.x VAE was released in fp32 and silently produces NaNs in fp16 at 1024 and above. Use bf16 or an fp16-fix VAE variant, and slice or tile the decode, since the decoder is often the largest memory peak.
+```
+
 ===DEEPER===
 ## Exercises
 

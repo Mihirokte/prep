@@ -136,6 +136,19 @@ See `outputs/skill-transformer-block-reviewer.md`. The skill reviews a new trans
 
 Source: [AI Engineering from Scratch, phase 7, 05-full-transformer](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/05-full-transformer), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What breaks if you remove the residual connections from a deep transformer?
+A: Gradients vanish past about 6 layers. The residual x + sublayer(x) carries the signal forward and lets gradients flow through deep stacks.
+Q: Why is pre-norm the 2026 default over post-norm?
+A: Post-norm, LN(x + sublayer(x)), is harder to train deeply without careful warmup. Pre-norm applies LN before the sublayer, x + sublayer(LN(x)), and trains deeper without warmup gymnastics.
+Q: How does a decoder block in an encoder-decoder model see the encoder, and what changes in decoder-only GPT?
+A: Through cross-attention, where queries come from the decoder and keys and values from the encoder output; it is the only place information flows from encoder to decoder. Decoder-only models omit it and keep masked self-attention plus FFN.
+Q: Why is the SwiGLU FFN expansion 2.6x instead of 4x?
+A: SwiGLU uses three matrices instead of two, so a smaller expansion keeps total parameters matched. It still beats ReLU/GELU FFNs by about 0.5 ppl in the Llama, PaLM and Qwen papers.
+Q: When would you pick encoder-decoder over decoder-only?
+A: When the input has a clear source-sequence identity, such as translation, summarization or speech recognition. Decoder-only won general language because it scales cleanest and handles both comprehension and generation.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -29,37 +29,24 @@ The pattern scales from 100M to 1T parameters unchanged. The same four component
 
 ### The Twelve Stages
 
-Every the LLMs from Scratch chapter lesson is a stage. Here is the full dependency graph.
-```flow
-dir: TB
-S1: 01 Tokenizer vocab | step
-S2: 02 Trained tokenizer | step
-S3: 03 Sharded dataset | step
-S4: 04 Base model checkpoint | model
-S5: 05 Scaled training recipe | step
-S6: 06 SFT checkpoint | step
-S7: 07 Reward model + PPO policy | model
-S8: 08 DPO policy | step
-S9: 09 CAI / GRPO refined policy | step
-S10: 10 Eval report | step
-S11: 11 Quantized weights | step
-S12: 12 Inference server | tool
-GATE: Ship gate | step
-S1 -> S2
-S2 -> S3
-S3 -> S4
-S4 -> S5
-S5 -> S6
-S6 -> S7
-S6 -> S8
-S7 -> S9
-S8 -> S9
-S9 -> S10
-S9 -> S11
-S11 -> S12
-S10 -> GATE
-S12 -> GATE
-```
+Every the LLMs from Scratch chapter lesson is a stage. Here is the full dependency table.
+
+| Stage | Output | Depends on |
+|---|---|---|
+| 01 | Tokenizer vocab | - |
+| 02 | Trained tokenizer | 01 |
+| 03 | Sharded dataset | 02 |
+| 04 | Base model checkpoint | 03 |
+| 05 | Scaled training recipe | 04 |
+| 06 | SFT checkpoint | 05 |
+| 07 | Reward model + PPO policy | 06 |
+| 08 | DPO policy | 06 |
+| 09 | CAI / GRPO refined policy | 07, 08 |
+| 10 | Eval report | 09 |
+| 11 | Quantized weights | 09 |
+| 12 | Inference server | 11 |
+| Ship gate | Ship decision | 10, 12 |
+
 Stages 07 and 08 can run in parallel. Everything else is a hard dependency. A change in stage 02 (tokenizer) invalidates every downstream artifact. A change in stage 10 (eval) invalidates only the ship decision.
 
 ### The Manifest
@@ -154,25 +141,16 @@ Llama 3's reported cost was $61M. DeepSeek-V3 reported $5.6M for the main pre-tr
 These are not the same. *Reproducible* means the same manifest plus the same code plus the same infrastructure produces a checkpoint with equivalent downstream metrics. *Deterministic* means bit-identical output.
 
 Modern LLM training is reproducible but not deterministic. Distributed training's reduce-order, GPU kernel non-determinism (cuBLAS, flash-attn), and mixed precision rounding combine to produce floats that differ at the 1e-5 level between runs. This is fine for the final metrics, which do not move. It is fatal if you are trying to debug with bit-level diffs. The cure is to log every stage's input hash, output hash, and headline metrics -- if those match, the run is "reproduced" even if the weights are not bit-identical.
-```flow
-dir: LR
-M: Manifest v1.2.3 | step
-O: Orchestrator | step
-S: Stages 01 → 12 | step
-AS: Artifact Store (content-addressed) | store
-ET: Experiment Tracker (metrics, curves) | step
-GATE: Eval Gate | step
-SHIP: Ship | step
-ROLL: Rollback plan | step
-M -> O
-O -> S
-S -> AS
-S -> ET
-AS -> GATE
-ET -> GATE
-GATE -> SHIP : pass
-GATE -> ROLL : fail
-```
+
+1. **Manifest v1.2.3.** Feeds the orchestrator.
+2. **Orchestrator.** Runs the stages.
+3. **Stages 01 -> 12.** Write to the artifact store and the experiment tracker.
+4. **Artifact Store (content-addressed).** Feeds the eval gate.
+5. **Experiment Tracker (metrics, curves).** Feeds the eval gate.
+6. **Eval Gate.** Pass -> ship. Fail -> rollback plan.
+7. **Ship.**
+8. **Rollback plan.**
+
 ### Rollback Plan
 
 Before the run starts, write down what happens on failure of each stage. Three categories.
@@ -229,6 +207,19 @@ The output of `gate` is either `SHIP` or `HOLD: <reason>`. A held run is not a f
 This lesson produces `outputs/skill-llm-pipeline-reviewer.md`. Feed it a proposed pipeline manifest and it checks all the contracts: stage typing, hash chain, gates, rollback plan, cost estimate. It refuses to approve a manifest with a missing eval gate, an unbounded KL budget, or a run that mixes eval and training data.
 
 Source: [AI Engineering from Scratch, phase 10, 13-building-complete-llm-pipeline](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/13-building-complete-llm-pipeline), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
+
+```recall
+Q: Why does the orchestrator chain stages by hash, with stage N's output hash as stage N+1's expected input hash?
+A: Any mismatch halts the pipeline, which catches data corruption early. It also lets a teammate verify that a replay produced the same artifact without trusting filenames like latest.pt.
+Q: Which two eval gates catch most disasters, and what does each catch?
+A: A regression gate, which requires the new model to be at least as good as the previous one on core benchmarks, catches training bugs. A KL budget gate, which caps how far the aligned policy drifted from its reference, catches alignment overcooking.
+Q: SFT fails at stage 06 versus quantization failing at stage 11. What gets invalidated in each case?
+A: A failure invalidates the failed stage plus every descendant. Stage 06 invalidates 06 through 12, while stage 11 invalidates only 11 and 12, which the orchestrator can compute from the typed, hashed dependencies.
+Q: Why is the rollback plan for pre-training different from the one for tokenizer, eval or quantization?
+A: Those cheap stages take hours and can simply be re-run. Pre-training costs weeks and millions of dollars, so its rollback is to take the last good checkpoint and re-run the cheaper downstream stages with revised data.
+Q: Distributed training runs never give bit-identical weights. How do you still claim a run was reproduced?
+A: Reduce order, non-deterministic GPU kernels and mixed-precision rounding make floats differ around 1e-5, so training is reproducible but not deterministic. If each stage's input hash, output hash and headline metrics match, the run counts as reproduced.
+```
 
 ===DEEPER===
 ## Exercises

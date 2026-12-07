@@ -189,22 +189,15 @@ Both are linear classifiers for text. The difference is in what they model.
 Rule of thumb: start with Naive Bayes. If you have enough data and NB plateaus, switch to logistic regression.
 
 ### Classification Pipeline
-```flow
-dir: LR
-A: Raw Text | step
-B: Tokenize | step
-C: Build Vocabulary | step
-D: Count Word Frequencies | step
-E: Apply Smoothing | step
-F: Compute Log Probabilities | store
-G: Predict: argmax P class given words | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-```
+
+1. **Raw Text.**
+2. **Tokenize.**
+3. **Build Vocabulary.**
+4. **Count Word Frequencies.**
+5. **Apply Smoothing.**
+6. **Compute Log Probabilities.**
+7. **Predict:** argmax P(class given words).
+
 In practice, we work in log space to avoid floating-point underflow. Instead of multiplying many small probabilities, we add their logarithms:
 ```math
 \log P(\text{class} \mid \text{features}) = \log P(\text{class}) + \sum_i \log P(\text{feature}_i \mid \text{class})

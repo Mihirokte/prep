@@ -47,30 +47,16 @@ Write the contract down before you write the page:
 | Output | What does the user see on success and on failure? | A label, a score, and a reply, or a JSON error with a hint |
 
 A notebook has no limit on any of the three parts. A demo sets a limit on each part, and the server applies the limits to every client.
-```flow
-dir: LR
-Page: HTML form | step
-Size: Body size check | step
-Token: Access token check | step
-Bucket: Token bucket per client | actor
-Valid: Input validation | step
-Cap: Daily usage cap | step
-Model: Model call | model
-Reply: JSON reply or token events | step
-Err: JSON error with a hint | step
-Page -> Size
-Size -> Token
-Token -> Bucket
-Bucket -> Valid
-Valid -> Cap
-Cap -> Model
-Model -> Reply
-Size --> Err : 413
-Token --> Err : 401
-Bucket --> Err : 429
-Valid --> Err : 422
-Cap --> Err : 503
-```
+
+1. **HTML form.** Sends the request to the first check.
+2. **Body size check.** On failure: 413, JSON error with a hint.
+3. **Access token check.** On failure: 401, JSON error with a hint.
+4. **Token bucket per client.** On failure: 429, JSON error with a hint.
+5. **Input validation.** On failure: 422, JSON error with a hint.
+6. **Daily usage cap.** On failure: 503, JSON error with a hint.
+7. **Model call.**
+8. **JSON reply or token events.**
+
 The checks run in order of cost. A bad request stops at the first check that it fails, so it costs the server almost nothing. The model call comes last, because it is the only step that costs money.
 
 ### Validate before the model runs

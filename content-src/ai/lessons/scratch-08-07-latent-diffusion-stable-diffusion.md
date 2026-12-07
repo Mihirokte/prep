@@ -110,6 +110,19 @@ The memory accounting is: `10 GB T5 / 8 = 1.25 GB` quantized, `12 B params × 0.
 
 Source: [AI Engineering from Scratch, phase 8, 07-latent-diffusion-stable-diffusion](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/07-latent-diffusion-stable-diffusion), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why run diffusion in a VAE latent space instead of on pixels?
+A: Most pixel-space FLOPs go into high-frequency texture a lossy VAE can compress away. Diffusing in a 64x64x4 latent means 1/16th the pixels and about 64x fewer FLOPs for comparable quality, with the frozen decoder restoring the detail.
+Q: What changes in the diffusion loss when you move from pixel-space DDPM to latent diffusion?
+A: Nothing: it is the same noise-prediction (or flow matching) MSE, only the data is now z = E(x). At inference you sample z_0 by diffusion and decode x = D(z_0).
+Q: How does text actually reach the image in Stable Diffusion?
+A: A frozen text encoder produces tokens, and every U-Net block runs cross-attention with Q from image features and K, V from text tokens. Those tokens are the only path for text to influence the image.
+Q: What do the CFG weights w = 0, w = 3 and w above 10 each give you?
+A: The guided noise is (1 + w) * eps_cond - w * eps_uncond. w = 0 is no guidance with full diversity, 3-7 is the sweet spot, and above 10 produces saturated, oily images that over-fit the prompt.
+Q: Why does a LoRA trained on SDXL latents fail on SD3, and what else breaks if you forget the VAE scaling factor?
+A: SDXL, SD3 and Flux use different VAEs, so their latent spaces do not match. Forgetting the scaling factor (about 0.18215 for SD 1.x) makes the U-Net train on latents with wildly wrong variance.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -22,30 +22,15 @@ A vanilla checkpoint reads all parameters and optimiser state into rank 0, gathe
 Sharded checkpoints flip the pattern: every rank writes its own shard to its own file in parallel. The manifest records which rank owned which shard so resume can put each shard back where it came from. The aggregate write bandwidth scales with the cluster. A 1 TB checkpoint that took 4 hours through one rank takes 4 minutes through 64 ranks. Plus the manifest gives you a contract for incompatible resumes: world-size change is detectable, partial writes are detectable, and the load path can fail loudly rather than silently using stale data.
 
 ## The Concept
-```flow
-dir: TB
-S0: rank 0 state | step
-W0: write rank0.bin.tmp | step
-S1: rank 1 state | step
-W1: write rank1.bin.tmp | step
-S2: rank 2 state | step
-W2: write rank2.bin.tmp | step
-S3: rank 3 state | step
-W3: write rank3.bin.tmp | step
-M: write manifest.json.tmp | step
-R: rename all .tmp to final names | step
-Done: checkpoint complete | step
-S0 -> W0
-S1 -> W1
-S2 -> W2
-S3 -> W3
-W0 -> M
-W1 -> M
-W2 -> M
-W3 -> M
-M -> R
-R -> Done
-```
+
+1. **rank 0 state** -> write `rank0.bin.tmp`
+2. **rank 1 state** -> write `rank1.bin.tmp`
+3. **rank 2 state** -> write `rank2.bin.tmp`
+4. **rank 3 state** -> write `rank3.bin.tmp`
+5. **write `manifest.json.tmp`**, after all four shard writes
+6. **rename all .tmp to final names**
+7. **checkpoint complete**
+
 ### Manifest schema
 ```json
 {

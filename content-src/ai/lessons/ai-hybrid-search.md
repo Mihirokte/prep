@@ -10,21 +10,12 @@ Dense vector retrieval is good at paraphrase and meaning but bad at exact identi
 
 A dense retriever embeds query and document into a shared vector space and ranks by closeness. It understands that car and automobile are near, but a part number like A1B2-9900 is a near-random point in that space, nothing meaningful was learned about it, so dense search misses exact-match queries. BM25 scores documents by term overlap weighted by how rare each term is, so it ranks the document containing A1B2-9900 first, but it has no idea that car and automobile are the same thing, so it misses paraphrase. Their failure modes are complementary, which is exactly why fusing them helps.
 
-```flow
-dir: LR
-q: Query | actor
-bm: BM25 keyword | store
-dn: Dense vector | store
-rrf: RRF fusion | step
-rr: Cross-encoder rerank | model
-llm: LLM | model
-q -> bm : exact terms
-q -> dn : meaning
-bm -> rrf : ranked list A
-dn -> rrf : ranked list B
-rrf -> rr : fused top-N
-rr -> llm : top-n re-scored
-```
+1. **Query.** Sent as exact terms to BM25 keyword search and by meaning to dense vector search.
+2. **BM25 keyword.** Returns ranked list A to RRF fusion.
+3. **Dense vector.** Returns ranked list B to RRF fusion.
+4. **RRF fusion.** Passes the fused top-N to the cross-encoder rerank.
+5. **Cross-encoder rerank.** Passes the top-n re-scored results to the LLM.
+6. **LLM.** Receives the re-scored top-n.
 
 ## Reciprocal Rank Fusion, with a worked example
 

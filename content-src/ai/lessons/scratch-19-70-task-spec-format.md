@@ -58,34 +58,17 @@ The required fields are `task_id`, `category`, `prompt`, `targets`, `metric_name
 `post_process` is one of `none`, `strip_whitespace`, `lower`, `extract_letter`, `extract_code_block`, `extract_first_line`. Each rule has a single deterministic behaviour. The validator forbids combining rules.
 
 ## Validator behaviour
-```flow
-dir: TB
-A: read tasks.jsonl | step
-B: parse line as JSON | step
-Z: record error, continue | step
-C: check required fields | step
-D: check field types | step
-E: check category-metric pair | step
-F: check task_id uniqueness | step
-G: append to validated set | step
-H: more lines? | gate
-I: return validated, errors | step
-A -> B
-B -> Z : error
-B -> C
-C -> Z : missing
-C -> D
-D -> Z : bad type
-D -> E
-E -> Z : illegal
-E -> F
-F -> Z : dup
-F -> G
-Z -> H
-G -> H
-H -> B : yes
-H -> I : no
-```
+
+1. **read tasks.jsonl.**
+2. **parse line as JSON.** On error: record error, continue.
+3. **check required fields.** If missing: record error, continue.
+4. **check field types.** On bad type: record error, continue.
+5. **check category-metric pair.** If illegal: record error, continue.
+6. **check task_id uniqueness.** On dup: record error, continue.
+7. **append to validated set.**
+8. **more lines?** Both the error path and the validated path arrive here. Yes: back to step 2. No: step 9.
+9. **return validated, errors.**
+
 The validator returns two lists: validated records and error records with the offending line, the violated rule, and the field at fault. The runner refuses to start if the error list is non-empty unless an explicit `--allow-bad-tasks` flag is set.
 
 ## Few-shot rendering

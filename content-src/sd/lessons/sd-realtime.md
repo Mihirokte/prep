@@ -13,26 +13,26 @@ When the server must push to the client (chat, presence, live scores, collaborat
 
 The scaling wrinkle interviewers probe: **connections are stateful**. A user's WebSocket lives on one specific server, so to deliver a message you must route it to the right server. That needs a **connection registry** (which user is on which server, e.g. in Redis) and often a pub/sub layer so any server can publish to the server holding the target connection.
 
-```flow
-dir: LR
-sender: Sender | actor
-s1: Server A | step
-reg: Connection registry | store
-ps: Pub/sub | store
-s2: Server B | step
-recv: Recipient socket | actor
-sender -> s1 : message
-s1 -> reg : which server?
-s1 -> ps : publish to B
-ps -> s2 : deliver
-s2 -> recv : push
+```mermaid
+sequenceDiagram
+    participant Sender
+    participant S1 as Server A
+    participant Reg as Connection registry
+    participant PS as Pub/sub
+    participant S2 as Server B
+    participant Recv as Recipient socket
+    Sender->>S1: message
+    S1->>Reg: which server?
+    S1->>PS: publish to B
+    PS->>S2: deliver
+    S2->>Recv: push
 ```
 
 ```check
 Q: You are building a live dashboard widget that displays real-time sports scores to users. Users only view the scores and never send messages or actions back through that connection. Which transport protocol fits this scenario best according to the lesson?
-- Set up WebSocket connections between clients and servers so users can publish and receive updates on the same bidirectional channel.
-* Use Server-Sent Events (SSE) since the feed only requires streaming updates from the server to clients over HTTP.
-- Implement short polling every few seconds to keep the implementation simple and request-shaped without maintaining open connections.
+- Open WebSocket connections so users can publish and receive updates on one bidirectional channel.
+* Use Server-Sent Events (SSE), since the feed only streams updates from server to clients over HTTP.
+- Use short polling every few seconds to keep things simple without maintaining open connections.
 - Use long polling to avoid stateful connections on the server while keeping update latency minimal.
 Why: Server-Sent Events (SSE) is the ideal choice because the widget only streams data one way from server to client over HTTP. WebSockets is a common and tempting pick for live updates, but it adds unnecessary bidirectional complexity when client-to-server traffic is not needed. Short polling is wasteful and laggy compared to persistent push options.
 ```

@@ -21,66 +21,34 @@ minutes: 0
 A freeform critic is a model that returns a paragraph of suggestions. The next round's revision treats the paragraph as ambient context. Whether the rewrite addresses the criticism is unverifiable because the criticism never had structure.
 
 Five dimensions give the harness a contract.
-```flow
-dir: LR
-Draft: Paper draft | step
-Critic: Critic | step
-Scores: Scores | step
-Clar: clarity 0-10 | step
-Nov: novelty 0-10 | step
-Ev: evidence 0-10 | step
-Meth: methodology 0-10 | step
-Rel: related-work 0-10 | step
-Revs: revision suggestions | step
-Draft -> Critic
-Critic -> Scores
-Scores -> Clar
-Scores -> Nov
-Scores -> Ev
-Scores -> Meth
-Scores -> Rel
-Scores -> Revs
-```
+
+1. **Paper draft.** Goes to the critic.
+2. **Critic.** Produces scores.
+3. **Scores.** clarity 0-10, novelty 0-10, evidence 0-10, methodology 0-10, related-work 0-10, and revision suggestions.
+
 The score is a vector. The harness watches each dimension across rounds. A revision that raises clarity but tanks evidence is a regression on evidence, and the convergence check sees it. A model-only critic cannot offer that guarantee.
 
 ## The Critique shape
-```flow
-dir: TB
-Critique: Critique | step
-Scores: scores dict | step
-Sugg: suggestions list | step
-S1: Suggestion: dimension, target, edit | step
-Round: round int | step
-Reason: overall reason str | step
-Critique -> Scores
-Critique -> Sugg
-Sugg -> S1
-Critique -> Round
-Critique -> Reason
-```
+
+| Critique field | Type |
+|---|---|
+| scores | dict |
+| suggestions | list of Suggestion (dimension, target, edit) |
+| round | int |
+| reason | overall reason str |
+
 Every suggestion carries the dimension it improves, the section it targets, and an `edit` instruction the reviser can apply. The reviser is also a callable. The lesson ships a deterministic reviser that interprets the edit instruction as an append-to-section operation. A model-driven reviser would interpret the same field as a prompt. The contract does not change.
 
 ## Convergence rules, in order
 
 The critic loop terminates when any one of three conditions fires.
-```flow
-dir: TB
-Start: Round n complete | step
-A: All five dimensions ge target? | gate
-Stop1: converged: target | step
-B: Plateau detected? | gate
-Stop2: converged: plateau | step
-C: Round ge max? | gate
-Stop3: stopped: budget | step
-Next: Run round n plus 1 | step
-Start -> A
-A -> Stop1 : yes
-A -> B : no
-B -> Stop2 : yes
-B -> C : no
-C -> Stop3 : yes
-C -> Next : no
-```
+
+| Check, after round n completes | If yes | If no |
+|---|---|---|
+| All five dimensions >= target? | converged: target | next check |
+| Plateau detected? | converged: plateau | next check |
+| Round >= max? | stopped: budget | Run round n plus 1 |
+
 The target is the strictest case: every one of the five dimensions (clarity, novelty, evidence, methodology, related_work) must hit `>= target_score` (default `8.0`) before the loop returns success. A high mean with one weak dimension is not enough. Plateau detection compares the current round's mean to the previous round's mean. If the improvement is below `plateau_epsilon` (default `0.1`) for two consecutive rounds, the loop exits with `plateau`. The budget is a hard cap on rounds (default `5`) and exits with `budget`.
 
 The order matters. Target wins over plateau wins over budget. If round three hits the target on the same iteration that would also trigger a plateau, the result is `target`, not `plateau`.

@@ -9,16 +9,12 @@ Every company scores its own way, but the underlying axes repeat. Hello Intervie
 1. **Problem analysis** — do you extract entities and ask clarifying questions *before* writing a class?
 2. **Class design** — are responsibilities, method signatures, and ownership boundaries clean? Weak class design compounds into everything downstream.
 
-```flow
-dir: LR
-analysis: Problem analysis | step
-classes: Class design | step
-quality: Code quality | step
-extend: Extensibility | step
-analysis -> classes : entities
-classes -> quality : clean boundaries
-classes -> extend : seams to extend
-```
+| From | To | Passes on |
+|---|---|---|
+| Problem analysis | Class design | entities |
+| Class design | Code quality | clean boundaries |
+| Class design | Extensibility | seams to extend |
+
 3. **Code quality** — encapsulation, composition over inheritance, naming, dependency direction. The craft, even in pseudocode.
 4. **Extensibility** — can your design absorb *one* plausible follow-up without a rewrite? Not "anticipate every future".
 5. **Communication** — a structured, narrated thought process, and adjusting cleanly when the interviewer probes.
@@ -29,7 +25,7 @@ At SDE2 / ~3 YoE the bar is bounded: correct entity decomposition without prompt
 Q: During an SDE2 interview for an elevator or parking system, you want to score well on the extensibility axis of the rubric. Which strategy should you adopt?
 - Preemptively build an event-driven plugin architecture with distributed workers to handle any prospective business requirement.
 - Inherit from a deeply nested hierarchy of base classes so every hypothetical vehicle type can reuse existing logic.
-* Design a clean interface or seam, such as a fee calculation strategy, allowing an alternate pricing rule to be added without rewriting existing code.
+* Design a clean seam, like a fee strategy interface, so a new pricing rule needs no rewrite.
 - Stack multiple structural and creational design patterns defensively across all classes to showcase senior-level pattern knowledge.
 Why: The extensibility rubric rewards having a clean seam to absorb one realistic extension without a rewrite. Candidates often make the mistake of over-engineering or defensive pattern-stacking to anticipate every hypothetical future, which wastes time and violates simplicity.
 ```

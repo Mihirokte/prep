@@ -71,14 +71,11 @@ It is a single pass over the schema tree, recursive. It is pure. It does not cal
 It is not a security boundary. A malicious handler can still misbehave after validation passes. The dispatcher in lesson twenty-three adds timeout and sandbox layers. The registry adds shape.
 
 ## Shape
-```flow
-dir: TB
-code: your code | step
-reg: ToolRegistry name schema handler timeout | step
-out: Ok or list of errors | step
-code -> reg : register name, schema, handler
-reg -> out : validate args
-```
+
+1. **Your code.** Registers name, schema, handler.
+2. **ToolRegistry:** name, schema, handler, timeout. Validates args.
+3. **Ok or list of errors.**
+
 
 ## How to read the code
 

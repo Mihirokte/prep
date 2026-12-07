@@ -106,6 +106,19 @@ This lesson produces `outputs/skill-unified-gen-model-picker.md`. Given a produc
 
 Source: [AI Engineering from Scratch, phase 12, 14-show-o-discrete-diffusion-unified](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/14-show-o-discrete-diffusion-unified), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does MaskGIT-style masked discrete diffusion generate an image?
+A: It starts from all <MASK> tokens, predicts every masked token in parallel each step, keeps the top-K most confident and re-masks the rest. After about 8-16 iterations every token is filled in.
+Q: Why is Show-o faster at image generation than Chameleon or Emu3?
+A: Chameleon and Emu3 need one forward pass per image token, typically 1024-4096 per image. Show-o needs about 16 full passes because each step predicts all masked tokens at once.
+Q: How does Show-o avoid Transfusion's loss-balancing problem?
+A: It keeps both modalities discrete and uses one cross-entropy loss on masked tokens. Text NTP is the case where only the last token is masked and image diffusion is the case where a random subset is masked, so there is no continuous MSE on a different numerical scale.
+Q: Why does Show-o get inpainting without training for it?
+A: Its training objective is already recovering masked image tokens. Mask a region of the VQ-token grid, feed the rest plus a text prompt, and predict the masked tokens.
+Q: When would you choose Transfusion over Show-o?
+A: When image quality is paramount and you can afford the two-loss plumbing, since continuous diffusion has the highest quality while Show-o's discrete tokens stay lossy by tokenizer. Show-o fits when you want T2I, inpainting and VQA in one open model at reasonable speed.
+```
+
 ===DEEPER===
 ## Exercises
 

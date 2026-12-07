@@ -23,11 +23,9 @@ Run both. Unit evals keep each stage honest, end-to-end evals catch the seams be
 
 ## Offline vs online
 
-```steps
-Offline | Run before deploy against a fixed set of golden, adversarial, and regression cases
-Online | Measure live traffic with user signals, sampled human review, and production metrics
-Harvest | Turn every real production failure into a new permanent offline case
-```
+1. **Offline.** Run before deploy against a fixed set of golden, adversarial, and regression cases
+2. **Online.** Measure live traffic with user signals, sampled human review, and production metrics
+3. **Harvest.** Turn every real production failure into a new permanent offline case
 
 Offline eval is cheap and repeatable and gates every change, but it is only as good as its coverage and it goes stale as real inputs drift. Online eval sees the true input distribution but is slower and noisier to attribute. Neither replaces the other, and neither replaces looking at real outputs by hand.
 

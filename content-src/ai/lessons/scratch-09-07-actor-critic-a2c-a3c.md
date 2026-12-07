@@ -158,6 +158,19 @@ Refuse single-worker A2C on environments with horizon > 1000 (too on-policy, too
 
 Source: [AI Engineering from Scratch, phase 9, 07-actor-critic-a2c-a3c](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/07-actor-critic-a2c-a3c), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does replacing G with the advantage G - V-hat(s) speed up policy gradient learning?
+A: Subtracting a state-dependent baseline leaves the expected gradient unchanged but removes much of the variance of raw Monte Carlo returns. The action is then credited only for doing better or worse than average from that state.
+Q: How do the MC advantage and the TD advantage trade bias against variance?
+A: G_t - V(s_t) is unbiased but high variance. r + gamma * V(s_{t+1}) - V(s_t) is biased because it uses V, but has far lower variance.
+Q: What does the GAE lambda control, and what happens at 0 and 1?
+A: GAE is an exponentially weighted sum of TD residuals with weight (gamma * lambda)^l. lambda = 0 is pure TD (low variance, high bias), lambda = 1 is MC (unbiased, high variance), and 0.95 is the default.
+Q: Why warm up the critic before turning on the policy gradient?
+A: A random critic gives an uninformative baseline, so the actor trains on pure noise. Warm the critic for a few hundred steps or use a slow actor learning rate.
+Q: Why does GPU-batched A2C dominate A3C, and why can A2C reuse each batch only once?
+A: A3C's async CPU workers suited CPUs, but GPUs want large batches, so stacking N envs into one batched pass gives higher utilization and determinism. A2C is on-policy, so more updates on the same data bias the gradient; PPO's clipped importance ratio is what allows multi-epoch reuse.
+```
+
 ===DEEPER===
 ## Exercises
 

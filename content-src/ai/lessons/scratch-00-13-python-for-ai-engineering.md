@@ -58,16 +58,12 @@ In Python, a variable is a name that refers to an object. Assignment binds a nam
 ### A list holds pointers, an array holds numbers
 
 A Python list does not store numbers directly. It stores pointers, and each pointer refers to a full Python object. On a 64-bit build of CPython, each pointer takes 8 bytes and each `float` object takes 24 bytes. A NumPy `float64` array stores the raw 8-byte values side by side in one block of memory.
-```flow
-dir: LR
-L: list object 3 pointers, 8 bytes each | step
-F1: float object 24 bytes | step
-F2: float object 24 bytes | step
-F3: float object 24 bytes | step
-L -> F1
-L -> F2
-L -> F3
-```
+
+1. **list object.** 3 pointers, 8 bytes each. Each pointer refers to one of the three float objects below.
+2. **float object.** 24 bytes.
+3. **float object.** 24 bytes.
+4. **float object.** 24 bytes.
+
 A loop over a list does a lot of work for each element. The interpreter runs one bytecode instruction at a time. For each element, it follows a pointer and checks the type of each operand. Then it calls the float multiply code and makes a Python float object to hold the result.
 
 NumPy does the same arithmetic in a loop of compiled code over the raw values. It checks the data type once for the whole array, and it makes no Python object for each element. Vectorized code describes one operation over a whole array, such as `(x - mean) / std`, and a library runs the loop. The vector functions in this lesson follow that rule. Each one does one array operation, so you can replace it with one NumPy call later.

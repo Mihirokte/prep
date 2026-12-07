@@ -10,18 +10,16 @@ An agent is an LLM running tools in a loop until the task is done or it must che
 
 The classic cycle is plan, act, observe, adjust, repeat. The model proposes a step, your code runs the tool, the result returns as a new observation appended to the context, and the model re-plans on the whole growing transcript.
 
-```flow
-dir: LR
-plan: Plan next step | model
-cap: Under budget? | gate
-act: Run tool | tool
-obs: Observe result | step
-done: Answer | step
-plan -> cap : propose
-cap -> act : within caps
-act -> obs : result
-obs -> plan : append, re-plan
-cap -> done : task complete or cap hit
+```mermaid
+sequenceDiagram
+    participant M as Model, plans next step
+    participant B as Budget check
+    participant T as Tool
+    M->>B: propose a step
+    B->>T: within caps, run tool
+    T-->>M: observe result, append, re-plan
+    Note over M,T: repeats until task complete or cap hit
+    B-->>M: task complete or cap hit, answer
 ```
 
 The back edge from observe to plan is the loop: every observation feeds the next plan. There is no magic, it is a state machine over the context window that keeps re-invoking the model on a transcript that grows by one reasoning step, one tool call, and one result each iteration.

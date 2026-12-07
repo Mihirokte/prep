@@ -18,20 +18,11 @@ The interviewer's real question is **"why?"** "I'll use DynamoDB because the onl
 
 A useful tell: if you find yourself wanting joins and transactions on top of a NoSQL store, you probably picked wrong.
 
-```flow
-dir: TB
-start: Pick a datastore | gate
-joins: Need joins or ACID? | gate
-sql: Relational DB | store
-known: Access pattern simple? | gate
-nosql: NoSQL | store
-rethink: Reconsider choice | gate
-start -> joins
-joins -> sql : yes
-joins -> known : no
-known -> nosql : key or doc by id
-known -> rethink : wants joins later
-```
+| Pick a datastore: need joins or ACID? | Access pattern simple? | Choice |
+|---|---|---|
+| yes | - | Relational DB |
+| no | key or doc by id | NoSQL |
+| no | wants joins later | Reconsider choice |
 
 ```check
 Q: You are designing an e-commerce checkout and inventory management service where order items link to inventory stock, query patterns evolve across promotions, and strict ACID guarantees are required across payments. Which datastore choice and justification is most appropriate?

@@ -120,6 +120,19 @@ Expected output:
 
 Source: [AI Engineering from Scratch, phase 16, 19-swarm-optimization-pso-aco](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/19-swarm-optimization-pso-aco), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why do PSO and ACO fit prompt and routing optimization when gradient methods struggle?
+A: Prompts are discrete strings and routing decisions are not trivially differentiable, while pseudo-gradient methods need expensive training. PSO and ACO only need an evaluator function that scores a candidate, which is a much lower bar.
+Q: When is LMPSO a poor choice even for structured outputs?
+A: When fitness needs human review, because the per-iteration cost becomes prohibitive. It works when outputs are parseable, fitness is automatic, and the population stays around 10-30 particles.
+Q: Why does AMRO-S gate pheromone updates on quality?
+A: Without the gate, fast-but-wrong agents accrue pheromone and the router locks in on bad routes. Updating only after quality checks pass also decouples inference from learning.
+Q: What goes wrong if pheromone decay or PSO inertia is set too fast or too slow?
+A: Decay that is too fast forgets good solutions, and decay that is too slow stays stuck on early local optima. When the eval distribution shifts, aged pheromones are stale, so reset them or temporarily double the decay rate.
+Q: Estimate the cost of a 20-particle PSO run for 50 iterations at about $0.02 per eval, and what that implies.
+A: About $20, since cost is particles x iterations x per-eval cost. Start with 10-20 particles and 20-50 iterations, scale only if the convergence curve shows clear gain, and track cost per iteration.
+```
+
 ===DEEPER===
 ## Exercises
 

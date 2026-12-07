@@ -48,23 +48,15 @@ Each delegated unit needs:
 3. **State isolation:** separate logs and outputs prevent one worker from overwriting another worker’s evidence.
 
 Filesystem isolation does not solve ownership. Two clean worktrees can still produce conflicting designs. The merge contract must resolve shared interfaces before work begins.
-```flow
-dir: TB
-P: Approved plan | step
-A: API work unit | tool
-D: Docs work unit | step
-H1: Proof and handoff | step
-H2: Proof and handoff | step
-R: Read-only integration review | step
-G: Full verification gate | step
-P -> A
-P -> D
-A -> H1
-D -> H2
-H1 -> R
-H2 -> R
-R -> G
-```
+
+1. **Approved plan.** Splits into the API and docs work units.
+2. **API work unit.** Ends in its own proof and handoff.
+3. **Docs work unit.** Ends in its own proof and handoff.
+4. **Proof and handoff (API).** Goes to the integration review.
+5. **Proof and handoff (docs).** Goes to the integration review.
+6. **Read-only integration review.**
+7. **Full verification gate.**
+
 
 ## The Integrator Does Not Rebuild the Work
 

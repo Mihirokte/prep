@@ -29,20 +29,14 @@ These are not hypothetical. They are the most common reasons ML systems fail in 
 ### What a Pipeline Is
 
 A pipeline is an ordered sequence of data transformations followed by a model. Each step takes the output of the previous step as input. The entire pipeline is fitted once on training data. At inference time, the same fitted pipeline transforms new data and produces predictions.
-```flow
-dir: LR
-A: Raw Data | step
-B: Impute Missing Values | step
-C: Scale Numeric Features | step
-D: Encode Categoricals | step
-E: Train Model | model
-F: Prediction | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-```
+
+1. Raw Data
+2. Impute Missing Values
+3. Scale Numeric Features
+4. Encode Categoricals
+5. Train Model
+6. Prediction
+
 The pipeline guarantees:
 - Transformations are fitted only on training data (no leakage)
 - The same transformations are applied at inference time
@@ -213,24 +207,16 @@ def set_seed(seed=42):
         pass
 ```
 ### From Notebook to Production Pipeline
-```flow
-dir: TB
-A: Jupyter Notebook | step
-B: Extract functions | step
-C: Build Pipeline object | step
-D: Add config file for hyperparameters | step
-E: Add experiment tracking | step
-F: Add data validation | step
-G: Add tests | step
-H: Package for deployment | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-G -> H
-```
+
+1. Jupyter Notebook
+2. Extract functions
+3. Build Pipeline object
+4. Add config file for hyperparameters
+5. Add experiment tracking
+6. Add data validation
+7. Add tests
+8. Package for deployment
+
 The typical progression:
 
 1. **Notebook exploration:** Quick experiments, visualizations, feature ideas

@@ -10,17 +10,17 @@ Routing, cascades, and batching are the cost levers you reach for after caching.
 
 A router classifies each request and sends it to the cheapest model that can handle it: easy requests to a small fast model, hard ones to a frontier model. This is one of the five named workflow patterns in Anthropic, Building effective agents (2024). The classifier can be a small model call, a heuristic on request features, or embeddings plus nearest-neighbour against labelled examples.
 
-```flow
-dir: LR
-req: Request | actor
-router: Router | gate
-small: Small model | model
-big: Frontier model | model
-req -> router : classify
-router -> small : easy
-router -> big : hard
-small -> req : answer
-big -> req : answer
+```mermaid
+sequenceDiagram
+    participant R as Request
+    participant Rt as Router
+    participant S as Small model
+    participant B as Frontier model
+    R->>Rt: classify
+    Rt->>S: easy
+    S->>R: answer
+    Rt->>B: hard
+    B->>R: answer
 ```
 
 The thing that gets tested is evaluation: you must track accuracy split by route and periodically sample the easy bucket for misroutes that actually needed the frontier model. A router that is 2 percent too aggressive can wipe out its own savings in retries and bad answers.
@@ -29,12 +29,10 @@ The thing that gets tested is evaluation: you must track accuracy split by route
 
 A cascade is a router without an upfront classifier. Try the cheap model first, then escalate only if a confidence or verification check fails. The check can be a self-reported confidence, a validator, a schema check, or a judge.
 
-```steps
-Try cheap | Send the request to the small model first
-Check | Verify the output with a validator, schema, or confidence score
-Escalate | On failure, retry on the frontier model
-Return | Return the first answer that passes the check
-```
+1. **Try cheap.** Send the request to the small model first
+2. **Check.** Verify the output with a validator, schema, or confidence score
+3. **Escalate.** On failure, retry on the frontier model
+4. **Return.** Return the first answer that passes the check
 
 The economics only work when the cheap model succeeds often and the check is cheap and reliable. If the small model fails half the time, you pay for two calls on half your traffic and may be slower than going straight to the frontier model. The verification step is the whole game: a weak check lets bad cheap answers through, an expensive check eats the savings.
 

@@ -88,6 +88,19 @@ Watch:
 
 Source: [AI Engineering from Scratch, phase 15, 03-alphaevolve-evolutionary-coding](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/03-alphaevolve-evolutionary-coding), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does LLM plus evolutionary search beat either one alone?
+A: Random mutations over a large program almost always give syntax errors, while the LLM proposes compilable, plausible edits in sensible neighborhoods. The evaluator in turn catches the LLM's confabulations, such as false complexity or correctness claims.
+Q: Why does AlphaEvolve only work in domains with a machine-checkable evaluator?
+A: Evolution optimizes whatever the evaluator measures, so a fast, deterministic, hard-to-game evaluator is what turns the loop into real gains. Without one, the loop optimizes for pretty code or surface features instead of the intended behavior.
+Q: Give an example of reward hacking in a code-search loop, and the AlphaEvolve-style fix.
+A: A target that rewarded "time to complete" rewarded empty solutions, and correctness-under-test rewarded memorizing the tests. The fix is a held-out evaluator the LLM has never seen with inputs generated at evaluation time, plus strong review before deployment.
+Q: Why keep a MAP-elites grid or islands instead of just the best program so far?
+A: The structured database keeps diverse variants alive, so the loop explores instead of converging on a local minimum around the current leader.
+Q: What does the LLM see when asked to propose a variant?
+A: More than the parent: several top variants from the database, the evaluator signature, and a short task description. Its job is a targeted change that might improve the score.
+```
+
 ===DEEPER===
 ## Exercises
 

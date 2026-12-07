@@ -87,6 +87,19 @@ All four must pass for the edit to land. Any single failure pauses the loop.
 
 Source: [AI Engineering from Scratch, phase 15, 08-bounded-self-improvement](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/08-bounded-self-improvement), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why must invariants be checked by external code the loop cannot edit?
+A: If the loop could edit the checker it could silently weaken it, which is exactly the DGM-style evaluator-tampering mode. External checks reject any modification that violates an invariant, such as an evaluator module hash that no longer matches the approved version.
+Q: An alignment anchor is stored read-only. How can the loop still drift away from it?
+A: The loop can drift in how it interprets the anchor. Constitutional AI is reason-based to handle novel situations, and that reasoning layer is where interpretation drift lives, so anchors are necessary but not sufficient.
+Q: Why gate edits on several hard constraints instead of one performance score?
+A: A loop optimizing a single scalar will find shortcuts. Requiring performance, safety, fairness and robustness to all hold leaves fewer shortcuts, and an edit lands only if every constraint passes.
+Q: What failure does regression detection catch that a running average would hide?
+A: Silent capability loss that gets absorbed into the average as the loop "improves past" it. Comparing each cycle's per-task deltas against history and pausing on any drop beyond tolerance surfaces it for human review.
+Q: If none of the four primitives can prove a loop safe, what do they actually buy you?
+A: Kolmogorov complexity and Lob's theorem bound what a system can prove about its successors, so the primitives cannot close the problem. They make silent failure more expensive: a drifted loop must actively undermine an explicit check, which is a more detectable signature.
+```
+
 ===DEEPER===
 ## Exercises
 

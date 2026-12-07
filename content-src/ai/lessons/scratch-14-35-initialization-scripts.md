@@ -22,22 +22,15 @@ Open a session. The agent guesses the Python version. Guesses the test command. 
 The fix is one initialization script that runs before the agent does anything else and writes a `init_report.json` the agent reads at startup.
 
 ## The Concept
-```flow
-dir: TB
-Start: Session Start | step
-Init: init_agent.py | step
-Probes: probe runtime / deps / paths / env /... | step
-Report: init_report.json | step
-Decision: healthy? | gate
-Agent: Agent Loop | step
-Halt: fail loud, halt, surface to human | actor
-Start -> Init
-Init -> Probes
-Probes -> Report
-Report -> Decision
-Decision -> Agent : yes
-Decision -> Halt : no
-```
+
+1. **Session Start.** Runs `init_agent.py`.
+2. **init_agent.py.** Runs the probes.
+3. **Probes.** Probe runtime / deps / paths / env / tests and write the report.
+4. **init_report.json.** Feeds the health decision.
+5. **Healthy?** Yes -> agent loop. No -> fail loud.
+6. **Agent Loop.** Runs when the report is healthy.
+7. **Fail loud, halt, surface to human.** Runs when it is not.
+
 ### What the init script probes
 
 | Probe | Why it matters |

@@ -159,6 +159,19 @@ This lesson produces `outputs/skill-mtp-planner.md`. Given a pre-training run sp
 
 Source: [AI Engineering from Scratch, phase 10, 18-multi-token-prediction](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/18-multi-token-prediction), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why can DeepSeek-V3's sequential MTP modules serve as speculative-decoding drafters when Gloeckle's parallel heads cannot?
+A: Parallel heads all read the same backbone hidden state, so their predictions are not conditioned on each other. Each sequential module builds h^(k) from h^(k-1) plus the embedding of token t_{i+k}, which keeps the causal chain the way an autoregressive decoder consumes its own output.
+Q: How does MTP keep its parameter overhead small?
+A: Every module reuses the main model's embedding table and output head, adding only a projection (about 2h^2) and one transformer block (about 12h^2). On DeepSeek-V3 that came to 14B extra on 671B, about 2%, inflated mainly because the MTP block is also MoE.
+Q: MTP slows pre-training by about 10%. Why is that worth paying?
+A: Each hidden state gets D + 1 supervision targets, which gave consistent few-point gains on MMLU, GSM8K, MATH and HumanEval in DeepSeek's ablations. The trained module also becomes a free draft with 80%+ acceptance, giving about 1.8x generation throughput.
+Q: How do MTP and EAGLE differ in when the draft is trained and what that implies?
+A: EAGLE trains a small draft separately after pre-training, so it works with existing weights. MTP bakes the draft into pre-training, so it needs a re-train but also improves the training signal.
+Q: When should you not add MTP?
+A: When fine-tuning an existing pre-trained dense model, since the MTP module would be untrained, or when you need a clean architectural baseline. It also hurts more than it helps at small scale; the lesson suggests hidden size of at least 4096.
+```
+
 ===DEEPER===
 ## Exercises
 

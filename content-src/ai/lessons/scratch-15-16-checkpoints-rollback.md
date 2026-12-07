@@ -93,6 +93,19 @@ Mitigation: persist an "in-flight" intent before execution, execute with an idem
 
 Source: [AI Engineering from Scratch, phase 15, 16-checkpoints-rollback](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/16-checkpoints-rollback), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: A transfer workflow is approved, crashes, and resumes after the account balance has dropped. Why is an idempotency key alone not enough?
+A: The idempotency key only prevents a double-execute, so it still passes. The precondition check confirms the state is still what was approved (balance above $1000); without it the resumed transfer ships an overdraft.
+Q: Why is "the tool returned 200" not post-action verification?
+A: Verification has to re-read the target state and confirm the side effect really happened, for example UPDATE ... RETURNING then asserting the row, or a follow-up GET on the resource. If that check fails, the workflow is in a known-bad state and rollback engages.
+Q: Walk through how the double-execute happens and what ordering prevents it.
+A: The action runs and returns 200, the workflow crashes before persisting "committed", and on resume it sees "approved but not committed" and fires again. Persist an in-flight intent first, execute with an idempotency key, and mark committed only after post-action verification succeeds.
+Q: How does a compensating transaction differ from an in-band rollback, and what if neither is possible?
+A: In-band reverses the side effect directly (DELETE after INSERT), while a compensating transaction is a new action that neutralizes the original, as in the SAGA pattern. A no-op rollback must be named in the proposal, and such actions need stronger HITL at commit time.
+Q: Why do production systems persist every graph-state transition instead of only commit points?
+A: The cost is a few extra writes, and the gain is that replay can land anywhere and lease recovery is precise. When a worker crashes its lease expires and another worker resumes from the latest checkpoint, which lets systems survive rolling deploys.
+```
+
 ===DEEPER===
 ## Exercises
 

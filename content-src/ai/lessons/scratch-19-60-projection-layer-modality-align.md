@@ -22,28 +22,18 @@ You have a vision encoder (lessons 58-59) producing tokens of dimension `vision_
 Two-layer MLP projection (linear, GELU, linear) bridges the gap. It is small enough (about `768 * 1024 + 1024 * 512 = 1.3M` parameters) to train in minutes on a single GPU, and it is the only piece that has to learn during the alignment phase. The vision encoder stays frozen. The text embedding table stays frozen. Only the projection moves. This is the recipe LLaVA shipped in 2023, that BLIP-2 reframed as a Q-Former, and that every open-weight VLM since has adopted in some form.
 
 ## The Concept
-```flow
-dir: LR
-Image: image fixture | step
-Enc: frozen ViT encoder | model
-Tok: image tokens B x N x 768 | step
-Pool: CLS pool | step
-Proj: 2-layer MLP projection | step
-Img: image embedding B x 512 | model
-Caption: paired caption ids | step
-Tab: frozen text table | step
-Txt: text embedding B x 512 | model
-Loss: cosine alignment loss | step
-Image -> Enc
-Enc -> Tok
-Tok -> Pool
-Pool -> Proj
-Proj -> Img
-Caption -> Tab
-Tab -> Txt
-Img -> Loss
-Txt -> Loss
-```
+
+1. **image fixture.** Goes to the frozen ViT encoder.
+2. **frozen ViT encoder.**
+3. **image tokens B x N x 768.**
+4. **CLS pool.**
+5. **2-layer MLP projection.**
+6. **image embedding B x 512.** Goes to the loss (step 10).
+7. **paired caption ids.** Goes to the frozen text table.
+8. **frozen text table.**
+9. **text embedding B x 512.** Goes to the loss.
+10. **cosine alignment loss.** Takes both embeddings.
+
 ### Pooling before projection
 
 The vision encoder emits 197 tokens. The text side has a single caption-level embedding. To align them you need one image-level vector per sample. CLS pooling is the simplest: take the first token from the encoder and project it. Mean pooling over all 197 tokens is another option and is what SigLIP uses. Either pools 197 vectors down to one.

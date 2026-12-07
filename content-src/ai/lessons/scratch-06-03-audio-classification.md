@@ -143,6 +143,19 @@ Save as `outputs/skill-classifier-designer.md`. Pick architecture, augmentations
 
 Source: [AI Engineering from Scratch, phase 6, 03-audio-classification](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/03-audio-classification), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Where does most of the effort go in an audio classification project, and why?
+A: Most of it goes to data curation, augmentation and evaluation, not to swapping a CNN for a Transformer. Audio datasets have brutal class imbalance, strong domain shift between clean and noisy audio, and label noise.
+Q: Your dataset has a 100,000:1 long tail. Which techniques help, and where should balancing not be applied?
+A: Use balanced sampling during training, mixup that interpolates two clips and their labels, and SpecAugment that masks random time and frequency bands. Balanced sampling belongs in training only, not in evaluation.
+Q: Why report mAP or macro F1 instead of top-1 accuracy for some tasks?
+A: Top-1 fits exclusive multiclass tasks like Speech Commands. Multi-label sets like AudioSet need mean average precision, and heavily imbalanced data needs per-class recall and macro F1 so rare classes are not hidden.
+Q: You have under 1000 clips. What do you start with, and why not train a fresh model?
+A: Start with a k-NN on MFCC mean and variance as a baseline plus audio augmentation. The broader rule is to start from a frozen or pretrained backbone, since fine-tuning a BEATs head gets about 95% of SOTA in hours, not weeks.
+Q: How does a frozen Whisper encoder become an audio classifier?
+A: Drop the decoder, keep the encoder, and attach a linear classifier. It is near-SOTA on language ID and simple event classification with zero audio augmentation.
+```
+
 ===DEEPER===
 ## Exercises
 

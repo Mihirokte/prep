@@ -23,29 +23,18 @@ One statement recurs independently and matches sound engineering: pgvector is di
 
 So for a two-million-document RAG system already on Postgres, the defensible answer is add pgvector, two million is comfortably inside the cited sweet spot, while naming the roughly ten-million threshold as a heuristic to revisit with your own benchmark, not gospel.
 
-```flow
-dir: TB
-need: Need vector search | actor
-pg: Already run Postgres and under ~10M? | gate
-addpg: Add pgvector | store
-scale: Tens of millions or heavy ops? | gate
-ded: Dedicated or managed engine | store
-need -> pg
-pg -> addpg : yes
-pg -> scale : no
-scale -> ded : yes
-scale -> addpg : no
-```
+When you need vector search, ask in order:
+
+1. **Already run Postgres and under ~10M?** Yes -> add pgvector. No -> next question.
+2. **Tens of millions or heavy ops?** Yes -> dedicated or managed engine. No -> add pgvector.
 
 ## Index internals you can reason about
 
 The index is how the DB avoids comparing the query to every stored vector. Three ideas cover the field.
 
-```steps
-HNSW | A navigable graph of vectors. Fast and high-recall, but holds the graph in memory, so RAM cost rises with scale.
-IVF | Cluster vectors into lists, search only the nearest few lists. Less memory than HNSW, recall tuned by lists probed.
-PQ | Product quantization compresses each vector into a short code. Big memory savings, some recall loss from the lossy codes.
-```
+1. **HNSW.** A navigable graph of vectors. Fast and high-recall, but holds the graph in memory, so RAM cost rises with scale.
+2. **IVF.** Cluster vectors into lists, search only the nearest few lists. Less memory than HNSW, recall tuned by lists probed.
+3. **PQ.** Product quantization compresses each vector into a short code. Big memory savings, some recall loss from the lossy codes.
 
 These compose, IVF plus PQ is common at large scale (fit more vectors in RAM via compression, prune the search space via clustering), while HNSW is the common default when memory allows because its recall is strong out of the box.
 

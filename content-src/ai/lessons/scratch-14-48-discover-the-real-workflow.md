@@ -44,18 +44,12 @@ Use a simple evidence ladder:
 4. **Inference:** the team concludes what probably happens.
 
 All four can be useful. Only the first two prove current behavior directly. Label the rest so confidence does not silently inflate.
-```flow
-dir: TB
-T: Trigger | step
-A1: Actor action | step
-H: Handoff | step
-A2: Next actor action | step
-O: Outcome | step
-T -> A1
-A1 -> H
-H -> A2
-A2 -> O
-```
+
+1. **Trigger.**
+2. **Actor action.**
+3. **Handoff.**
+4. **Next actor action.**
+5. **Outcome.**
 
 ## Search for Four Things
 

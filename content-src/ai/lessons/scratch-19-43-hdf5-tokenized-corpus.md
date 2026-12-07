@@ -24,32 +24,19 @@ HDF5 fits because it offers a chunked, resizable, integer-only dataset whose chu
 The build problem is making the write side honest. Resizable datasets are easy to misuse: write one document at a time and the HDF5 file is fragmented to the point of unusable. Write all documents in one resize and a process death loses the whole shard. The right discipline is buffer-then-extend, with a buffer size that matches the chunk size, and a sharded write that splits the workload across files so a crash loses at most one shard.
 
 ## The Concept
-```flow
-dir: TB
-JSONL: JSONL documents | step
-Tokenize: Tokenize incrementally | step
-Buffer: Append to in-memory buffer | store
-Flush: buffer >= chunk? | gate
-Resize: Resize HDF5 dataset | step
-Write: Write buffer to new range | step
-Close: Final flush + close | step
-ShardDone: Shard file finalized | step
-MMapRead: Chunked read | step
-Window: Sliding-window dataloader | step
-Train: Train batch | step
-JSONL -> Tokenize
-Tokenize -> Buffer
-Buffer -> Flush
-Flush -> Tokenize : no
-Flush -> Resize : yes
-Resize -> Write
-Write -> Buffer
-Buffer -> Close
-Close -> ShardDone
-ShardDone -> MMapRead
-MMapRead -> Window
-Window -> Train
-```
+
+1. **JSONL documents.**
+2. **Tokenize incrementally.**
+3. **Append to in-memory buffer.** Goes to the buffer check, and later to the final flush (step 7).
+4. **buffer >= chunk?** If no, go back to step 2. If yes, go to step 5.
+5. **Resize HDF5 dataset.**
+6. **Write buffer to new range.** Then back to the buffer (step 3).
+7. **Final flush + close.**
+8. **Shard file finalized.**
+9. **Chunked read.**
+10. **Sliding-window dataloader.**
+11. **Train batch.**
+
 ### Resizable HDF5 done right
 
 The token dataset is created with `maxshape=(None,)` and a fixed `chunks=(chunk_size,)`. Writing proceeds by buffering tokens in a NumPy array of length `chunk_size`. When the buffer fills, the dataset is resized by exactly `chunk_size` and the buffer is written into the new range. At end-of-shard the residual buffer is written into a final partial range. Every write is contiguous and chunk-aligned except the last one, which the reader is told to truncate at the recorded `token_count` in the shard's HDF5 attributes.

@@ -110,28 +110,11 @@ The weight decay term ($\text{lr} \cdot \lambda w$) is not scaled by Adam's adap
 This seems like a minor detail. It's not. AdamW converges to better solutions than Adam + L2 regularization on virtually every task. It's the default optimizer in PyTorch for training transformers, diffusion models, and most modern architectures. BERT, GPT, LLaMA, Stable Diffusion -- all trained with AdamW.
 
 ### Learning Rate: The Most Important Hyperparameter
-```flow
-dir: TB
-LR: Learning Rate | step
-TooHigh: Too high (lr > 0.01) | step
-JustRight: Just right | step
-TooLow: Too low (lr < 0.00001) | step
-Diverge: Loss explodes NaN weights Training cr... | step
-Converge: Loss decreases steadily Reaches good... | step
-Stall: Loss decreases slowly Gets stuck in s... | step
-Schedule: Usually needs scheduling | step
-Warmup: Warmup: ramp from 0 to max First 1-10... | step
-Decay: Decay: reduce over time Cosine or linear | step
-LR -> TooHigh
-LR -> JustRight
-LR -> TooLow
-TooHigh -> Diverge
-JustRight -> Converge
-TooLow -> Stall
-JustRight -> Schedule
-Schedule -> Warmup
-Schedule -> Decay
-```
+
+1. **Too high (lr > 0.01).** Loss explodes, NaN weights, training crashes.
+2. **Just right.** Loss decreases steadily, reaches good minimum, generalizes well. Usually needs scheduling: warmup (ramp from 0 to max over the first 1-10% of training) and decay (reduce over time, cosine or linear).
+3. **Too low (lr < 0.00001).** Loss decreases slowly, gets stuck in suboptimal minimum, wastes compute.
+
 If you tune one hyperparameter, tune the learning rate. A 10x change in learning rate matters more than any architectural decision you'll make. Common defaults:
 
 - SGD: lr = 0.01 to 0.1
@@ -140,33 +123,21 @@ If you tune one hyperparameter, tune the learning rate. A 10x change in learning
 - Learning rate warmup: linear ramp over first 1-10% of steps
 
 ### Optimizer Comparison
-```flow
-dir: LR
-SGD_P: SGD Oscillates across valley Slow but... | step
-Mom_P: SGD + Momentum Smoother path 3x faste... | step
-Adam_P: Adam Adapts per-parameter Fast conver... | step
-AdamW_P: AdamW Adam + proper decay Best genera... | step
-SGD_P -> Mom_P
-Mom_P -> Adam_P
-Adam_P -> AdamW_P
-```
+
+1. **SGD.** Oscillates across the valley. Slow but finds flat minima.
+2. **SGD + Momentum.** Smoother path, 3x faster than SGD.
+3. **Adam.** Adapts per-parameter. Fast convergence.
+4. **AdamW.** Adam + proper decay. Best generalization.
+
 ### When Each Optimizer Wins
-```flow
-dir: TB
-Task: What are you training? | step
-Type: Model type? | gate
-AdamW: AdamW lr=1e-4, wd=0.01-0.1 | step
-SGD_M: SGD + Momentum lr=0.1, momentum=0.9 | step
-Adam2: Adam lr=2e-4, beta1=0.5 | step
-AdamW2: AdamW lr=2e-5, wd=0.01 | step
-Default: Start with AdamW lr=3e-4, wd=0.01 | step
-Task -> Type
-Type -> AdamW : Transformer / LLM
-Type -> SGD_M : CNN / ResNet
-Type -> Adam2 : GAN
-Type -> AdamW2 : Fine-tuning
-Type -> Default : Don't know yet
-```
+
+| What are you training? | Optimizer |
+|---|---|
+| Transformer / LLM | AdamW lr=1e-4, wd=0.01-0.1 |
+| CNN / ResNet | SGD + Momentum lr=0.1, momentum=0.9 |
+| GAN | Adam lr=2e-4, beta1=0.5 |
+| Fine-tuning | AdamW lr=2e-5, wd=0.01 |
+| Don't know yet | Start with AdamW lr=3e-4, wd=0.01 |
 
 ## Build It
 

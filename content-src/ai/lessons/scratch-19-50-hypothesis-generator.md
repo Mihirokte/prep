@@ -41,30 +41,18 @@ Hypothesis
 `baseline_ref` is optional but recommended. The evaluator in lesson fifty-three needs a baseline to compare against. If the hypothesis omits one, the evaluator falls back to the previous run on the same metric.
 
 ## Architecture
-```flow
-dir: TB
-A: seed prompt | step
-B: temperature ramp | step
-C: mock language model draft | model
-D: parse tagged response | step
-E: novelty filter | gate
-F: discard | step
-G: append to survivors | step
-H: pass budget hit | gate
-I: rank survivors | step
-J: hypothesis queue | store
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F : duplicate
-E -> G : novel
-G -> H
-H -> B : no
-H -> I : yes
-I -> J
-```
-The loop is straight forward. The interesting part is each box has a hard contract.
+
+1. **seed prompt.**
+2. **temperature ramp.**
+3. **mock language model draft.**
+4. **parse tagged response.**
+5. **novelty filter.** Duplicate: discard. Novel: append to survivors.
+6. **append to survivors.** Then check the pass budget.
+7. **pass budget hit?** No: back to the temperature ramp (step 2). Yes: rank survivors.
+8. **rank survivors.** The ranked survivors go to the hypothesis queue.
+9. **hypothesis queue.**
+
+The loop is straight forward. The interesting part is each step has a hard contract.
 
 ## Temperature ramp
 

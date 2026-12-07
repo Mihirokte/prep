@@ -26,33 +26,17 @@ Matrices are not just grids of numbers. They are spatial machines. A rotation ma
 ### Transformations as matrices
 
 Every linear transformation in 2D can be written as a 2x2 matrix. The matrix tells you exactly where the basis vectors [1, 0] and [0, 1] end up. Everything else follows.
-```flow
-dir: LR
-e1: e1 = [1, 0 | step
-e2: e2 = [0, 1 | step
-M: M = columns are new basis vectors | step
-e1p: e1' = new x-basis | step
-e2p: e2' = new y-basis | step
-e1 -> M
-M -> e1p
-e2 -> M
-M -> e2p
-```
+
+1. `e1 = [1, 0]` -> M (columns are new basis vectors) -> e1' = new x-basis
+2. `e2 = [0, 1]` -> M -> e2' = new y-basis
+
 ### Rotation
 
 A 2D rotation by angle $\theta$ keeps distances and angles intact. It moves every point along a circular arc.
-```flow
-dir: LR
-A: A(2, 1) | step
-B: B(0, 2) | step
-R: R(θ) = [[cos θ, -sin θ | step
-Ap: A'(0.71, 2.12) | step
-Bp: B'(-1.41, 1.41) | step
-A -> R
-R -> Ap
-B -> R
-R -> Bp
-```
+
+1. A(2, 1) -> `R(θ) = [[cos θ, -sin θ], [sin θ, cos θ]]` -> A'(0.71, 2.12)
+2. B(0, 2) -> R(θ) -> B'(-1.41, 1.41)
+
 In 3D, you rotate around an axis. Each axis has its own rotation matrix:
 ```math
 \begin{aligned}
@@ -64,33 +48,17 @@ R_y(\theta) &= \begin{bmatrix} \cos\theta & 0 & \sin\theta \\ 0 & 1 & 0 \\ -\sin
 ### Scaling
 
 Scaling stretches or compresses along each axis independently.
-```flow
-dir: LR
-A: A(2, 1) | step
-B: B(0, 2) | step
-S: S = [[2, 0 | step
-Ap: A'(4, 0.5) | step
-Bp: B'(0, 1) | step
-A -> S
-S -> Ap
-B -> S
-S -> Bp
-```
+
+1. A(2, 1) -> `S = [[2, 0], [0, 0.5]]` -> A'(4, 0.5)
+2. B(0, 2) -> S -> B'(0, 1)
+
 ### Shearing
 
 Shearing tilts one axis while keeping the other fixed. It turns rectangles into parallelograms.
-```flow
-dir: LR
-A: A(1, 0) | step
-B: B(0, 1) | step
-Sh: Shx = [[1, k | step
-Ap: A(1, 0) unchanged | step
-Bp: B'(1, 1) shifted | step
-A -> Sh
-Sh -> Ap
-B -> Sh
-Sh -> Bp
-```
+
+1. A(1, 0) -> `Shx = [[1, k], [0, 1]]` -> A(1, 0) unchanged
+2. B(0, 1) -> Shx -> B'(1, 1) shifted
+
 Shear matrices:
 - `Shx = [[1, k], [0, 1]]` shifts $x$ by $k \cdot y$
 - `Shy = [[1, 0], [k, 1]]` shifts $y$ by $k \cdot x$
@@ -98,14 +66,9 @@ Shear matrices:
 ### Reflection
 
 Reflection mirrors points across an axis or line.
-```flow
-dir: LR
-A: A(2, 1) | step
-R: [[-1, 0 | step
-Ap: A'(-2, 1) | step
-A -> R
-R -> Ap
-```
+
+1. A(2, 1) -> `[[-1, 0], [0, 1]]` -> A'(-2, 1)
+
 Reflection matrices:
 - Reflect across y-axis: `[[-1, 0], [0, 1]]`
 - Reflect across x-axis: `[[1, 0], [0, -1]]`
@@ -113,23 +76,17 @@ Reflection matrices:
 ### Composition: chaining transformations
 
 Applying transformation A then B is the same as multiplying their matrices: `result = B @ A @ point`. Order matters. Rotate then scale gives different results than scale then rotate.
-```flow
-dir: LR
-P1: (1, 0) | step
-P2: (0, 1) | step
-P3: (0, 0.5) | step
-P1 -> P2 : Rotate 90
-P2 -> P3 : Scale
-```
+
+1. Start at (1, 0).
+2. Rotate 90: (1, 0) -> (0, 1).
+3. Scale: (0, 1) -> (0, 0.5).
+
 Composed: `S @ R = [[0, -2], [0.5, 0]]`
-```flow
-dir: LR
-Q1: (1, 0) | step
-Q2: (2, 0) | step
-Q3: (0, 2) | step
-Q1 -> Q2 : Scale
-Q2 -> Q3 : Rotate 90
-```
+
+1. Start at (1, 0).
+2. Scale: (1, 0) -> (2, 0).
+3. Rotate 90: (2, 0) -> (0, 2).
+
 Composed: `R @ S = [[0, -0.5], [2, 0]]`
 
 Different results. Matrix multiplication is not commutative.

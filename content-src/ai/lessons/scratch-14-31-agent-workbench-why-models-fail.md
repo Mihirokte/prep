@@ -38,25 +38,16 @@ A workbench is the operating environment that wraps the model during a task. It 
 | Handoff | What changed, why, what is left | Next session re-discovers everything |
 
 The workbench is independent of the model. You can swap the model and keep the surfaces. You cannot swap the surfaces and keep reliability.
-```flow
-dir: LR
-Task: Task | step
-Scope: Scope Contract | step
-State: Repo Memory | store
-Agent: Agent Loop | step
-Feedback: Runtime Feedback | step
-Verify: Verification Gate | step
-Review: Reviewer | step
-Handoff: Handoff | step
-Task -> Scope
-Scope -> State
-State -> Agent
-Agent -> Feedback
-Feedback -> Verify
-Verify -> Review
-Review -> Handoff
-Handoff -> State
-```
+
+1. **Task.**
+2. **Scope Contract.**
+3. **Repo Memory.**
+4. **Agent Loop.**
+5. **Runtime Feedback.**
+6. **Verification Gate.**
+7. **Reviewer.**
+8. **Handoff.** Feeds back into repo memory for the next task.
+
 The loop closes on the state file, not on chat history. Chat is volatile. The repo is the system of record.
 
 ### Workbench versus prompt engineering

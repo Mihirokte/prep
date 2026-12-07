@@ -13,22 +13,16 @@ A related trap the **Law of Demeter** catches: don't reach through objects — `
 
 The other half of good modeling is picking the right *entities*. The classic tell is the **Library** problem: model only `Book` with a boolean `available` and you can't represent owning five copies of a title. Split `Book` (catalog entry) from `BookCopy` (a lending unit) — "is this book available" really means "is at least one copy available". Getting that split right is worth more than any pattern.
 
-```flow
-dir: LR
-book: Book (catalog) | store
-copy: BookCopy (unit) | store
-member: Member | actor
-book -> copy : has many
-member -> copy : borrows one
-copy -> book : available if any free
-```
+1. **Book (catalog)** has many BookCopy units.
+2. **Member** borrows one BookCopy.
+3. **BookCopy (unit)** -> the Book is available if any copy is free.
 
 ```check
 Q: A library system needs to support tracking five physical copies of 'Design Patterns' and checking whether a patron can borrow one. How should the entities be modeled to avoid common coupling and cohesion pitfalls?
 - Add an isAvailable boolean flag directly on the Book class.
-- Have UI controllers traverse catalog.getBooks().get(id).getCopies().stream().filter(...) to check copies directly.
-* Model Book as the catalog entry and BookCopy as individual lending units, querying whether any copy is free.
-- Merge Book and Member into a LoanTransaction entity so availability is calculated from borrowing history alone.
+- Have UI controllers traverse catalog.getBooks().get(id).getCopies().stream().filter(...) to check every copy directly.
+* Model Book as the catalog entry and BookCopy as the lending unit.
+- Merge Book and Member into a LoanTransaction entity that derives availability from history.
 Why: Separating the catalog metadata (Book) from individual lending items (BookCopy) correctly models physical ownership and multi-copy availability. A single boolean on Book cannot represent having some copies checked out while others remain available. Having external callers reach through nested getters violates the Law of Demeter and increases coupling.
 ```
 

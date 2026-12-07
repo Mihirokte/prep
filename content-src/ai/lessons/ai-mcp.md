@@ -16,19 +16,19 @@ MCP follows a client-server architecture with three named participants.
 
 The host creates one client per server. Connect an IDE to a monitoring server and a filesystem server and it instantiates two clients, one per connection.
 
-```flow
-dir: LR
-host: Host app | actor
-c1: Client 1 | step
-c2: Client 2 | step
-s1: Tool server A | tool
-s2: Tool server B | tool
-host -> c1 : one per server
-host -> c2 : one per server
-c1 -> s1 : JSON-RPC
-c2 -> s2 : JSON-RPC
-s1 --> c1 : tools, resources, prompts
-s2 --> c2 : tools, resources, prompts
+```mermaid
+sequenceDiagram
+    participant H as Host app
+    participant C1 as Client 1
+    participant C2 as Client 2
+    participant S1 as Tool server A
+    participant S2 as Tool server B
+    H->>C1: one per server
+    H->>C2: one per server
+    C1->>S1: JSON-RPC
+    S1-->>C1: tools, resources, prompts
+    C2->>S2: JSON-RPC
+    S2-->>C2: tools, resources, prompts
 ```
 
 ## Tools, resources, prompts
@@ -56,12 +56,10 @@ Streamable HTTP supports standard HTTP authentication (bearer tokens, API keys, 
 
 The payoff is combinatorial. Without MCP you write a bespoke integration per tool per application, an N-clients times M-tools problem. With MCP a server exposes its capability once, and any compatible host connects, so the work grows with N plus M, not N times M.
 
-```steps
-Expose once | A server defines its tools, resources, and prompts a single time
-Discover | Any MCP host connects and queries the server for its capabilities
-Reuse | Every other compatible host reuses the same server with no new wiring
-Scale | New clients and new servers compose without per-pair integration work
-```
+1. **Expose once.** A server defines its tools, resources, and prompts a single time
+2. **Discover.** Any MCP host connects and queries the server for its capabilities
+3. **Reuse.** Every other compatible host reuses the same server with no new wiring
+4. **Scale.** New clients and new servers compose without per-pair integration work
 
 For a true one-to-one integration, one agent and one internal API you own, the protocol overhead may not pay off yet; the counter-argument is optionality for future clients and a uniform auth and discovery story.
 

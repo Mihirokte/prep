@@ -6,16 +6,8 @@ minutes: 3
 ---
 The single biggest anti-pattern flagged across every current source is over-engineering — reaching for a pattern the requirements don't yet justify. Concretely:
 
-```flow
-dir: LR
-need: Requirement justifies it? | gate
-plain: Use plain code | step
-pattern: Introduce the pattern | step
-say: Say the tradeoff aloud | step
-need -> plain : no, not yet
-plain -> say : name the choice
-need -> pattern : yes, real need
-```
+1. **Requirement justifies it? No, not yet.** Use plain code, and name the choice: say the tradeoff aloud.
+2. **Requirement justifies it? Yes, real need.** Introduce the pattern.
 
 - Don't introduce a `Factory` for two hardcoded types when a constructor call is fine. Introduce it when the prompt says "support multiple X" or a third type is imminent.
 - Don't wrap a 2–4-field object in a `Builder`. A `Player(name, mark)` needs a constructor. Builders earn their place when fields are numerous, optional, and validation order matters.
@@ -26,9 +18,9 @@ The tell that separates a senior response from a junior one is *saying the trade
 
 ```check
 Q: You are implementing a Tic-Tac-Toe game where a Player only requires a name and a mark ('X' or 'O'). Which approach best avoids over-engineering according to the lesson?
-- Wrap the creation logic in a PlayerFactory to decouple client code from the concrete Player class.
+- Wrap creation in a PlayerFactory to decouple client code from the concrete Player class.
 * Instantiate Player directly with a simple constructor call such as Player(name, mark).
-- Implement a PlayerBuilder with chained setters to construct Player instances safely.
+- Implement a PlayerBuilder with chained setters to construct each Player instance safely.
 - Register Player as a Singleton so that only one player instance exists system-wide.
 Why: A simple 2-field object without complex validation order or growth signals should just use a direct constructor call. Introducing a Builder or Factory adds unnecessary boilerplate and indirection when a constructor is perfectly sufficient.
 ```

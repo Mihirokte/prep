@@ -107,25 +107,13 @@ indices, weights = top_k(router_logits, k=2)
 output = sum_i weights[i] * expert[indices[i]](x)
 ```
 The appeal: you can have 64 experts of size 7B each (so total param count is huge) while only running 2 of them per token (so per-token compute matches a dense 7B model). Mixtral 8x7B has 47B total parameters but activates only 13B per token. DeepSeek-V3 has 671B total parameters but activates only 37B per token.
-```flow
-dir: LR
-I: Token hidden state | step
-R: Router (linear -> softmax) | step
-T: Top-k selection | step
-E1: Expert 1 (MLP) | step
-E2: Expert 2 (MLP) | step
-EN: Expert 64 (MLP, unused) | step
-S: Weighted sum | step
-O: Output | step
-I -> R
-R -> T
-T -> E1
-T -> E2
-T -> EN
-E1 -> S
-E2 -> S
-S -> O
-```
+
+1. **Token hidden state.**
+2. **Router** (linear -> softmax).
+3. **Top-k selection.** Sends the token to Expert 1 (MLP) and Expert 2 (MLP). Expert 64 (MLP) is unused.
+4. **Weighted sum** of the expert outputs.
+5. **Output.**
+
 Pros: same compute, more parameters, better capacity. Cons: the expert memory still has to live somewhere (so serving needs more VRAM than a dense equivalent), load-balancing the router is hard, and fine-tuning the router during alignment is its own research area.
 
 ### Knob 6: Pre-norm stays
@@ -253,6 +241,19 @@ Then plug in a config for any model you have locally, read the summary, and deci
 This lesson produces `outputs/skill-open-model-picker.md`. Given a deployment target (GPU type, VRAM, context length, latency budget) and a task profile (chat, code, reasoning, long-context), it recommends an open model, a quantization scheme from [Quantization: Making Models Fit](#/study/ai/scratch-10-11-quantization), and an inference stack from [Inference Optimization](#/study/ai/scratch-10-12-inference-optimization), with explicit reasoning about the six architectural knobs.
 
 Source: [AI Engineering from Scratch, phase 10, 14-open-models-architecture-walkthroughs](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/14-open-models-architecture-walkthroughs), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
+
+```recall
+Q: Why can RoPE models stretch past their training context when GPT-2's learned positions cannot?
+A: GPT-2's learned positions are a 1024-slot table, so position 1025 is off the end. RoPE rotates Q and K by a deterministic function of position, so there is nothing to run out of, and with NTK or YaRN scaling an 8k-trained model can reach 128k with modest accuracy loss.
+Q: How do MHA, GQA, MQA and MLA trade KV cache size against accuracy?
+A: MHA gives every head its own K and V, with the full cache and the best accuracy. MQA shares one K/V across all heads, cutting the cache by num_heads at a small accuracy cost; GQA shares one K/V per group and stays near MHA; MLA compresses K/V into a low-rank latent for an even smaller cache at near-MHA accuracy.
+Q: Llama 3 8B at 128k context in BF16 needs about 17.2 GB of KV cache. Why does that matter more than the weights?
+A: The 8B weights are 16 GB in BF16, so one 128k sequence's KV cache is larger than the model itself. That memory pressure is what drives GQA, MLA and KV cache quantization.
+Q: Mixtral 8x7B has 47B parameters but runs like a 13B model. What is the catch?
+A: The router activates only the top-2 of 8 experts per token, so per-token compute tracks active parameters. All expert weights still have to sit in memory, so serving needs more VRAM than a dense model of equal compute, and router load-balancing is hard.
+Q: On a hybrid sliding-window model, why is the ratio of full to sliding layers the first number to read?
+A: Sliding layers cache only the last W tokens while full layers cache the whole sequence, so full layers carry nearly all the cost at long context. Spark-X2.5 4B's 3:1 ratio with W = 512 needs about 38.7 GB at 1M tokens instead of 154.6 GB if every layer were full.
+```
 
 ===DEEPER===
 ## Exercises

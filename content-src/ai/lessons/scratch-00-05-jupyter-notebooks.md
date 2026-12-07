@@ -24,27 +24,19 @@ But notebooks have real traps. People use them for everything, including things 
 ## The Concept
 
 A notebook is a list of cells. Each cell is either code or text.
-```flow
-dir: TB
-A: **Markdown Cell** # My Experiment Tes... | step
-B: **Code Cell** ► Run model.fit(X, y, l... | step
-C: **Code Cell** ► Run plt.plot(losses)... | step
-A -> B
-B -> C
-```
+
+1. **Markdown Cell:** My Experiment. Testing learning rate 0.01
+2. **Code Cell:** Run model.fit(X, y, lr=0.01). Output: loss = 0.342
+3. **Code Cell:** Run plt.plot(losses). Output: inline plot
+
 The kernel is a Python process running in the background. When you run a cell, it sends the code to the kernel, which executes it and sends back the result. All cells share the same kernel, so variables persist between cells.
-```flow
-dir: LR
-A: Notebook UI | step
-B: Kernel Python process | step
-C: Keeps variables in memory | store
-D: Runs cells in whatever order you click | step
-E: Dies when you restart it | step
-A -> B
-B -> C
-B -> D
-B -> E
-```
+
+1. **Notebook UI.** Connects to the kernel.
+2. **Kernel (Python process).** It:
+    - keeps variables in memory
+    - runs cells in whatever order you click
+    - dies when you restart it
+
 That "whatever order you click" part is both the superpower and the foot-gun.
 
 ## Build It

@@ -115,6 +115,19 @@ This lesson produces `outputs/skill-clip-zero-shot.md`. Given a set of images (v
 
 Source: [AI Engineering from Scratch, phase 12, 02-clip-contrastive-pretraining](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/02-clip-contrastive-pretraining), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a bigger batch give CLIP's InfoNCE loss a stronger training signal?
+A: In InfoNCE every other item in the batch is a negative for each image and each caption. More batch items means more negatives to separate from the positive, which is why CLIP trained at batch 32k.
+Q: Why does SigLIP's sigmoid loss scale to large batches more cheaply than CLIP's softmax loss in distributed training?
+A: Softmax needs the whole similarity matrix in sync, so every embedding must be all-gathered to every replica first. Sigmoid loss treats each pair as an independent binary "matching or not" decision, so each GPU computes its local block and sums, with no all-gather.
+Q: What changes when you lower the temperature tau, and how does CLIP stop it from going wrong?
+A: Low tau makes the softmax sharp, which acts like hard negative mining, while high tau is soft and lets all samples contribute. CLIP learns log(1/tau) and clips it to prevent collapse to a near-zero tau.
+Q: How does CLIP classify an image into classes it was never trained on, and what lever improves it without training?
+A: It wraps each class name in a template like "a photo of a {class}", embeds the templates and the image, and takes the argmax of cosine similarity. The prompt template is the lever: averaging 80 templates per class added 3 ImageNet points in the original paper.
+Q: When would you use zero-shot, a linear probe, or full finetuning on CLIP features?
+A: Zero-shot is the baseline with no training on the target classes. A linear probe on frozen features beats it on in-domain tasks, and full finetuning beats the linear probe in-domain but can hurt zero-shot transfer.
+```
+
 ===DEEPER===
 ## Exercises
 

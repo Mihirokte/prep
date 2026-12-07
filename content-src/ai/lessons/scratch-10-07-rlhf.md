@@ -40,21 +40,15 @@ RLHF is not a single training run. It's a pipeline of three sequential stages, e
 **Stage 2: Reward Model.** Collect human preference data: show annotators two responses to the same prompt and ask "which is better?" Train a model to predict these preferences. The reward model takes (prompt, response) as input and outputs a scalar score.
 
 **Stage 3: PPO.** Use the reward model to generate a training signal for the language model. The language model generates responses, the reward model scores them, and PPO updates the language model to produce higher-scoring responses. A KL divergence penalty prevents the language model from straying too far from the SFT checkpoint.
-```flow
-dir: TB
-B: Base Model | model
-S: SFT Model | model
-D: Instruction Data (27K examples) | step
-H: Human Annotators | actor
-P: P | step
-R: Reward Model R(prompt, response) → score | model
-RESP: RESP | step
-B -> S
-D -> S
-H -> P
-P -> R
-RESP -> R
-```
+
+1. **Base Model.** Goes into the SFT model.
+2. **Instruction Data (27K examples).** Also goes into the SFT model.
+3. **SFT Model.**
+4. **Human Annotators.** Feed the preference pairs.
+5. **Preference Pairs (prompt, winner, loser).** Goes into the reward model.
+6. **Response.** Also goes into the reward model.
+7. **Reward Model** R(prompt, response) -> score.
+
 ### The Reward Model
 
 The reward model is a language model repurposed as a scorer. Take the SFT model, replace the language modeling head (which outputs a distribution over vocabulary) with a scalar head (which outputs a single number). The architecture is identical up to the final layer.
@@ -92,21 +86,14 @@ Why the KL penalty? Without it, the model finds degenerate solutions. The reward
 The KL penalty says: you can improve, but you can't become a completely different model. Stay close to the SFT version, which was already reasonable. Wander too far and the KL cost dominates the reward.
 
 **InstructGPT numbers:** PPO training used lr=1.5e-5, KL coefficient $\beta=0.02$, 256K episodes (prompt-response pairs), and 4 PPO epochs per batch. The entire RLHF pipeline took several days on a cluster of GPUs.
-```flow
-dir: LR
-PROMPT: Sample prompt from dataset | step
-GEN: Policy generates response | step
-SCORE: Reward model scores response | model
-KL: Compute KL divergence vs reference model | model
-OBJ: Objective: reward - beta * KL | step
-UPDATE: PPO gradient update (clipped surrogat... | step
-PROMPT -> GEN
-GEN -> SCORE
-GEN -> KL
-SCORE -> OBJ
-KL -> OBJ
-OBJ -> UPDATE
-```
+
+1. **Sample prompt from dataset.**
+2. **Policy generates response.** The response goes to both the reward model and the KL step.
+3. **Reward model scores response.**
+4. **Compute KL divergence vs reference model.**
+5. **Objective:** reward - beta * KL, from the score and the KL.
+6. **PPO gradient update** (clipped surrogate loss).
+
 ### The PPO Objective in Detail
 
 PPO uses a "clipped surrogate objective" to prevent excessively large updates. The ratio between the new policy and old policy probabilities is clipped to the range $[1 - \epsilon, 1 + \epsilon]$, where $\epsilon$ is typically 0.2.

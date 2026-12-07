@@ -6,19 +6,11 @@ minutes: 4
 ---
 A feature flag is a runtime switch that decides whether a piece of behaviour is active — without a redeploy. Its deepest value is **separating deployment from release**: you can ship code to production with the feature turned off, then turn it on for users when you (or product) choose. Deploy becomes a low-risk technical event; release becomes a business decision.
 
-```flow
-dir: LR
-deploy: Deploy code, flag off | step
-prod: In production, dark | store
-flag: Feature flag | gate
-on: Release to users | step
-kill: Flip off, kill switch | gate
-deploy -> prod : ship
-prod -> flag : evaluated at runtime
-flag -> on : turn on, 1% to 100%
-on -> kill : misbehaves
-kill -> prod : feature dark again
-```
+1. **Deploy code, flag off.** Ship it.
+2. **In production, dark.** The flag is evaluated at runtime.
+3. **Feature flag.** Turn it on, 1% to 100%, to release to users.
+4. **Release to users.** If the feature misbehaves, flip the kill switch.
+5. **Flip off, kill switch.** The feature is dark again in production (back to step 2).
 
 What that unlocks:
 
@@ -30,8 +22,8 @@ The discipline flags demand: they are **temporary debt**. Every flag is a branch
 
 ```check
 Q: Engineering finishes building an experimental checkout flow, but product managers want to test it with 5% of users first and retain the ability to shut it off in seconds without redeploying. How should this be implemented?
-* Deploy the code to production with the feature flag set to off, and enable it selectively for a small percentage of users at runtime
-- Keep the feature code on a long-lived branch and merge only after the marketing team gives the launch date
+* Deploy with the flag off, then enable it for a small percentage at runtime
+- Keep the feature on a long-lived branch and merge once marketing sets the launch date
 - Deploy the code directly to production and initiate an emergency container rollback if customers encounter bugs
 - Hardcode the new payment gateway in the codebase and rely on scheduled redeployments to activate it
 Why: Feature flags decouple deployment from release, enabling runtime progressive rollouts and providing an instant kill switch without redeploying. Relying on an emergency container rollback is tempting for safety, but rollbacks require redeployments and are slower and riskier under pressure.

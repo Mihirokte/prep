@@ -13,20 +13,10 @@ Both are agentic systems. The difference is who owns the control flow.
 - A workflow orchestrates LLMs and tools through predefined code paths. You write the control flow; the model fills in steps you laid out.
 - An agent lets the model dynamically direct its own process and tool use, deciding the next step from what it observes. By late 2025 Anthropic's working shorthand compressed to an LLM autonomously using tools in a loop.
 
-```flow
-dir: TB
-task: Task | actor
-q: Who picks next step? | gate
-wf: Workflow | step
-ag: Agent | model
-code: You wrote the path | step
-loop: Model decides, loops on tools | step
-task -> q : incoming
-q -> wf : code decides
-q -> ag : model decides
-wf -> code : predictable
-ag -> loop : flexible
-```
+For an incoming task, ask who picks the next step:
+
+1. **Code decides -> Workflow.** You wrote the path, so it is predictable.
+2. **Model decides -> Agent.** The model decides and loops on tools, so it is flexible.
 
 The test is a single question: is the sequence of steps fixed and knowable at build time, or must it be decided at runtime from what the model sees? Fixed means workflow. Decided at runtime means agent.
 

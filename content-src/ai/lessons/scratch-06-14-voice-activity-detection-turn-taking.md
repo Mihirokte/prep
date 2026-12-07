@@ -138,6 +138,19 @@ Save as `outputs/skill-vad-tuner.md`. Pick VAD model, threshold, hangover, pre-r
 
 Source: [AI Engineering from Scratch, phase 6, 14-voice-activity-detection-turn-taking](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/14-voice-activity-detection-turn-taking), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What happens if you shorten or lengthen the silence hangover outside 500-800 ms?
+A: Too short and the agent interrupts users mid-sentence; too long and it feels sluggish. The hangover is how long you wait after VAD returns to 0 before declaring end-of-turn.
+Q: What does lowering the Silero threshold from 0.5 to 0.3 trade?
+A: You get fewer first-word clips but more false positives.
+Q: Why do you need a semantic turn detector on top of VAD plus hangover?
+A: Silence alone cannot tell "pause mid-sentence" from "done talking", and phrases like "Hmm, let me think..." contain long pauses. A semantic endpoint model uses intonation and recent words, so users are not cut off mid-thought.
+Q: How does the flush trick cut transcript latency, and when can you not use it?
+A: When VAD fires end-of-speech you send a flush that forces the STT to output immediately, so a 500 ms look-ahead buffer finishes in about 125 ms at 4x realtime. The STT must support flush; block-based Whisper streaming does not.
+Q: Why does energy-only VAD have no place in production?
+A: An energy threshold filters obvious silence but fires on any noise above it, such as traffic, keyboards or crowd babble. Silero is about 1M parameters, runs in about 1 ms per chunk, and scores 87.7% TPR at 5% FPR versus 50% for WebRTC VAD.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -23,19 +23,19 @@ That mental model is sound regardless of which post you read, and it is what let
 
 An LLM gateway (or router) is a proxy that sits between your application and the model providers, exposing one endpoint that routes to many models. It becomes worth adding the moment you call more than one provider or want to swap providers without rewriting call sites.
 
-```flow
-dir: LR
-app: Application | actor
-gw: LLM gateway | gate
-pa: Provider A | model
-pb: Provider B | model
-cache: Cache | store
-log: Cost and logs | store
-app -> gw : one endpoint
-gw -> pa : route or fallback
-gw --> pb : fallback
-gw -> cache : read and write
-gw -> log : usage
+```mermaid
+sequenceDiagram
+    participant App as Application
+    participant GW as LLM gateway
+    participant C as Cache
+    participant PA as Provider A
+    participant PB as Provider B
+    participant Lg as Cost and logs
+    App->>GW: one endpoint
+    GW->>C: read and write
+    GW->>PA: route or fallback
+    GW-->>PB: fallback
+    GW->>Lg: usage
 ```
 
 What a gateway buys you: routing (pick a model per request), fallback (retry another provider when one fails or is down), caching (reuse repeated calls), budgets (per-key and per-tenant spend limits), and centralised logs (one place for cost and latency across providers). The named options recur consistently: LiteLLM (open-source, self-hosted, no per-token markup) for teams willing to operate it, OpenRouter (managed, zero-setup, many models), Portkey (managed, enterprise governance). All fast-moving, verify current capabilities.

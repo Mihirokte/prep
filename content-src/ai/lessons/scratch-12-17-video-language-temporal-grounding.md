@@ -120,6 +120,19 @@ This lesson produces `outputs/skill-video-vlm-frame-planner.md`. Given a video t
 
 Source: [AI Engineering from Scratch, phase 12, 17-video-language-temporal-grounding](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/17-video-language-temporal-grounding), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What does each of the three video token-reduction strategies give up?
+A: Subsampling frames loses temporal detail, and pooling each frame's patches loses spatial detail. A Q-former that turns a clip into 64 tokens loses a little of both but saves the most tokens.
+Q: What can time-aligned M-RoPE answer that Video-LLaMA could not, and why?
+A: It can answer "at what second does the cat jump?" with "at 4.2 seconds", where Video-LLaMA could only say "early in the clip". Each visual token rotates by its absolute timestamp rather than a frame index or per-clip position.
+Q: Why does time-aligned M-RoPE pair well with dynamic FPS sampling?
+A: Positions follow real timestamps, so uneven spacing, such as 2 FPS in one segment and 4 FPS in another, is handled natively. A frame-index encoding would make unevenly spaced frames look evenly spaced.
+Q: A 5-minute clip at 1 FPS and 576 tokens per frame will not fit a 128k context. What do you change?
+A: That is 172,800 tokens, so drop the frame rate or pool tokens per frame. A 3x3 bilinear pool gives 64 tokens per frame and about 19,200 tokens for the clip, the sweet spot for most tasks.
+Q: Why prefer structured JSON grounding output over free text?
+A: Free text like "around the 4-second mark" is easy to read but imprecise. JSON such as {"event": "jump", "start": 4.1, "end": 4.3} gives exact times and parses directly, and Qwen2.5-VL trains on it.
+```
+
 ===DEEPER===
 ## Exercises
 

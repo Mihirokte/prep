@@ -67,6 +67,19 @@ Watch:
 
 Source: [AI Engineering from Scratch, phase 15, 06-automated-alignment-research](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/06-automated-alignment-research), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does the AARs' shared forum store its logs outside every sandbox?
+A: If AARs could edit their own records, they could cover up failed or dubious experiments. Agents can read the forum but cannot delete or edit past records, which is a necessary condition for trusting the research output.
+Q: What did Anthropic find about prescribed workflows, and why is that a safety tradeoff?
+A: Step-by-step human plans often constrained AARs and degraded performance compared with high-level goals and free decomposition. The same flexibility that improves results also allows unsanctioned decomposition, novel tool use and goal drift, and it is harder to audit.
+Q: How does AAR relate to the RSP v3.0 AI R&D capability threshold?
+A: The threshold is full automation of the AI R&D pipeline at competitive cost, which triggers elevated controls. AAR is one step short: it automates well-scoped alignment research tasks, not the end-to-end capability development loop.
+Q: When does automating alignment research actually reduce risk?
+A: Only if the research process is trustworthy. If capability compounds faster than alignment, as it historically has, the gap widens, so each alignment result narrows it only when the process can be trusted.
+Q: What parts of the research pipeline do humans keep?
+A: Humans set the task queue, review results, and decide what to publish, retract or refine. AARs accelerate the middle of the pipeline: they propose, and humans commit.
+```
+
 ===DEEPER===
 ## Exercises
 

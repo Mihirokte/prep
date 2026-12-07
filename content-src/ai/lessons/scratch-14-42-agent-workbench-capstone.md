@@ -23,22 +23,15 @@ A workbench that lives in a Google Doc, a chat history, and three half-remembere
 You will end this lesson with `outputs/agent-workbench-pack/` shipped on disk and a `bin/install.sh` that drops it into any target repo.
 
 ## The Concept
-```flow
-dir: TB
-Pack: agent-workbench-pack/ | step
-Docs: AGENTS.md + docs/ | step
-Schemas: schemas/ | step
-Scripts: scripts/ | step
-Bin: bin/install.sh | step
-Repo: target repo | step
-Surfaces: all seven workbench surfaces wired | step
-Pack -> Docs
-Pack -> Schemas
-Pack -> Scripts
-Pack -> Bin
-Bin -> Repo
-Repo -> Surfaces
-```
+
+1. **`agent-workbench-pack/`.** Holds the four items below.
+2. **`AGENTS.md` + `docs/`.**
+3. **`schemas/`.**
+4. **`scripts/`.**
+5. **`bin/install.sh`.** Installs into the target repo.
+6. **Target repo.** Ends up with step 7.
+7. **All seven workbench surfaces wired.**
+
 ### The pack layout
 ```
 outputs/agent-workbench-pack/

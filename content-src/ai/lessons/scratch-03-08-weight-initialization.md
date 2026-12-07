@@ -90,61 +90,30 @@ x = x + \text{sublayer}(x)
 Each addition increases variance. With $N$ residual layers, variance grows proportionally to $N$. GPT-2 scales the weights of residual layers by $1/\sqrt{2N}$, where $N$ is the number of layers. This keeps the accumulated signal magnitude stable.
 
 Llama 3 (405B parameters, 126 layers) uses a similar scheme. Without this scaling, the residual stream would grow unbounded through 126 layers of attention and feedforward blocks.
-```flow
-dir: TB
-Z1: Layer 1 All weights = 0 | step
-Z2: Layer 2 All neurons identical | step
-Z3: Layer 3 Still identical | step
-ZR: Result: 1 effective neuron regardless... | step
-X1: Layer 1 Var = 2/(fan_in+fan_out) | step
-X2: Layer 2 Signal stable | step
-X3: Layer 50 Signal stable | step
-XR: Result: Trains with sigmoid/tanh | step
-K1: Layer 1 Var = 2/fan_in | step
-K2: Layer 2 Signal stable | step
-K3: Layer 50 Signal stable | step
-KR: Result: Trains with ReLU/GELU | step
-Z1 -> Z2
-Z2 -> Z3
-Z3 -> ZR
-X1 -> X2
-X2 -> X3
-X3 -> XR
-K1 -> K2
-K2 -> K3
-K3 -> KR
-```
+
+| Init | Layer 1 | Layer 2 | Deeper layer | Result |
+|---|---|---|---|---|
+| Zero | All weights = 0 | All neurons identical | Layer 3: still identical | 1 effective neuron regardless of width |
+| Xavier | Var = 2/(fan_in+fan_out) | Signal stable | Layer 50: signal stable | Trains with sigmoid/tanh |
+| Kaiming | Var = 2/fan_in | Signal stable | Layer 50: signal stable | Trains with ReLU/GELU |
+
 ### Activation Magnitude Through 50 Layers
-```flow
-dir: LR
-L1: Layer 1 | step
-L10: Layer 10 | step
-L25: Layer 25 | step
-L50: Layer 50 | step
-L1 -> L10
-L10 -> L25
-L25 -> L50
-```
+
+1. **Layer 1.**
+2. **Layer 10.**
+3. **Layer 25.**
+4. **Layer 50.**
+
 ### Choosing the Right Init
-```flow
-dir: TB
-Start: What activation? | step
-Act: Activation type? | gate
-Xavier: Xavier/Glorot Var = 2/(fan_in + fan_out) | step
-Kaiming: Kaiming/He Var = 2/fan_in | step
-Kaiming2: Kaiming/He (same as ReLU) | step
-GPT: Scale by 1/sqrt(2N) N = num layers | step
-Check: Verify: activation magnitudes stay be... | step
-Start -> Act
-Act -> Xavier : Sigmoid / Tanh
-Act -> Kaiming : ReLU / Leaky ReLU
-Act -> Kaiming2 : GELU / Swish
-Act -> GPT : Transformer residual
-Xavier -> Check
-Kaiming -> Check
-Kaiming2 -> Check
-GPT -> Check
-```
+
+Start from the question: what activation?
+
+| Activation type | Init | Then |
+|---|---|---|
+| Sigmoid / Tanh | Xavier/Glorot, Var = 2/(fan_in + fan_out) | Verify: activation magnitudes stay between 0.5 and 2.0 through all layers |
+| ReLU / Leaky ReLU | Kaiming/He, Var = 2/fan_in | Verify: activation magnitudes stay between 0.5 and 2.0 through all layers |
+| GELU / Swish | Kaiming/He (same as ReLU) | Verify: activation magnitudes stay between 0.5 and 2.0 through all layers |
+| Transformer residual | Scale by 1/sqrt(2N), N = num layers | Verify: activation magnitudes stay between 0.5 and 2.0 through all layers |
 
 ## Build It
 

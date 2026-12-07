@@ -31,10 +31,10 @@ sequenceDiagram
 
 ```check
 Q: A product page service experiences thread exhaustion and crashes because an external recommendation service becomes sluggish during a flash sale. Which pattern configuration best solves this problem?
-* Wrap the recommendations client with a circuit breaker configured to trip open on high latency and return popular items from local cache as a fallback.
+* Wrap the recommendations client in a circuit breaker that trips on high latency and serves cached popular items.
 - Increase HTTP request timeouts and let threads wait longer to ensure recommendation calls eventually succeed.
-- Implement an immediate retry loop that attempts the call up to five times before throwing a 500 error to the user.
-- Configure the recommendation client to fail fast and return an HTTP 500 error immediately to callers whenever an error occurs.
+- Add an immediate retry loop that tries the call five times before returning a 500 error.
+- Make the recommendation client fail fast and return an HTTP 500 to callers on any error.
 Why: Tripping the breaker prevents slow downstream calls from exhausting the caller's thread pool, while pairing it with a cached fallback prevents relocating the outage directly to end users. Increasing timeouts exacerbates thread exhaustion by holding worker threads even longer. Retrying immediately against an overloaded dependency worsens latency and can cause cascading failures, and failing fast without a fallback still breaks the calling service's user experience.
 ```
 
@@ -63,7 +63,7 @@ sequenceDiagram
     B-->>C: fail fast instantly
     Note over B: cooldown 30s elapses -> HALF-OPEN
     C->>B: limited trial calls
-    Note over B: trials succeed -> CLOSED; any fail -> OPEN
+    Note over B: trials succeed -> CLOSED, any fail -> OPEN
 ```
 
 - **Closed:** calls pass through; the breaker counts failures over a *rolling window* — the key config is a **failure-rate threshold over a minimum call volume** (e.g. resilience4j default: open when ≥50% of the last ≥20 calls fail — the volume floor stops one bad call in a quiet period from tripping it).

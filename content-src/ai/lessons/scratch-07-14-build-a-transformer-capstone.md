@@ -141,6 +141,19 @@ See `outputs/skill-transformer-review.md`. The skill reviews a transformer-from-
 
 Source: [AI Engineering from Scratch, phase 7, 14-build-a-transformer-capstone](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/14-build-a-transformer-capstone), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What loss trajectory tells you the capstone run is healthy?
+A: Training loss starts near 4.2, the loss of a random model, and converges to about 1.5 in about 6 minutes for the 4-layer, 4-head, d_model=128 model on the 65-character vocabulary.
+Q: How do you tell whether the capstone model is overfitting?
+A: Compare validation loss on the held-out final 10% of text to training loss. At this size and budget, val loss tracks training loss closely, so there is no overfitting.
+Q: The capstone generates without a KV cache. What is the cost, and what does adding one change?
+A: Each generation step recomputes attention over the full prefix, which is slower but simpler. Adding a KV cache should improve generation wall-clock by 5-20x on a laptop.
+Q: If you swap the char tokenizer for BPE, what else has to change?
+A: Vocab size jumps from 65 to about 50,000, so model capacity needs to scale up to compensate.
+Q: What do gradient clipping and tied embeddings each contribute to the training setup?
+A: Clipping caps the global gradient norm at 1.0 to prevent training blowups. Tied embeddings make the LM head the transpose of the token embedding matrix, which saves parameters and improves quality.
+```
+
 ===DEEPER===
 ## Exercises
 

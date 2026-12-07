@@ -30,24 +30,16 @@ Each layer has classical and modern approaches, and the gap between "I want text
 ## The Concept
 
 ### The classical pipeline
-```flow
-dir: LR
-IMG: Image | step
-DET: Text detection (DB, EAST, CRAFT) | store
-BOX: Word/line bounding boxes | step
-CROP: Crop each region | step
-REC: Recognition (CRNN + CTC) | step
-TXT: Text strings | step
-LAY: Layout ordering | step
-OUT: Reading-order text | step
-IMG -> DET
-DET -> BOX
-BOX -> CROP
-CROP -> REC
-REC -> TXT
-TXT -> LAY
-LAY -> OUT
-```
+
+1. Image
+2. Text detection (DB, EAST, CRAFT)
+3. Word/line bounding boxes
+4. Crop each region
+5. Recognition (CRNN + CTC)
+6. Text strings
+7. Layout ordering
+8. Reading-order text
+
 - **Text detection** produces per-line or per-word quadrilaterals.
 - **Recognition** crops each region to a fixed height, runs a CNN + BiLSTM + CTC to produce a character sequence.
 - **Layout** rebuilds reading order (top-to-bottom, left-to-right for Latin; different for Arabic, Japanese).

@@ -27,21 +27,12 @@ Every one of these is paper-backed, and naming them is the fastest way to show y
 | Provenance | rates the same content differently by claimed source | blind the source before judging |
 | Fragility | flips verdict on repeated runs of the same case | measure variance, average over runs |
 
-```flow
-dir: LR
-cand: Candidate pair | step
-blind: Blind and shuffle | gate
-judge: LLM judge | model
-agg: Average both orders | step
-human: Human sample | actor
-check: Agreement check | gate
-cand -> blind : two outputs
-blind -> judge : order randomized
-judge -> agg : two verdicts
-agg -> check : judge score
-human -> check : labels
-check -> judge : trust only if agreement holds
-```
+1. **Candidate pair.** The two outputs go to the blind step.
+2. **Blind and shuffle.** The pair goes to the judge with the order randomized.
+3. **LLM judge.** Returns two verdicts, one per order.
+4. **Average both orders.** The average is the judge score, sent to the agreement check.
+5. **Human sample.** Human labels also go to the agreement check.
+6. **Agreement check.** Compares judge score and labels: trust the judge only if agreement holds.
 
 ## Calibration against human labels
 

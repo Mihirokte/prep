@@ -10,17 +10,17 @@ Users do not experience average latency, they experience the first token and the
 
 Time-to-first-token (TTFT) is how long until the first output token appears. It is dominated by prefill: reading and encoding every input token before decode starts, plus any upstream work (retrieval, routing, network). Per-token latency, often reported as inter-token latency or its inverse tokens-per-second, is how fast tokens come after the first, and it is set by decode, which generates one token at a time and is memory-bandwidth bound.
 
-```flow
-dir: LR
-user: User | actor
-retr: Retrieval | store
-prefill: Prefill | model
-decode: Decode loop | model
-user -> retr : query
-retr -> prefill : context
-prefill -> decode : first token
-decode -> decode : next token
-decode -> user : stream
+```mermaid
+sequenceDiagram
+    participant U as User
+    participant R as Retrieval
+    participant P as Prefill
+    participant D as Decode loop
+    U->>R: query
+    R->>P: context
+    P->>D: first token
+    D->>D: next token
+    D->>U: stream
 ```
 
 Total latency is roughly: upstream work + prefill (scales with input length) + output length x per-token latency. Long input hurts TTFT; long output hurts total time through the per-token term.

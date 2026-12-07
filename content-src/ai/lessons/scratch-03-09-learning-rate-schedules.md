@@ -109,29 +109,17 @@ graph LR
         WC1["0"] --> WC2["lr_max"] --> WC3["cosine"] --> WC4["lr_min"]
     end
 ```
-### Decision Flowchart
-```flow
-dir: TB
-Start: Choosing a LR schedule | step
-Know: Know total training steps? | gate
-Budget: Compute budget? | gate
-Constant: Use constant LR with manual decay | step
-WarmCos: Warmup + Cosine Decay (Llama/GPT defa... | model
-OneCycle: 1cycle Policy (fastest convergence) | step
-Cosine: Cosine Annealing (safe default) | step
-Warmup: Warmup = 1-5% of steps | step
-FindLR: Find lr_max with LR range test | step
-MinLR: Set lr_min = lr_max / 10 | step
-Start -> Know
-Know -> Budget : Yes
-Know -> Constant : No
-Budget -> WarmCos : Large (days/weeks)
-Budget -> OneCycle : Small (hours)
-Budget -> Cosine : Moderate
-WarmCos -> Warmup
-OneCycle -> FindLR
-Cosine -> MinLR
-```
+### Decision Table
+
+Choosing a LR schedule:
+
+| Know total training steps? | Compute budget? | Schedule | Then |
+|---|---|---|---|
+| No | - | Use constant LR with manual decay | - |
+| Yes | Large (days/weeks) | Warmup + Cosine Decay (Llama/GPT default) | Warmup = 1-5% of steps |
+| Yes | Small (hours) | 1cycle Policy (fastest convergence) | Find lr_max with LR range test |
+| Yes | Moderate | Cosine Annealing (safe default) | Set lr_min = lr_max / 10 |
+
 ### Real Numbers from Published Models
 ```text
 graph TD

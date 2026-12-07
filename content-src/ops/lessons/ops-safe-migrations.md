@@ -10,20 +10,20 @@ A migration moves traffic, state, or responsibility while the old and new system
 
 List what must remain equivalent: API results, side effects, ordering, latency, security policy, audit records, and downstream events. Convert each claim into a measurable comparator. If parity cannot be observed, cutover is a guess.
 
-```flow
-dir: LR
-client: Client traffic | actor
-router: Traffic router | gate
-old: Old service | step
-new: New service | step
-compare: Shadow comparator | gate
-metrics: Migration dashboard | store
-client -> router
-router -> old : primary
-router --> new : shadow
-old -> compare : result
-new -> compare : result
-compare -> metrics : differences
+```mermaid
+sequenceDiagram
+    participant C as Client traffic
+    participant R as Traffic router
+    participant O as Old service
+    participant N as New service
+    participant SC as Shadow comparator
+    participant M as Migration dashboard
+    C->>R: client traffic
+    R->>O: primary
+    R-->>N: shadow
+    O->>SC: result
+    N->>SC: result
+    SC->>M: differences
 ```
 
 Shadow traffic is useful for read paths but must not duplicate writes. For writes, use a controlled dual-write, change-data-capture stream, or backfill plus incremental catch-up. Define one source of truth during every phase.
@@ -41,14 +41,12 @@ Why: Shadowing is intended for read paths to compare behavior without risk, whil
 
 Prepare capacity and dashboards before traffic. Start with internal or low-risk tenants, then increase exposure in small stages. Hold each stage long enough to cover ordinary and delayed workflows. Abort automatically when error, latency, data-difference, backlog, or downstream health crosses a declared threshold.
 
-```steps
-Inventory | Map callers data stores events and operational ownership
-Prepare | Add compatibility capacity dashboards and rollback tooling
-Shadow | Compare behavior without changing authoritative writes
-Canary | Move a small named cohort and hold for delayed effects
-Ramp | Increase traffic under automated guardrails
-Finalize | Transfer ownership then retire old dependencies deliberately
-```
+1. **Inventory.** Map callers data stores events and operational ownership.
+2. **Prepare.** Add compatibility capacity dashboards and rollback tooling.
+3. **Shadow.** Compare behavior without changing authoritative writes.
+4. **Canary.** Move a small named cohort and hold for delayed effects.
+5. **Ramp.** Increase traffic under automated guardrails.
+6. **Finalize.** Transfer ownership then retire old dependencies deliberately.
 
 ## Treat data separately
 

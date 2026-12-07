@@ -25,14 +25,11 @@ You need debugging tools that catch these silent failures before they waste your
 ## The Concept
 
 AI debugging operates at three levels:
-```flow
-dir: TB
-L3: 3. Training Dynamics Loss curves, gra... | step
-L2: 2. Tensor Operations Shapes, dtypes,... | step
-L1: 1. Standard Python Breakpoints, loggi... | store
-L3 -> L2
-L2 -> L1
-```
+
+1. **Standard Python.** Breakpoints, logging, profiling, memory (the bottom level)
+2. **Tensor Operations.** Shapes, dtypes, devices, NaN/Inf values (sits on level 1)
+3. **Training Dynamics.** Loss curves, gradient norms, activations (the top level, sits on level 2)
+
 Most people jump straight to level 3 (staring at TensorBoard). But 80% of AI bugs live at levels 1 and 2.
 
 ## Build It

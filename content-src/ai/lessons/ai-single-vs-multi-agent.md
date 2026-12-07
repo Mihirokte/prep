@@ -12,21 +12,21 @@ Anthropic's Research feature uses a lead agent that spawns parallel subagents, e
 
 That framing is the whole lesson. The multi-agent win comes largely from spending more compute in parallel, not from emergent coordination. So the system wins when the task is breadth-first and parallelisable, and loses when it is narrow, latency-sensitive, cost-constrained, or has tightly interdependent subtasks.
 
-```flow
-dir: TB
-lead: Lead agent | model
-a: Subagent A | model
-b: Subagent B | model
-c: Subagent C | model
-syn: Synthesize | model
-out: Answer | step
-lead -> a : bounded subtask, own context
-lead -> b : bounded subtask, own context
-lead -> c : bounded subtask, own context
-a -> syn : 1-2k token summary
-b -> syn : 1-2k token summary
-c -> syn : 1-2k token summary
-syn -> out : combined
+```mermaid
+sequenceDiagram
+    participant L as Lead agent
+    participant SA as Subagent A
+    participant SB as Subagent B
+    participant SC as Subagent C
+    participant S as Synthesize
+    participant O as Answer
+    L->>SA: bounded subtask, own context
+    L->>SB: bounded subtask, own context
+    L->>SC: bounded subtask, own context
+    SA->>S: 1-2k token summary
+    SB->>S: 1-2k token summary
+    SC->>S: 1-2k token summary
+    S->>O: combined
 ```
 
 The subagent transcripts never enter the lead's context; only the summaries do. That isolation is the real mechanism, more on it below.

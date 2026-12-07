@@ -38,18 +38,13 @@ A strong plan makes five commitments for each work item:
 ## Plan the Contract Before Its Implementations
 
 When multiple surfaces depend on the same behavior, define the behavior first. Tests, implementation, documentation, and integration can then share one contract instead of inventing four versions.
-```flow
-dir: LR
-C: Contract | step
-I: Implementation | step
-D: Documentation | step
-G: Integration gate | step
-C -> I
-C -> D
-I -> G
-D -> G
-```
-The graph exposes safe concurrency. Implementation and documentation can proceed together after the contract is fixed. Integration waits for both.
+
+1. **Contract.** Feeds both implementation and documentation.
+2. **Implementation.** Goes to the integration gate.
+3. **Documentation.** Goes to the integration gate.
+4. **Integration gate.** Takes both.
+
+This order exposes safe concurrency. Implementation and documentation can proceed together after the contract is fixed. Integration waits for both.
 
 ## Evidence Changes the Plan
 

@@ -34,20 +34,10 @@ Every LLM inference request has two distinct phases.
 **Prefill** processes the entire input prompt. All tokens are known, so attention can be computed in parallel across the full sequence. This is a large matrix multiplication -- GPU cores stay busy. The bottleneck is compute: how many FLOPS your hardware can deliver per second. An A100 does 312 TFLOPS (BF16). Prefill for a 4,096-token prompt on a 70B model takes ~400ms on a single A100.
 
 **Decode** generates output tokens one at a time. Each new token attends to all previous tokens, but only one token is produced per forward pass. The weight matrices are the same size as during prefill, but you are multiplying them by a single vector instead of a matrix. The GPU cores finish in microseconds, then wait for the next batch of weights to arrive from memory. The bottleneck is memory bandwidth: how fast you can stream model weights from HBM to the compute units. An A100 has 2 TB/s bandwidth. A 70B model in FP16 is 140 GB. Reading the full model once takes 70ms -- that is your floor for a single decode step.
-```flow
-dir: LR
-P1: All prompt tokens | step
-P2: Parallel attention | step
-P3: Full matmul utilization | step
-D1: One token at a time | step
-D2: Sequential generation | step
-D3: Waiting on memory reads | store
-P1 -> P2
-P2 -> P3
-D1 -> D2
-D2 -> D3
-P3 -> D1
-```
+
+1. **Prefill.** All prompt tokens -> parallel attention -> full matmul utilization. Then decode starts.
+2. **Decode.** One token at a time -> sequential generation -> waiting on memory reads.
+
 The **ops:byte ratio** (also called arithmetic intensity) captures this tradeoff. It measures how many operations you perform per byte loaded from memory.
 ```
 ops:byte ratio = FLOPs per token / bytes read from memory
@@ -144,20 +134,14 @@ vLLM reports near-zero memory waste (~4% vs ~60-80% in naive allocation) through
 Decode is slow because it is sequential -- you generate one token, feed it back, generate the next. But what if you could guess the next 5 tokens cheaply, then verify them all at once?
 
 Speculative decoding uses a small, fast **draft model** to generate K candidate tokens. The large **target model** then processes all K candidates in a single forward pass (which looks like a prefill -- parallel, compute-bound, efficient). If the target model agrees with the draft model's predictions, you accept all K tokens in the time of one target forward pass. If it disagrees at position j, you accept tokens 1 through j-1 and discard the rest.
-```flow
-dir: LR
-D: Draft model (1B) | model
-C: Candidates: the cat sat on the | step
-T: Target model (70B) | model
-V: Match? | gate
-A: Accept 4 tokens in 75ms vs 280ms sequ... | step
-R: Reject token 5 Resample from target | step
-D -> C : Generate 5 tokens ~5ms
-C -> T
-T -> V : Verify all 5 in one pass ~70ms
-V -> A : 4 of 5 match
-V -> R : Mismatch at pos 5
-```
+
+1. **Draft model (1B).** Generates 5 tokens in ~5ms.
+2. **Candidates: "the cat sat on the".** Passed to the target model.
+3. **Target model (70B).** Verifies all 5 in one pass, ~70ms.
+4. **Match?** If 4 of 5 match, accept. On a mismatch at position 5, reject.
+5. **Accept.** 4 tokens in 75ms vs 280ms sequential.
+6. **Reject token 5.** Resample from the target.
+
 The speedup depends on the **acceptance rate** -- how often the draft model's predictions match the target. For a Llama 3 8B drafting for Llama 3 70B, acceptance rates of 70-85% are typical on natural language. This translates to 2-3x decode speedup.
 
 Three approaches to speculative decoding:

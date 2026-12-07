@@ -119,6 +119,19 @@ This lesson produces `outputs/skill-parallel-call-safety-check.md`. Given a tool
 
 Source: [AI Engineering from Scratch, phase 13, 03-parallel-and-streaming-tool-calls](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/13-tools-and-protocols/03-parallel-and-streaming-tool-calls), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why do parallel tool calls cut wall-clock time, and how does the saving grow with more calls?
+A: All calls go out in one LLM round trip and run concurrently, so executor time is the maximum of the calls instead of the sum. With 400, 600 and 800 ms executors, sequential takes 1800 ms and parallel takes 800 ms, and the savings grow with tool count.
+Q: When should you turn parallel tool calls off?
+A: When tools have ordering dependencies such as create_file then write_file, when one call's output feeds another's input, or when the downstream rate limiter cannot handle the fan-out.
+Q: Why must every tool result echo the call's id?
+A: Parallel calls finish in unpredictable order, so the id is the only way the model can match each result to its call. Gemini 2 matched by name, which broke when two parallel calls used the same tool.
+Q: Streamed arguments for three parallel calls interleave on one stream. How do you reassemble them safely?
+A: Keep one accumulator per call id (or index on OpenAI) and parse JSON only after the provider's end-of-call signal, such as finish_reason "tool_calls" or content_block_stop. Partial JSON like {"city": "Beng is invalid, and brace-counting gives false positives on braces inside strings.
+Q: With streaming, why start executing a call before the other calls finish streaming?
+A: Once one call's arguments are complete it can run, so its executor time overlaps with the rest of the stream instead of waiting for all calls to finalize. OpenAI documents this optimization, though not all SDKs expose it.
+```
+
 ===DEEPER===
 ## Exercises
 

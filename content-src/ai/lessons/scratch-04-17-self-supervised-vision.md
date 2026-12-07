@@ -26,18 +26,13 @@ The conceptual shift is that the pretext task — the thing the model is trained
 ## The Concept
 
 ### Three families
-```flow
-dir: LR
-A: Contrastive SimCLR, MoCo, CLIP | step
-AT: positive pairs (same image, 2 augs) p... | step
-B: Teacher-student DINO, BYOL, iBOT | step
-BT: BT | step
-C: Masked reconstruction MAE, BEiT, SimMIM | step
-CT: CT | step
-A -> AT
-B -> BT
-C -> CT
-```
+
+| Family | Examples | Detail |
+|---|---|---|
+| Contrastive | SimCLR, MoCo, CLIP | positive pairs (same image, 2 augs) pulled together, negatives pushed apart |
+| Teacher-student | DINO, BYOL, iBOT | student predicts teacher's output, teacher is EMA of student |
+| Masked reconstruction | MAE, BEiT, SimMIM | mask 75% of patches, reconstruct pixel or token targets |
+
 ### Contrastive learning (SimCLR)
 
 Take one image, apply two random augmentations, get two views. Feed both through the same encoder plus a projection head. Minimise a loss that says "these two embeddings should be close" and "this embedding should be far from every other image's embeddings in the batch."

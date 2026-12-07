@@ -147,6 +147,19 @@ For CI / regression gates: run FID + CLIP score on a 500-sample subset per PR (~
 
 Source: [AI Engineering from Scratch, phase 8, 14-evaluation-fid-clip-score](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/14-evaluation-fid-clip-score), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: A paper reports a low FID computed on 1,000 samples. Why should you distrust it?
+A: Small N under-estimates the covariance and gives a falsely low FID, so the heuristic is unreliable below 10,000 samples. Reporting low-N FID is a form of gaming.
+Q: Why is FID close to meaningless on faces, art or text images, and what do you use instead?
+A: FID uses Inception-v3 features trained on ImageNet, so domains far from ImageNet produce features that do not reflect quality. Use a domain-specific feature extractor, such as FD with DINOv2 features, or CMMD on CLIP features.
+Q: How can a model score well on CLIP score without really following prompts?
+A: CLIP has weak compositional reasoning, so prompts like "a red cube on a blue sphere" can score well while failing. Adding words like "high quality, 4k, masterpiece" also inflates the score without better image-text binding, and shorter prompts score higher mechanically.
+Q: Why does a production eval report need several metrics plus hand review instead of one number?
+A: Each metric has a failure mode that can be gamed: FID measures sample quality, CLIP score measures adherence, and arena win rate measures overall preference. Only three corroborating metrics plus failure-mode review of sampled outputs amount to a claim.
+Q: Computing FID on 10k images takes hours. How do you make evaluation cheaper?
+A: Treat it as offline inference: static batching at the largest size that fits, which runs 4-6x faster than single requests, and cache the real-set features once as a file. For CI, run FID and CLIP score on a 500-sample subset per PR and the full 10k suite nightly.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -28,15 +28,10 @@ Getting transfer right has three bugs waiting for you: destroying pretrained fea
 ### Feature extraction vs fine-tuning
 
 Two regimes, picked by how much you trust the pretrained features and how much data you have.
-```flow
-dir: TB
-FE1: Pretrained backbone (no gradient) | step
-FE2: New head (trained) | step
-FT1: Pretrained backbone (tiny LR) | step
-FT2: New head (normal LR) | step
-FE1 -> FE2
-FT1 -> FT2
-```
+
+1. **Feature extraction.** Pretrained backbone (no gradient) -> new head (trained).
+2. **Fine-tuning.** Pretrained backbone (tiny LR) -> new head (normal LR).
+
 Rules of thumb:
 
 | Dataset size | Domain distance | Recipe |

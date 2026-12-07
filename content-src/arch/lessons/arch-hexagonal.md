@@ -8,18 +8,12 @@ Also called ports-and-adapters, and closely related to Clean Architecture. The d
 
 Clean Architecture (Robert C. Martin) is the same idea drawn as concentric rings (entities inside use cases inside interface adapters inside frameworks) with one rule: **the dependency rule** — dependencies only ever point inward, never outward. The core never imports the framework.
 
-```flow
-dir: LR
-rest: REST adapter | tool
-core: Domain core | step
-port: OrderRepository | gate
-pg: Postgres adapter | store
-mem: In-memory adapter | store
-rest -> core : drives
-core -> port : depends on
-pg -> port : implements
-mem -> port : implements
-```
+| Component | Relation | Target |
+|---|---|---|
+| REST adapter | drives | Domain core |
+| Domain core | depends on | OrderRepository |
+| Postgres adapter | implements | OrderRepository |
+| In-memory adapter | implements | OrderRepository |
 
 **When it wins:** you need to swap infrastructure without touching business logic (a different DB per environment, adding a queue trigger beside an HTTP one), or you want to unit-test domain logic with no framework mocking. It pays off when the domain is genuinely complex enough to be worth protecting.
 
@@ -27,8 +21,8 @@ mem -> port : implements
 
 ```check
 Q: You are designing a core order-processing domain using hexagonal architecture and want to run fast unit tests without relying on a real database or framework mocking. How should you structure your tests?
-- Create an in-memory repository adapter implementing the port interface and inject it into the core domain logic during tests.
-* Use a mocking library to intercept database driver calls at the framework layer.
+* Implement the port with an in-memory repository adapter and inject it into the domain in tests.
+- Use a mocking library to intercept the database driver calls at the framework layer.
 - Write automated tests against the Postgres adapter by connecting to a live staging database.
 - Add test-specific helper methods directly inside the core domain entities to bypass persistence validation.
 Why: Hexagonal architecture defines domain boundaries using ports (interfaces), enabling test suites to supply fast in-memory adapters that implement those ports without needing database infrastructure or framework mocking. Using a mocking framework on database drivers binds tests to infrastructure details rather than exercising the domain in isolation. Testing against a live staging database or modifying domain entities undermines fast unit testing and pollutes the core domain model.

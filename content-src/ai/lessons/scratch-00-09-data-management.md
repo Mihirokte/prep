@@ -21,22 +21,15 @@ minutes: 0
 Every AI project starts with data. You need to find datasets, download them, convert between formats, split them for training and evaluation, and version them so experiments are reproducible. Doing this manually every time is slow and error-prone. You need a repeatable workflow.
 
 ## The Concept
-```flow
-dir: TB
-A: Hugging Face Hub | step
-B: datasets library | step
-C: Load / Stream | step
-D: Local Cache ~/.cache/huggingface/ | store
-E: Format Conversion CSV, JSON, Parquet,... | step
-F: Data Splits train / val / test | step
-G: Your Training Pipeline | step
-A -> B
-B -> C
-C -> D
-B -> E
-E -> F
-F -> G
-```
+
+1. **Hugging Face Hub.** Feeds the `datasets` library.
+2. **datasets library.** Feeds two paths: Load / Stream (step 3) and Format Conversion (step 5).
+3. **Load / Stream.** Writes to the local cache.
+4. **Local Cache.** Stored at `~/.cache/huggingface/`.
+5. **Format Conversion.** CSV, JSON, Parquet, and others; passes the data to the splits.
+6. **Data Splits.** train / val / test; feed your training pipeline.
+7. **Your Training Pipeline.** Consumes the splits.
+
 The Hugging Face `datasets` library is the standard way to load data for AI work. It handles downloading, caching, format conversion, and streaming out of the box.
 
 ## Build It

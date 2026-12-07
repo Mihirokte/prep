@@ -167,6 +167,19 @@ Refuse to run DP on state spaces > 10⁷. Refuse to claim convergence without a 
 
 Source: [AI Engineering from Scratch, phase 9, 02-dynamic-programming](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/02-dynamic-programming), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How do policy iteration and value iteration differ, and what does each cost?
+A: Policy iteration alternates full evaluation of V^pi with a greedy improvement step until the policy stops changing, usually in about 5-20 outer iterations. Value iteration applies the Bellman optimality backup in one sweep with no inner evaluation loop, so each iteration is cheaper but it typically needs more iterations.
+Q: Why does gamma < 1 guarantee that DP converges, and what do you need if gamma = 1?
+A: With gamma < 1 the Bellman operator is a gamma-contraction in the sup-norm, which gives a unique fixed point and geometric convergence. Without it you lose the guarantee and need a finite horizon or an absorbing terminal state.
+Q: Why check convergence with max |V_new - V| rather than the average change?
+A: The theoretical convergence guarantee is on the sup-norm. An average can look small while one state is still far from its fixed point.
+Q: Your policy-iteration "policy stable" check keeps oscillating. What is the likely cause?
+A: Two actions with equal Q-value, where argmax breaks the tie differently each iteration. Use a stable tie-break, such as the first action in a fixed order.
+Q: Why is DP still useful when you plan to train with Q-learning or PPO?
+A: It gives the exact V* on tabular environments, so you can debug sampling methods: if Q-learning's V*(s_0) disagrees with DP by 30%, Q-learning has a bug. DP only scales to about 10^7 states, beyond which you need function approximation.
+```
+
 ===DEEPER===
 ## Exercises
 

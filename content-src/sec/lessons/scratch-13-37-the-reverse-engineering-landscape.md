@@ -30,8 +30,8 @@ This lesson is the map you need before you trust any of those numbers. Lessons 3
 ```check
 Q: An automated reverse engineering tool reports that grade is located at 0x08000050 in radare2, 0x400010 in angr, and 0x100010 in Ghidra. What explains these differing addresses?
 - The tools disagree because the object file was corrupted during linear sweep disassembly.
-- The compiler emitted conflicting debug information causing symbol relocation confusion.
-* Each tool chose a different base address to load the relocatable object file, but all agree on the relative offset within .text.
+- The compiler emitted conflicting debug information, so each tool relocated the grade symbol differently.
+* Each tool loaded the relocatable object at its own base; the .text offset agrees.
 - angr and Ghidra detected extra padding functions that shifted the start address of grade.
 Why: Relocatable ELF object files have no predefined load address, so each analysis tool assigns its own default base when mapping .text (such as 0x08000040 for radare2, 0x400000 for angr, and 0x100000 for Ghidra). Subtracting the respective section base reveals that all tools place grade at the identical offset 0x10 within .text. Thinking the binary is corrupt or that padding shifted the symbol overlooks how relocatable objects are mapped.
 ```

@@ -25,22 +25,18 @@ Compare that to one giant conditional keyed on a status string — the State pat
 - **ATM** — IDLE → CARD_INSERTED → PIN_VALIDATED → TRANSACTION_SELECTED → DISPENSING; the state gates which operation is valid at each step. Same shape as the vending machine.
 - **Food Delivery** — the `Order` lifecycle (placed → confirmed → preparing → out for delivery → delivered); delivering a *cancelled* order should be structurally rejected, not conditionally checked.
 
-```flow
-dir: LR
-nocoin: NoCoin | gate
-hascoin: HasCoin | gate
-dispense: Dispensing | gate
-nocoin -> hascoin : insert coin
-hascoin -> dispense : select (in stock)
-hascoin -> nocoin : sold out
-dispense -> nocoin : item dropped
-```
+| From | Event | To |
+|---|---|---|
+| NoCoin | insert coin | HasCoin |
+| HasCoin | select (in stock) | Dispensing |
+| HasCoin | sold out | NoCoin |
+| Dispensing | item dropped | NoCoin |
 
 ```check
 Q: You are designing the order lifecycle for a food delivery service (Placed, Confirmed, Preparing, OutForDelivery, Delivered, Cancelled) and must ensure that delivering a cancelled order is structurally rejected. Which design achieves this best?
-- Use a status string field on Order and check if status == 'DELIVERED' before allowing any update.
+- Use a status string on Order and check status == 'DELIVERED' before allowing any update.
 - Implement an OrderStatus enum and manage all lifecycle transitions via a switch statement inside Order.
-* Define concrete State classes for each phase where illegal actions like delivering a cancelled order are rejected by the active state.
+* Define a State class per phase, so the active state rejects illegal actions itself.
 - Apply the Strategy pattern by passing a DeliveryStrategy into the Order on each status update.
 Why: Per-state classes enforce transition rules directly within each state, making illegal transitions structurally impossible rather than relying on conditionals. A status enum with switch checks or string comparisons leaves transition verification scattered across methods where validation steps can easily be omitted.
 ```

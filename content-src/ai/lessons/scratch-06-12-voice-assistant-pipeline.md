@@ -142,6 +142,19 @@ Save as `outputs/skill-voice-assistant-architect.md`. Given budget + scale + lan
 
 Source: [AI Engineering from Scratch, phase 6, 12-voice-assistant-pipeline](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/12-voice-assistant-pipeline), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Users report the assistant misses their first word. What causes it and what are the fixes?
+A: VAD starts a beat too late. Lower the start threshold to 0.3 instead of 0.5 and keep a 200-400 ms pre-roll buffer of audio from before VAD fires.
+Q: The assistant keeps talking over a user who interrupts. What is not wired up?
+A: VAD is not connected to cancellation. When VAD fires during TTS playback you must stop playback, cancel the LLM and restart STT.
+Q: Why start TTS after about 20 LLM tokens instead of waiting for the full response?
+A: The target is first TTS audio within 800 ms of the user finishing. Streaming LLM tokens into a streaming TTS gets audio out before generation completes.
+Q: A tool call fails mid-turn. What should the pipeline do?
+A: Return the error to the LLM, retry once, then degrade gracefully. Tools fail, so this must be handled explicitly.
+Q: Why does synchronous TTS break the assistant?
+A: Synchronous TTS blocks the event loop that the rest of the pipeline runs on. Run TTS async or on a separate thread.
+```
+
 ===DEEPER===
 ## Exercises
 

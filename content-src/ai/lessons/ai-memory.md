@@ -13,15 +13,15 @@ Two tiers, with different costs and lifetimes.
 - Working context is what is in the window this turn: the system prompt, tools, recent messages, the current file or plan. Fast to use, but finite and degrading, every token competes for the attention budget.
 - A long-term store lives outside the window: files, a database, a vector index. Unbounded and durable, but every fact in it costs a retrieval step and a context slot to bring back in.
 
-```flow
-dir: LR
-agent: Agent | model
-win: Working context | step
-store: Long-term store | store
-agent -> win : reads every turn
-win --> store : write durable facts
-store --> win : retrieve on demand
-agent -> store : query
+```mermaid
+sequenceDiagram
+    participant A as Agent
+    participant W as Working context
+    participant S as Long-term store
+    A->>W: reads every turn
+    W-->>S: write durable facts
+    A->>S: query
+    S-->>W: retrieve on demand
 ```
 
 The whole discipline is the traffic between these two: promote a fact to the store before the window evicts it, and pull it back only when the current step needs it.
@@ -30,12 +30,10 @@ The whole discipline is the traffic between these two: promote a fact to the sto
 
 The cheapest memory is a note the agent writes to itself outside the window and reads back later. A scratchpad holds within-task state, the plan, open bugs, decisions made, and survives a context reset because it is a file, not a message. The pattern: before compacting or resetting, the agent writes the load-bearing state to a notes file; after the reset it reloads that small, high-signal summary instead of the forty stale observations that produced it.
 
-```steps
-Observe | The agent accumulates reasoning and tool results in the window as it works
-Note | Before the window fills, write decisions, open bugs, and the goal to a notes file
-Compact | Summarize or reset the conversation, dropping stale intermediate output
-Reload | Read the notes back so the agent resumes with high-signal state, not raw history
-```
+1. **Observe.** The agent accumulates reasoning and tool results in the window as it works
+2. **Note.** Before the window fills, write decisions, open bugs, and the goal to a notes file
+3. **Compact.** Summarize or reset the conversation, dropping stale intermediate output
+4. **Reload.** Read the notes back so the agent resumes with high-signal state, not raw history
 
 ## Summarisation and compaction
 

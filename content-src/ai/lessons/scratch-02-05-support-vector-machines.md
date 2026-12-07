@@ -37,18 +37,11 @@ The distance from a point $x_i$ to the hyperplane is:
 \text{distance} = \frac{\lvert w^T x_i + b \rvert}{\lVert w \rVert}
 ```
 For a correctly classified point: $y_i (w^T x_i + b) > 0$. The margin is twice the distance from the hyperplane to the nearest point on either side.
-```flow
-dir: LR
-A: w^T x + b = +1 | step
-D: + class points | step
-E: - class points | step
-C: C | step
-B: B | step
-F: Decision boundary | step
-D -> A
-E -> C
-B -> F
-```
+
+1. **+ class points** -> w^T x + b = +1.
+2. **- class points** -> w^T x + b = -1.
+3. **w^T x + b = 0** -> Decision boundary.
+
 The optimization problem:
 ```math
 \begin{aligned}
@@ -66,18 +59,15 @@ Equivalently (minimizing $\lVert w \rVert^2$ is easier to optimize):
 This is a convex quadratic program. It has a unique global solution. The data points that sit exactly on the margin boundaries (where $y_i (w^T x_i + b) = 1$) are the support vectors. They are the only points that determine the decision boundary. Move or remove any non-support-vector point, and the boundary does not change.
 
 ### Support vectors: the critical few
-```flow
-dir: TB
-SV1: Support Vector (+ class) y(w'x+b) = 1 | store
-DB: Decision Boundary w'x+b = 0 | step
-SV2: Support Vector (- class) y(w'x+b) = 1 | store
-O1: Other + points (do not affect boundary) | step
-O2: Other - points (do not affect boundary) | step
-SV1 -> DB
-DB -> SV2
-O1 --> SV1
-O2 --> SV2
-```
+
+In order from the + side to the - side:
+
+1. **Other + points (do not affect boundary).** Optionally linked to the + support vector.
+2. **Support Vector (+ class), y(w'x+b) = 1.** Next to the decision boundary.
+3. **Decision Boundary, w'x+b = 0.**
+4. **Support Vector (- class), y(w'x+b) = 1.** Next to the decision boundary.
+5. **Other - points (do not affect boundary).** Optionally linked to the - support vector.
+
 Most training points are irrelevant. Only the support vectors matter. This is why SVMs are memory-efficient at prediction time: you only need to store the support vectors, not the entire training set.
 
 The number of support vectors also gives a bound on generalization error. Fewer support vectors relative to the dataset size means better generalization.
@@ -169,12 +159,10 @@ The dual only involves dot products $x_i \cdot x_j$ between data points. This is
 \end{aligned}
 ```
 The RBF kernel maps data into an infinite-dimensional space. Points that are close in input space have kernel value near 1. Points that are far apart have kernel value near 0. It can learn any smooth decision boundary.
-```flow
-dir: LR
-A: Data points in 2D circular boundary | step
-B: Data points in higher dim linear boun... | step
-A -> B : Kernel trick K(x,z) = phi(x)....
-```
+
+1. **Data points in 2D, circular boundary.** The kernel trick K(x,z) = phi(x).phi(z) takes them to step 2.
+2. **Data points in higher dim, linear boundary.**
+
 The kernel trick computes the dot product in the high-dimensional space without ever going there. For the polynomial kernel of degree $d$ in $D$ dimensions, the explicit feature space has $O(D^d)$ dimensions. But $K(x, z)$ is computed in $O(D)$ time.
 
 ### SVM for regression (SVR)

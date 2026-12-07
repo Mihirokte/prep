@@ -125,6 +125,19 @@ This lesson produces `outputs/skill-otel-genai-instrumentation.md`. Given an age
 
 Source: [AI Engineering from Scratch, phase 13, 20-opentelemetry-genai](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/13-tools-and-protocols/20-opentelemetry-genai), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: An agent is sometimes 30 seconds slow and sometimes 3. Why do logs alone fail to find the cause?
+A: Logs show the LLM call but not the tool dispatch, the MCP server round-trip or the sub-agent, so you guess. One trace with nested spans across all of them would show, for example, an MCP server hanging on cold start.
+Q: Which spans are CLIENT and which are INTERNAL in an agent trace?
+A: CLIENT is for calls that cross a process boundary, such as the LLM provider or an MCP server. INTERNAL is for the agent's own loop steps and tool execution.
+Q: Why are prompts and completions left out of spans by default?
+A: Large payloads and PII are off by default, so spans carry only metrics and timing. You opt in with OTEL_SEMCONV_STABILITY_OPT_IN and content-capture env vars, after careful review for production.
+Q: How do you keep one trace across an MCP call, and why does stdio need extra work?
+A: Inject the W3C traceparent into the request. Streamable HTTP carries it as a standard header, but stdio has no HTTP headers, so until the roadmap's _meta.traceparent field ships you put it in each request's _meta manually.
+Q: What do the shared gen_ai.* attribute names buy you?
+A: Datadog, Langfuse, Phoenix, OpenLLMetry and AgentOps all parse the same spans, and all exporters speak OTLP. You instrument once and ship to any backend without rewriting tool code.
+```
+
 ===DEEPER===
 ## Exercises
 

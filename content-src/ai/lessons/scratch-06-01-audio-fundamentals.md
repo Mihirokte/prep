@@ -105,6 +105,19 @@ Save as `outputs/skill-audio-loader.md`. The skill helps you check that audio in
 
 Source: [AI Engineering from Scratch, phase 6, 01-audio-fundamentals](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/01-audio-fundamentals), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: You feed 44.1 kHz stereo audio to Whisper and get garbage. Why is this not a model bug, and what do you check first?
+A: Whisper expects 16 kHz mono float32, so the input violates its sample-rate contract. The rule is to match sample rate before you match anything else, then resample with a library that has anti-aliasing built in.
+Q: Why must you low-pass filter before downsampling?
+A: A sample rate sr can only represent frequencies up to sr/2, the Nyquist frequency. Energy above it is aliased, folded down into lower frequencies, and corrupts the signal. Sampling a 7 kHz tone at 10 kHz puts a false peak at 3 kHz.
+Q: What happens to frequency resolution if you change a 1024-sample FFT at 16 kHz to a smaller N?
+A: Bin k maps to k * sr / N Hz, so resolution is sr / N. At N = 1024 and 16 kHz that is 15.6 Hz per bin across 0-8 kHz; a smaller N gives wider, coarser bins.
+Q: Why do we frame and window the signal instead of taking one FFT of the whole clip?
+A: The STFT chops the clip into overlapping frames (typically 25 ms with a 10 ms hop) so you see how frequencies change over time. Each frame is multiplied by a Hann or Hamming window to kill edge discontinuities before its FFT.
+Q: Why is 8 kHz audio a poor choice for ASR?
+A: At 8 kHz the Nyquist frequency is 4 kHz, so higher frequency content is lost, which the lesson says kills consonants. ASR models such as Whisper and Parakeet use 16 kHz.
+```
+
 ===DEEPER===
 ## Exercises
 

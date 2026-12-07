@@ -22,24 +22,16 @@ You want to train at an effective batch of 512 because the loss curve is smoothe
 The risk is that the loss is no longer the same number it was at the bigger batch. The cross entropy of 16 mini-batches summed naively is 16 times the loss of one full batch. Without scaling, the gradient direction is correct but the magnitude is wrong, and the optimizer step is 16 times too big. The fix is one division. The fix is also easy to forget.
 
 ## The Concept
-```flow
-dir: LR
-start: start | step
-zero: zero grads | step
-mb1: micro batch 1: forward + scaled backward | step
-mb2: micro batch 2: forward + scaled backward | step
-dots: ... | step
-mbN: micro batch N: forward + scaled backw... | step
-step: optimizer step | step
-next: next effective step | step
-start -> zero
-zero -> mb1
-mb1 -> mb2
-mb2 -> dots
-dots -> mbN
-mbN -> step
-step -> next
-```
+
+1. start
+2. zero grads
+3. micro batch 1: forward + scaled backward
+4. micro batch 2: forward + scaled backward
+5. ...
+6. micro batch N: forward + scaled backward + sync
+7. optimizer step
+8. next effective step
+
 The contract is short:
 
 - Loss for each micro-batch is divided by `accum_steps` before `backward()`. PyTorch sums gradients into `param.grad` by default; the division pushes the running sum back into the right scale.
@@ -65,21 +57,12 @@ up to floating point summation order. The accumulated gradient buffer at the end
 ### Where the cost goes
 
 Each micro-batch costs one forward and one backward. With accumulation you trade memory for time. The throughput curve in `outputs/accum-curve.json` shows what happens as the effective batch grows at fixed micro-batch:
-```flow
-dir: TB
-micro: fixed micro batch | step
-small: small accum: low loss noise budget, h... | step
-large: large accum: smooth loss, optimizer s... | step
-sps1: samples per second saturates at hardw... | step
-sps2: samples per second still hits hardwar... | step
-note: total samples per optimizer step scal... | step
-micro -> small
-micro -> large
-small -> sps1
-large -> sps2
-sps1 -> note
-sps2 -> note
-```
+
+1. **Fixed micro batch.** Leads to two cases.
+2. **Small accum:** low loss noise budget, high stepper churn. Samples per second saturates at hardware limit.
+3. **Large accum:** smooth loss, optimizer step rare. Samples per second still hits hardware limit.
+4. **Both cases:** total samples per optimizer step scales linearly with accum.
+
 There is no free lunch. Doubling `accum_steps` doubles the wall time per optimizer step. What changes is the variance of the gradient estimate: at the same wall budget you have made fewer optimizer steps but each one was averaged over more samples. The literature treats large batch and small batch as different optimization problems; the lesson here is mechanical, not statistical.
 
 ## Build It

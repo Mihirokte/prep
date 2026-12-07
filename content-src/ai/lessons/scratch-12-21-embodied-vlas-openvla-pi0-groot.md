@@ -122,6 +122,19 @@ This lesson produces `outputs/skill-vla-action-format-picker.md`. Given a robot 
 
 Source: [AI Engineering from Scratch, phase 12, 21-embodied-vlas-openvla-pi0-groot](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/21-embodied-vlas-openvla-pi0-groot), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How did RT-2 make a VLM output robot actions, and what limited its speed?
+A: It discretized each normalized joint target into 256 bins, each mapped to a vocabulary ID, so a 10-DOF action became 10 tokens per control step. Autoregressive VLM decoding limited inference to 3-5 Hz.
+Q: Why is FAST faster than discrete-bin action tokens?
+A: Most actions cluster in a small region of bin space, so per-step bins waste tokens. FAST compresses the trajectory with a DCT and quantizes the coefficients, turning 30 steps into about 10 tokens instead of 300, a 3-5x inference speedup.
+Q: What does pi0's flow-matching action expert fix compared with discrete tokens?
+A: It outputs a continuous 50-step action sequence in about 5 denoising steps, effectively 50 Hz control, and keeps the smoothness that discretization destroys. The VLM pretraining stays unchanged while only the action head trains with flow-matching loss.
+Q: Why does GR00T N1 split control into System 2 and System 1?
+A: A large VLM plans subgoals at about 1 Hz, while a small action head emits 50-100 Hz joint commands conditioned on them. Slow planning then does not block fast control, and the fast part stays small for latency.
+Q: What goes wrong if the web-to-robot data ratio in co-fine-tuning is off in either direction?
+A: Too much web VQA data and the model forgets actions; too much robot data and it loses general knowledge. Robot-only models fail on novel phrasings such as "pick up the third largest object from the left".
+```
+
 ===DEEPER===
 ## Exercises
 

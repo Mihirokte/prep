@@ -10,17 +10,9 @@ LRU Cache is one of the highest-frequency FAANG problems, and it's pure data-str
 
 **The composition:** a hash map for O(1) lookup, plus a **doubly linked list** ordered by recency (head = most recent, tail = least recent). Know *why* the alternatives fail before being asked — a singly linked list can't unlink a node in O(1); an array can't reorder in O(1).
 
-```flow
-dir: LR
-map: Hash map key->node | store
-head: Head (most recent) | step
-mid: ... nodes ... | step
-tail: Tail (evict next) | step
-map -> head : O(1) lookup
-head -> mid : next
-mid -> tail : next
-tail -> map : evict removes key
-```
+1. **Hash map key->node** gives O(1) lookup into the list.
+2. **Head (most recent)** -> next -> **... nodes ...** -> next -> **Tail (evict next)**.
+3. **Evicting the tail** also removes its key from the hash map.
 
 - `get(key)`: look the node up via the map, unlink it, move it to the head.
 - `put` at capacity: evict the tail node, remove it from the map, insert the new node at the head and into the map.

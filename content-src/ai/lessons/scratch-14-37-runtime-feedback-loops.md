@@ -22,21 +22,14 @@ The agent says "running tests now." The next message says "all tests pass." The 
 A feedback runner removes that gap. Every command goes through the runner. Every record carries the command, the captured stdout and stderr, the exit code, the wall-clock duration, and a one-line agent note. The agent reads the record at the next turn. The verification gate reads the records at the end of the task.
 
 ## The Concept
-```flow
-dir: LR
-Agent: Agent Loop | step
-Runner: run_with_feedback.py | step
-Shell: subprocess | step
-Capture: stdout / stderr / exit / duration | step
-Record: feedback_record.jsonl | step
-Gate: Verification Gate | step
-Agent -> Runner
-Runner -> Shell
-Shell -> Capture
-Capture -> Record
-Record -> Agent
-Record -> Gate
-```
+
+1. **Agent Loop.** Sends the command to run_with_feedback.py.
+2. **run_with_feedback.py.** Runs it as a subprocess.
+3. **subprocess.** Its stdout / stderr / exit / duration are captured.
+4. **stdout / stderr / exit / duration.** Written to feedback_record.jsonl.
+5. **feedback_record.jsonl.** Read back by the agent loop, and read by the verification gate.
+6. **Verification Gate.**
+
 ### What goes in a feedback record
 
 | Field | Why it matters |

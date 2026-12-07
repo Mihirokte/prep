@@ -109,6 +109,19 @@ This lesson produces `outputs/skill-long-video-strategy-planner.md`. Given a vid
 
 Source: [AI Engineering from Scratch, phase 12, 18-long-video-million-token](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/18-long-video-million-token), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does ring attention extend context, and what does it not reduce?
+A: Each device holds one chunk of the sequence and passes keys and values around a ring, so per-device memory scales with the chunk and adding devices extends context roughly linearly. Total attention compute is still quadratic in context; the ring only splits that work and overlaps passing with compute.
+Q: What does token compression like Video-XL trade away for scale?
+A: Recall at specific timestamps. One summary token per clip shrinks the context a lot, so the model knows generally what happened but sometimes misses exact frames.
+Q: Why can VideoAgent match or beat raw-context models on 2+ hour video, and what becomes its bottleneck?
+A: It treats the video as a database: the LLM asks a retrieval tool for relevant clips and reads only those through a VLM, so it hits the needle if the tool is good. Retrieval quality becomes the bottleneck and the engineering is harder.
+Q: How does doubling the frame rate change whether a 30-minute video fits in context?
+A: At 81 tokens per frame, 1 FPS gives 1800 frames and 145,800 tokens, which 2025 open VLMs can just handle. At 2 FPS it is 291,600 tokens, and only the biggest contexts fit.
+Q: Why do production long-video pipelines combine brute context with retrieval?
+A: A pooled, dynamic-FPS pass over the whole video (about 100k tokens) gives a 72B VLM enough for a global summary. Detailed questions then use agentic retrieval with that summary as an index, so you get global understanding and local detail.
+```
+
 ===DEEPER===
 ## Exercises
 

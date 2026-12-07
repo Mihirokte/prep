@@ -132,6 +132,19 @@ For any shared-memory design:
 
 Source: [AI Engineering from Scratch, phase 16, 13-shared-memory-blackboard](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/13-shared-memory-blackboard), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why is memory poisoning harder to debug than a crash?
+A: Nothing fails: one agent writes a hallucinated fact (42% instead of 4.2%), downstream agents adopt it from shared state, and accuracy decays gradually. By the time a human notices, the reasoning chain is several steps deep and the root cause is an early write.
+Q: When does a full message pool beat a blackboard with subscriptions, and when is it the reverse?
+A: A full pool wins with few (under ~10) heterogeneous agents on short-horizon work, because who-said-what is trivial when everyone sees everything. A blackboard wins with many agents of the same role over long runs, because topic routing saves tokens and context pollution, though it needs upfront schema design.
+Q: Why must the verifier have no write handle to shared state?
+A: If its outputs became pool entries, a poisoned pool would poison the verifier and then its verifications. It reads the pool, re-fetches cited sources independently, and sends its flags to a separate channel for a human or decision agent.
+Q: Why make shared-memory writes append-only with provenance instead of updating entries in place?
+A: Provenance (writer, timestamp, prompt hash, source) lets downstream agents read with skepticism and lets you trace errors. Append-only corrections supersede old entries while keeping the audit trail, and a rising supersession ratio is an early sign of hallucination patterns.
+Q: Why do most 2026 frameworks default to a single sequential writer despite the bottleneck?
+A: LLM calls are slow enough that write contention is rare, so serializing writes through one coordinator does not hurt much. Optimistic versioning and topic partitioning are the alternatives when it does.
+```
+
 ===DEEPER===
 ## Exercises
 

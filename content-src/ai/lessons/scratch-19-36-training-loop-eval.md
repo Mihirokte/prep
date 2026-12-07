@@ -24,36 +24,21 @@ A training script that prints the loss but does nothing else fails three ways. I
 The loop in this lesson measures three ways. Loss on the training batch every step. Loss on a held out batch every K steps. A generated continuation from a fixed prompt every K steps. The training log lands in JSONL so the artifact is the loop's testimony.
 
 ## The Concept
-```flow
-dir: TB
-D: Token tensor train + val | store
-B: Make batches input + target shift by one | step
-F: Forward logits | step
-L: Cross entropy flatten over batch and... | step
-Bw: Backward | step
-Cg: Clip grad norm | step
-Step: AdamW step | step
-Sched: Cosine LR schedule | step
-JL: Append step record to losses.jsonl | step
-Probe: Step is a probe step? | gate
-Eval: evaluate_model on val | step
-Sample: generate_and_print_sample | step
-Next: Next step | step
-D -> B
-B -> F
-F -> L
-L -> Bw
-Bw -> Cg
-Cg -> Step
-Step -> Sched
-Sched -> JL
-JL -> Probe
-Probe -> Eval : yes
-Probe -> Sample : yes
-Probe -> Next : no
-Eval -> Next
-Sample -> Next
-```
+
+1. **Token tensor train + val.** Feeds batching.
+2. **Make batches.** Input + target shift by one.
+3. **Forward.** Logits.
+4. **Cross entropy.** Flatten over batch and time.
+5. **Backward.**
+6. **Clip grad norm.**
+7. **AdamW step.**
+8. **Cosine LR schedule.**
+9. **Append step record to losses.jsonl.**
+10. **Step is a probe step?** Yes -> evaluate_model on val and generate_and_print_sample. No -> next step.
+11. **evaluate_model on val.** Then next step.
+12. **generate_and_print_sample.** Then next step.
+13. **Next step.**
+
 The two non-obvious pieces are the loss alignment and the AdamW decay split.
 
 ### Loss alignment

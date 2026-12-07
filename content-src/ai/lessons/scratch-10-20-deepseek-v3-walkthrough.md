@@ -151,6 +151,19 @@ This lesson produces `outputs/skill-deepseek-v3-reader.md`. Given a DeepSeek-fam
 
 Source: [AI Engineering from Scratch, phase 10, 20-deepseek-v3-walkthrough](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/20-deepseek-v3-walkthrough), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does DeepSeek-V3's MLA cache come out about 4x smaller than a Llama-3-70B-style GQA cache at 128k context?
+A: MLA caches one shared latent of kv_lora_rank = 512 per token per layer, and K and V are both derived from it by up-projections. GQA with 8 KV heads of dim 128 caches separate K and V, 2 x 8 x 128 values, so it is 30.5 GB against MLA's 7.6 GB.
+Q: What does MLA cost in exchange for the smaller cache, and why is it still a net win?
+A: It adds a decompression step per head in each attention computation. That extra compute is small next to the memory bandwidth saved, so long-context inference comes out ahead.
+Q: How does auxiliary-loss-free load balancing keep experts balanced, and why prefer it?
+A: Each expert has a bias on its router logit: the bias goes down when the expert is overloaded and up when it is underloaded. A standard auxiliary balance loss slightly degrades main-task performance; the bias rule adds no loss term and leaves no extra hyperparameter to tune.
+Q: Why does each MoE block run a shared expert alongside the 8 routed experts?
+A: The shared expert processes every token regardless of routing, acting as a dense floor so every token gets something reliable. The first 3 layers skip the router entirely and use a dense MLP for stability.
+Q: What bet does DeepSeek-V3's 671B total / 37B active ratio make?
+A: Active parameters are about 5.5% of the total, so per-token compute is small while capacity is huge. The bet is that at frontier scale, more experts with a lower activation ratio give better quality per active FLOP than denser MoEs such as Mixtral at about 28%.
+```
+
 ===DEEPER===
 ## Exercises
 

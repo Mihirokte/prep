@@ -104,6 +104,19 @@ When you see "faster than diffusion" in a paper abstract, translate it to "fewer
 
 Source: [AI Engineering from Scratch, phase 8, 01-generative-models-taxonomy-history](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/01-generative-models-taxonomy-history), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why can you ask "how likely is this point?" of a flow or autoregressive model but not of a GAN?
+A: Flows and autoregressive models have an explicit, tractable log p(x). A GAN has implicit density: it only learns a generator G(z) checked by a discriminator, so it gives you samples but no way to evaluate p(x).
+Q: What do VAEs and diffusion models trade to get a usable training loss?
+A: They give up exact likelihood and optimize a lower bound on log p(x), the ELBO. Diffusion trains a denoiser that implicitly optimizes a weighted ELBO.
+Q: Why does StyleGAN still win for narrow-domain photoreal faces in 2026?
+A: A GAN samples in one forward pass with no step schedule or KV cache, so time to first output is about total latency. For a fixed domain like faces it is still the sharpest and fastest; the cost is unstable training.
+Q: A paper claims sampling "faster than diffusion". How should you read that?
+A: Diffusion and flow-matching cost is num_steps x step_cost. Translate the claim into either fewer steps at the same step cost or the same steps with a cheaper step, and check which one it is.
+Q: How do token-based models like VALL-E or Parti relate to plain autoregressive models?
+A: They compress high-dimensional data into short sequences of discrete tokens with a VQ-VAE or residual quantizer, then model the tokens with a Transformer. It is the autoregressive family plus a learned tokenizer.
+```
+
 ===DEEPER===
 ## Exercises
 

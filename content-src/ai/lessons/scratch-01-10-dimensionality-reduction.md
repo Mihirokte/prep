@@ -55,12 +55,10 @@ The algorithm:
 5. Project               (keep top k eigenvectors, drop the rest)
 ```
 Why eigendecomposition? The covariance matrix is symmetric and positive semi-definite. Its eigenvectors are orthogonal directions in feature space. The eigenvalues tell you how much variance each direction captures. The eigenvector with the largest eigenvalue points along the direction of maximum variance.
-```flow
-dir: LR
-A: Original data (2D) Data spread in bot... | step
-B: After PCA PC1 captures the elongated... | step
-A -> B : PCA rotation
-```
+
+1. **Original data (2D).** Data spread in both x and y directions. A PCA rotation produces the next view.
+2. **After PCA.** PC1 captures the elongated spread, PC2 captures the narrow spread. Drop PC2 and you lose little info.
+
 - **Before PCA:** Data cloud is spread diagonally across both x and y axes
 - **After PCA:** Coordinate system is rotated so PC1 aligns with the direction of maximum variance (elongated spread) and PC2 aligns with the direction of minimum variance (narrow spread)
 - **Dimensionality reduction:** Dropping PC2 projects the data onto PC1, losing very little information

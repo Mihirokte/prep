@@ -136,6 +136,19 @@ Save as `outputs/skill-speaker-verifier.md`. Pick model, enrollment protocol, th
 
 Source: [AI Engineering from Scratch, phase 6, 06-speaker-recognition-verification](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/06-speaker-recognition-verification), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What does EER measure, and why is it the number every speaker system is compared on?
+A: EER is the error rate at the threshold where False Accept Rate equals False Reject Rate. That single crossover number is used in every paper, leaderboard and procurement call.
+Q: How does verification differ from identification and open-set recognition?
+A: Verification is 1:1, checking whether the speaker is who they claim. Identification is 1:N against an enrollment bank, and open-set means the test speaker may not be enrolled at all.
+Q: How should you enroll a speaker, and what breaks if you use one noisy sample?
+A: Record 5-30 seconds, and average embeddings from at least 3 clean samples. One noisy enrollment poisons the anchor that every later test is compared against.
+Q: A model with good VoxCeleb EER fails on phone calls. What went wrong, and how do you fix the threshold?
+A: Channel mismatch: VoxCeleb is web video, not phone audio. Evaluate on the target channel and tune the threshold on a held-out dev set from that domain, optionally with score normalization like AS-norm.
+Q: Why must embeddings be L2-normalized before cosine scoring, and what does AAM-softmax do in training?
+A: Without normalization the embedding magnitude dominates the score. AAM-softmax adds an angular margin m to the correct class, cos(theta + m), which forces separation between speaker clusters.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -13,22 +13,13 @@ The data model is borrowed from distributed tracing and it fits LLM apps well.
 - A **trace** is one end-to-end request: the user's question through to the final answer.
 - A **span** is one step inside that trace: an LLM call, a retrieval, a tool call, a guardrail check. Spans nest, so an agent loop is a trace with a span per step and sub-spans for each tool call inside a step.
 
-```flow
-dir: TB
-trace: Trace, one request | step
-embed: Span, embed query | model
-ret: Span, retrieve | store
-llm: Span, LLM call | model
-tool: Span, tool call | tool
-out: Span, output guard | gate
-trace -> embed : start
-embed -> ret : vector
-ret -> llm : chunks
-llm -> tool : tool request
-tool -> llm : result
-llm -> out : draft answer
-out -> trace : final answer
-```
+One request is one trace. Its spans, in order:
+
+1. **Span, embed query.** Starts the trace and passes the query vector on.
+2. **Span, retrieve.** Passes the retrieved chunks to the LLM call.
+3. **Span, LLM call.** Sends a tool request and gets the result back.
+4. **Span, tool call.** Returns its result to the LLM call.
+5. **Span, output guard.** Checks the draft answer and returns the final answer to the trace.
 
 Each span records its inputs, its outputs, its latency, and its token and cost figures, so the trace is a complete, replayable account of what happened.
 
@@ -36,14 +27,12 @@ Each span records its inputs, its outputs, its latency, and its token and cost f
 
 Log enough to reconstruct and replay a request without guessing.
 
-```steps
-Prompt | The full prompt and system message actually sent, after templating
-Context | The retrieved chunks with their ids and scores
-Tool calls | Each tool name, its arguments, and the result returned
-Output | The raw model output before and after any post-processing
-Usage | Input and output tokens, cost, latency per span and per trace
-Metadata | Model and prompt version, user or session id, feedback signal
-```
+1. **Prompt.** The full prompt and system message actually sent, after templating.
+2. **Context.** The retrieved chunks with their ids and scores.
+3. **Tool calls.** Each tool name, its arguments, and the result returned.
+4. **Output.** The raw model output before and after any post-processing.
+5. **Usage.** Input and output tokens, cost, latency per span and per trace.
+6. **Metadata.** Model and prompt version, user or session id, feedback signal.
 
 The non-obvious ones are the versions and the retrieved chunks. Without the prompt and model version on every trace you cannot tell whether a quality dip followed a deploy. Without the retrieved chunks you cannot tell a retrieval failure from a generation failure, which is the single most common RAG debugging question.
 

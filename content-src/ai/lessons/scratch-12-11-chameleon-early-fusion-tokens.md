@@ -114,6 +114,19 @@ This lesson produces `outputs/skill-tokenizer-vs-adapter-picker.md`. Given a pro
 
 Source: [AI Engineering from Scratch, phase 12, 11-chameleon-early-fusion-tokens](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/11-chameleon-early-fusion-tokens), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What can Chameleon do that an adapter VLM like LLaVA cannot, and why?
+A: It can emit images as well as consume them, including interleaved text and image output in one call. Images become discrete VQ tokens in the same vocabulary as text, so one decoder with one next-token loss predicts whichever modality comes next.
+Q: How does downstream software know when Chameleon's output switches to an image?
+A: The image tokens are bracketed by <image> and </image> separators. When the model emits <image>, the next 1024 tokens are VQ indices that go to the VQ-VAE decoder for pixel rendering.
+Q: What limits Chameleon's image quality, and how do later models raise it?
+A: The VQ-VAE tokenizer is lossy: at 8192 codes and 1024 tokens per 512x512 image, reconstruction caps around 26-28 dB PSNR, below continuous diffusion at 32+ dB. Better tokenizers lift the ceiling, which is how Emu3 reached SDXL-quality generation.
+Q: Why did Chameleon need QK-Norm and extra dropout and LayerNorm tricks?
+A: Early-fusion training is unstable at scale, and without them 34B Chameleon diverged at multiple checkpoints. QK-Norm stops attention logit magnitudes exploding at depth, and extra dropout adds regularization when image-token gradients can dominate.
+Q: When should you pick an adapter VLM over a Chameleon-style model?
+A: When you only need understanding. The adapter path reuses a pretrained LLM, has no tokenizer bottleneck, and runs in a single forward pass, while Chameleon adds a VQ-VAE decoder per generated image to the inference path.
+```
+
 ===DEEPER===
 ## Exercises
 

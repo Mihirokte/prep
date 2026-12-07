@@ -28,24 +28,16 @@ YOLO (You Only Look Once, Redmon et al. 2016) was the design that made all of th
 ### Detection as dense prediction
 
 A classifier outputs C numbers per image. A YOLO-style detector outputs `(S x S x (5 + C))` numbers per image, where S is the spatial grid size.
-```flow
-dir: LR
-IMG: Input 416x416 RGB | step
-BB: Backbone (ResNet, DarkNet, ...) | step
-FM: Feature map (C_feat, 13, 13) | step
-HEAD: Detection head (1x1 convs) | step
-OUT: Output tensor (13, 13, B * (5 + C)) | step
-DEC: Decode (grid + sigmoid + exp) | step
-NMS: Non-max suppression | step
-RESULT: Final boxes | step
-IMG -> BB
-BB -> FM
-FM -> HEAD
-HEAD -> OUT
-OUT -> DEC
-DEC -> NMS
-NMS -> RESULT
-```
+
+1. **Input** 416x416 RGB.
+2. **Backbone** (ResNet, DarkNet, ...).
+3. **Feature map** (C_feat, 13, 13).
+4. **Detection head** (1x1 convs).
+5. **Output tensor** (13, 13, B * (5 + C)).
+6. **Decode** (grid + sigmoid + exp).
+7. **Non-max suppression.**
+8. **Final boxes.**
+
 Each of the `S * S` grid cells predicts `B` boxes. For each box:
 
 - 4 numbers describe geometry: `tx, ty, tw, th`.

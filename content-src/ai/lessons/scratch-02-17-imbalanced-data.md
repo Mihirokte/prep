@@ -58,31 +58,18 @@ The model catches zero fraud. Zero disease. Zero defects. But accuracy says 99%.
 For the "always predict negative" model above: $\text{precision} = 0/0$ (undefined, often set to 0), $\text{recall} = 0/10 = 0$, $\text{F1} = 0$, $\text{MCC} = 0$. These metrics correctly identify the model as worthless.
 
 ### The Imbalanced Data Pipeline
-```flow
-dir: TB
-A: Imbalanced Dataset | step
-B: Imbalance Ratio? | gate
-C: Class Weights | step
-D: SMOTE + Threshold Tuning | step
-E: SMOTE + Class Weights + Threshold | step
-F: Train Model | model
-G: Evaluate with F1 / AUPRC / MCC | step
-H: Good Enough? | gate
-I: Try Different Strategy | step
-J: Deploy with Monitoring | step
-A -> B
-B -> C : Mild: 80/20
-B -> D : Moderate: 95/5
-B -> E : Severe: 99/1
-C -> F
-D -> F
-E -> F
-F -> G
-G -> H
-H -> I : No
-H -> J : Yes
-I -> B
-```
+
+1. **Imbalanced Dataset.** Check the imbalance ratio.
+2. **Imbalance Ratio?** Mild (80/20) -> step 3. Moderate (95/5) -> step 4. Severe (99/1) -> step 5.
+3. **Class Weights.** Then go to step 6.
+4. **SMOTE + Threshold Tuning.** Then go to step 6.
+5. **SMOTE + Class Weights + Threshold.** Then go to step 6.
+6. **Train Model.**
+7. **Evaluate with F1 / AUPRC / MCC.**
+8. **Good Enough?** If yes, go to step 10. If no, go to step 9.
+9. **Try Different Strategy.** Go back to step 2.
+10. **Deploy with Monitoring.**
+
 ### SMOTE: Synthetic Minority Oversampling Technique
 
 Random oversampling duplicates existing minority samples. This works but risks overfitting because the model sees identical points repeatedly.
@@ -96,21 +83,13 @@ SMOTE creates new synthetic minority samples that are plausible but not copies. 
 The formula: `new_sample = x + random(0, 1) * (neighbor - x)`
 
 This interpolates between real minority points, creating samples in the same region of feature space without just copying existing data.
-```flow
-dir: LR
-S1: Pick x1, neighbor x2 | step
-S2: random t = 0.4 | step
-S3: new = x1 + 0.4*(x2-x1) | step
-S4: new = (1.2, 2.2) | step
-Original: Original | step
-SMOTE: SMOTE | step
-Result: Result | step
-S1 -> S2
-S2 -> S3
-S3 -> S4
-Original -> SMOTE
-SMOTE -> Result
-```
+
+1. **Pick x1, neighbor x2.**
+2. **random t = 0.4.**
+3. **new = x1 + 0.4*(x2-x1).**
+4. **new = (1.2, 2.2).**
+5. **Original -> SMOTE -> Result.**
+
 ### Sampling Strategies Compared
 
 **Random Oversampling**: duplicate minority samples to match majority count.
@@ -159,20 +138,16 @@ The process:
 3. Sweep thresholds from 0.0 to 1.0
 4. Compute F1 (or your chosen metric) at each threshold
 5. Pick the threshold that maximizes your metric
-```flow
-dir: LR
-A: Model | model
-B: Predict Probabilities | step
-C: Sweep Thresholds 0.0 to 1.0 | step
-D: Compute F1 at Each | step
-E: Pick Best Threshold | step
-F: Use in Production | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-```
+
+In order:
+
+1. **Model.**
+2. **Predict Probabilities.**
+3. **Sweep Thresholds 0.0 to 1.0.**
+4. **Compute F1 at Each.**
+5. **Pick Best Threshold.**
+6. **Use in Production.**
+
 A model might output $P(\text{fraud}) = 0.15$ for a fraudulent transaction. At threshold 0.5, this is classified as not fraud. At threshold 0.10, it is correctly caught. The probability calibration matters less than the ranking -- as long as fraud gets higher probabilities than non-fraud, there exists a threshold that separates them.
 
 ### Cost-Sensitive Learning

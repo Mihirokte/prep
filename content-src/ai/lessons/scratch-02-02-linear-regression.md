@@ -55,23 +55,15 @@ The cost function creates a surface. For a single weight $w$ and bias $b$, the M
 ### Gradient Descent
 
 Gradient descent finds the bottom of the bowl by taking steps downhill.
-```flow
-dir: TB
-A: Initialize w and b randomly | step
-B: Compute predictions: y_hat = wx + b | step
-C: Compute cost: MSE | step
-D: Compute gradients: dMSE/dw, dMSE/db | store
-E: Update parameters | step
-F: Cost low enough? | gate
-G: Done: optimal w and b found | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> B : No
-F -> G : Yes
-```
+
+1. **Initialize w and b randomly.**
+2. **Compute predictions: y_hat = wx + b.**
+3. **Compute cost: MSE.**
+4. **Compute gradients: dMSE/dw, dMSE/db.**
+5. **Update parameters.**
+6. **Cost low enough?** If no, go back to step 2. If yes, go to step 7.
+7. **Done: optimal w and b found.**
+
 The gradients tell you two things: which direction to move each parameter, and how much to move.
 
 For MSE with $\hat{y} = wx + b$:

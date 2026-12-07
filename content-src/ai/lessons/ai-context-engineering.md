@@ -10,23 +10,14 @@ Context engineering is the 2025 reframing that interviewers now expect you to kn
 
 Prompt engineering is about writing one instruction well. Context engineering treats the entire window, system prompt, tool definitions, MCP-supplied data, retrieved documents, and message history, as a finite resource you curate iteratively, at every turn of an agent loop. The shift is from authoring a static string to managing a budget that changes each turn as observations accumulate.
 
-```flow
-dir: TB
-turn: Each agent turn | step
-sys: System prompt | step
-tools: Tool schemas | step
-rag: Retrieved docs | store
-hist: Message history | step
-scratch: Working state | step
-win: Context window | gate
-turn -> win : assemble
-sys -> win : stable, cacheable
-tools -> win : stable, cacheable
-rag -> win : capped, reranked
-hist -> win : compacted
-scratch -> win : protected
-win --> turn : curate again next turn
-```
+| Part | How it enters the context window |
+|---|---|
+| Each agent turn | assembles the window, then curates it again next turn |
+| System prompt | stable, cacheable |
+| Tool schemas | stable, cacheable |
+| Retrieved docs | capped, reranked |
+| Message history | compacted |
+| Working state | protected |
 
 The back edge is the point: curation is not a one-time setup, it repeats every turn because the window's contents change every turn.
 
@@ -48,12 +39,10 @@ The numbers above are an illustrative shape, not measured results; the point is 
 
 Four strategies keep a long task inside a healthy window.
 
-```steps
-Compaction | Near the limit, summarize the conversation and restart from the summary plus recently touched state
-Note-taking | The agent writes persistent notes outside the window and reads them back after a reset
-Sub-agents | Offload deep exploration to a clean context window that returns a condensed summary
-Just-in-time retrieval | Hand the agent references (paths, queries) and let it load data on demand, like using an index
-```
+1. **Compaction.** Near the limit, summarize the conversation and restart from the summary plus recently touched state
+2. **Note-taking.** The agent writes persistent notes outside the window and reads them back after a reset
+3. **Sub-agents.** Offload deep exploration to a clean context window that returns a condensed summary
+4. **Just-in-time retrieval.** Hand the agent references (paths, queries) and let it load data on demand, like using an index
 
 The hard part of compaction is the choice of what to keep (decisions, open bugs, the goal) versus discard (stale tool output, superseded plans). Note-taking externalises state so it survives a reset. Sub-agents isolate context so the lead window stays small. Just-in-time retrieval avoids pre-loading everything by passing lightweight references the agent resolves when needed.
 

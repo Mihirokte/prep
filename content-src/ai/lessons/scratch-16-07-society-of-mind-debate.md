@@ -87,6 +87,19 @@ If you ship debate:
 
 Source: [AI Engineering from Scratch, phase 16, 07-society-of-mind-debate](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/07-society-of-mind-debate), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does debate keep improving where self-consistency saturates?
+A: Self-consistency samples one model, so its errors correlate and averaging can land on a confidently wrong answer. Agents reading and revising against each other's differing reasoning decorrelate the errors further.
+Q: What did the Du et al. ablations show about agent count versus round count?
+A: More agents in one round beats a single agent but plateaus, and more rounds with a single agent barely helps, which is reflection's known weakness. The big gains come from both together.
+Q: What are the benefit and the risk of heterogeneous debate with different base models?
+A: Different model families do not share the same correlated errors, which reduces monoculture collapse. But a weak model in the pool can drag the consensus toward its wrong answer.
+Q: How do you counter a sycophancy cascade and topic drift in a debate?
+A: For sycophancy, where everyone defers to the most confident agent, add an adversarial slot prompted to argue the counter-position. For topic drift over many rounds, re-inject the original question every round.
+Q: Why cap a debate at 3 rounds and 5 agents?
+A: Du et al. show 3 rounds capture most of the gain, and beyond 5 agents context bloat and cost dominate. N agents x R rounds is N*R calls at growing context, so a question can cost over 10x a single CoT call.
+```
+
 ===DEEPER===
 ## Exercises
 

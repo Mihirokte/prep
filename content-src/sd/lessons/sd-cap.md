@@ -13,16 +13,9 @@ CAP only describes behaviour *during a partition*, which is rare. **PACELC** com
 
 Say the trade-off in feature terms: "The balance must be consistent, so that path is CP even if it means rejecting a write during a partition. The activity feed is AP — I'd rather show a slightly stale feed than an error."
 
-```flow
-dir: TB
-part: Network partition | gate
-choose: Consistent or available? | gate
-cp: CP: block or refuse | store
-ap: AP: serve, reconcile later | store
-part -> choose
-choose -> cp : wrong answer is worse
-choose -> ap : downtime is worse
-```
+1. **Network partition** -> choose: consistent or available?
+2. **Wrong answer is worse** -> CP: block or refuse.
+3. **Downtime is worse** -> AP: serve, reconcile later.
 
 ```check
 Q: A banking platform suffers a network partition between its database nodes while processing account transfers. According to the CAP theorem, how should the platform handle transfer requests during this partition?

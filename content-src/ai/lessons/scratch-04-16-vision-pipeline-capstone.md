@@ -26,25 +26,16 @@ This capstone sets up the minimum viable pipeline: detection + classification + 
 ## The Concept
 
 ### The pipeline
-```flow
-dir: LR
-REQ: HTTP request + image bytes | step
-LOAD: Decode + preprocess | step
-DET: Detector (YOLO / Mask R-CNN) | step
-CROP: Crop + resize each detection | step
-CLS: Classifier (ConvNeXt-Tiny) | model
-AGG: Aggregate detections + classes | step
-SCHEMA: Pydantic validation | step
-RESP: JSON response | step
-REQ -> LOAD
-LOAD -> DET
-DET -> CROP
-CROP -> CLS
-CLS -> AGG
-AGG -> SCHEMA
-SCHEMA -> RESP
-REQ --> RESP : error
-```
+
+1. **HTTP request + image bytes.**
+2. **Decode + preprocess.**
+3. **Detector** (YOLO / Mask R-CNN).
+4. **Crop + resize each detection.**
+5. **Classifier** (ConvNeXt-Tiny).
+6. **Aggregate detections + classes.**
+7. **Pydantic validation.**
+8. **JSON response.** On an error, the request goes straight to the JSON response.
+
 Seven stages. The two model stages are expensive; the five other stages are where the bugs live.
 
 ### Data contracts with Pydantic

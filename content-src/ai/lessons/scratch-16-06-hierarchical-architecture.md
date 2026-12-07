@@ -97,6 +97,19 @@ If you ship hierarchical:
 
 Source: [AI Engineering from Scratch, phase 16, 06-hierarchical-architecture](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/06-hierarchical-architecture), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a decomposition error in a hierarchy surface so late?
+A: The manager delegates to the wrong sub-manager, and the sub-manager obediently works on what it was given. The error only shows at the top synthesis, one level removed from where a human could have caught it.
+Q: Why are LLM managers more fragile than human managers in a hierarchy?
+A: A human manager has stable priors about what their reports know, while an LLM manager re-reasons the org every turn from whatever is in its context. Tiny context drift makes the whole tree misallocate work.
+Q: How does a consensus loop form, and what is the cost of CrewAI's guard against it?
+A: Two sub-managers disagree, the top manager asks them to reconcile, they re-delegate, workers re-run and return slightly different answers, and the cycle repeats. CrewAI caps it with step limits, but that limit becomes another hyperparameter to tune.
+Q: How do you decide between a sequential pipeline and a hierarchy?
+A: Ask whether the task really has independent sub-teams or is one linear flow pretending to be a tree. If it is linear use sequential; if the sub-teams are real use hierarchical with explicit reconciliation rules.
+Q: Why cap tree depth at 2, and what else should guard a shipped hierarchy?
+A: Three levels already hide most errors from observability. Also set a reconciliation budget (usually 2 rounds), require provenance on every synthesis, and alert when the logged decomposition no longer covers the user query.
+```
+
 ===DEEPER===
 ## Exercises
 

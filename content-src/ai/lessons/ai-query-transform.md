@@ -10,16 +10,9 @@ The query a user types is rarely the query your retriever wants. It carries pron
 
 In a conversation, retrieval must run on a self-contained query, but the user wrote what about its pricing. Embed that and you retrieve nothing useful, its has no referent in vector space. The fix is a condensation step: give a small model the recent turns and ask it to rewrite the latest message as a standalone question, what is the pricing of the enterprise plan. This is the single highest-value transform in any multi-turn RAG system and the first one to add.
 
-```flow
-dir: LR
-hist: Chat history | store
-msg: Latest message | actor
-rw: Rewrite to standalone | model
-ret: Retriever | store
-hist -> rw : prior turns
-msg -> rw : its pricing?
-rw -> ret : enterprise plan pricing
-```
+1. **Chat history.** Gives the rewrite step the prior turns.
+2. **Latest message.** Gives it "its pricing?".
+3. **Rewrite to standalone.** Sends "enterprise plan pricing" to the retriever.
 
 ## Multi-query, HyDE, and step-back
 

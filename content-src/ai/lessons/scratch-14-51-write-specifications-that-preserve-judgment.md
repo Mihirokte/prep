@@ -35,24 +35,15 @@ The useful middle is an executable contract:
 - **Locked:** the agent must not choose. Use for public compatibility, authority, safety, irreversible cost, or a product commitment.
 - **Bounded:** the agent may choose inside explicit limits. Use for search budgets, retry counts, allowed dependencies, or a known interface family.
 - **Delegated:** the agent owns the choice and must explain it. Use for local structure, names, reversible refactors, and implementation details.
-```flow
-dir: LR
-D: Decision | step
-C: Consequence and reversibility | gate
-L: Locked | step
-B: Bounded | step
-A: Delegated | step
-H: Human checkpoint | actor
-P: Agent proposes within limits | step
-I: Agent implements and proves | step
-D -> C
-C -> L : High consequence
-C -> B : Known safe range
-C -> A : Cheap and reversible
-L -> H
-B -> P
-A -> I
-```
+
+Each decision is sorted by consequence and reversibility:
+
+| Consequence and reversibility | Decision | Then |
+|---|---|---|
+| High consequence | Locked | Human checkpoint |
+| Known safe range | Bounded | Agent proposes within limits |
+| Cheap and reversible | Delegated | Agent implements and proves |
+
 
 ## Specify Behavior Through Examples
 

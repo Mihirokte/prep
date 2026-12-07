@@ -10,31 +10,20 @@ You cannot operate what you cannot see. **Observability** is the property of bei
 - **Logs** — timestamped records of discrete events, ideally **structured** (JSON with fields, not free-text) so you can search and filter them. They answer *"what exactly happened for this request/user?"* Powerful but voluminous and costly at scale, so sample and set retention deliberately.
 - **Traces** — the path of a single request across services (next lesson). They answer *"where did the time go / where did it fail?"*
 
-```flow
-dir: LR
-sys: System behaviour | store
-metrics: Metrics | store
-logs: Logs | store
-traces: Traces | store
-what: Is something wrong | gate
-why: What happened here | gate
-where: Where did it fail | gate
-sys -> metrics : aggregate numbers
-sys -> logs : discrete events
-sys -> traces : request path
-metrics -> what : how bad
-logs -> why : per-request detail
-traces -> where : slow or failing hop
-```
+| Pillar | What it records from system behaviour | Question it answers |
+|---|---|---|
+| Metrics | Aggregate numbers | Is something wrong: how bad |
+| Logs | Discrete events | What happened here: per-request detail |
+| Traces | Request path | Where did it fail: slow or failing hop |
 
 The distinction that matters: **monitoring** is watching known signals for known failure modes (dashboards, thresholds); **observability** is having enough rich, correlated data to debug problems you *didn't* anticipate. Metrics tell you the *what*; logs and traces let you find the *why*. A useful default is Google's "Four Golden Signals" to instrument first: **latency, traffic, errors, and saturation**.
 
 ```check
 Q: Your dashboard shows a spike in 5xx errors, and a customer reports that one specific checkout failed. Which signal do you reach for to find out what happened to that customer's request?
-- Metrics, because they give exact per-request detail.
-- A longer retention window on the error-rate metric.
-* Structured logs, because they record discrete events with enough detail to filter down to one request or user.
-- None, because observability is only about dashboards and thresholds.
+- Metrics, because they keep exact per-request detail for every checkout failure.
+- A longer retention window on the error-rate metric so the spike stays visible.
+* Structured logs, because they record discrete events you can filter to one request.
+- None, because observability covers only dashboards and alert thresholds, not single requests.
 Why: Metrics are aggregates that tell you something is wrong and how bad, but they lose per-request detail. Logs answer what exactly happened for a given request, and traces show where across services it went wrong.
 ```
 

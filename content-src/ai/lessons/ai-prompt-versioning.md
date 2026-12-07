@@ -16,13 +16,11 @@ The first move is to pull the prompt out of the code and the text box and into a
 
 Shipping a prompt change combines the two eval modes into a pipeline.
 
-```steps
-Offline gate | Run the new prompt against golden and regression sets to catch obvious breakage cheaply
-Shadow | Run the new prompt on live traffic in parallel, serving the old one, and compare
-Canary | Serve the new prompt to a small traffic slice and watch the live metric
-A/B | Split traffic and decide on a metric that reflects real value, not a proxy
-Promote | Roll out fully, keeping the old version pinned for instant rollback
-```
+1. **Offline gate.** Run the new prompt against golden and regression sets to catch obvious breakage cheaply
+2. **Shadow.** Run the new prompt on live traffic in parallel, serving the old one, and compare
+3. **Canary.** Serve the new prompt to a small traffic slice and watch the live metric
+4. **A/B.** Split traffic and decide on a metric that reflects real value, not a proxy
+5. **Promote.** Roll out fully, keeping the old version pinned for instant rollback
 
 The offline set is a cheap pre-filter: it catches regressions before you spend any live traffic. But offline sets cannot capture the full production input distribution, so the real rollout decision is gated on a live metric. This echoes Huyen's point that there is no single solution to evaluation, the offline set is necessary but not sufficient, and the online signal is where you make the call.
 
@@ -42,21 +40,12 @@ Shadow mode is the safest because users never see the new output, you only compa
 
 The rollout stands or falls on the metric you gate it on. Pick one that reflects real value, task success rate, edit rate, thumbs-down rate, resolution without escalation, not a convenient proxy like response length or a raw judge score. The classic failure is gating on a proxy that improves while the real outcome gets worse: a prompt that makes answers longer can raise a looks-thorough proxy while lowering actual task success.
 
-```flow
-dir: LR
-dev: Prompt change | actor
-off: Offline eval | gate
-shadow: Shadow run | gate
-canary: Canary slice | gate
-ab: A/B metric | gate
-prod: Full rollout | step
-dev -> off : new version
-off -> shadow : passes
-shadow -> canary : no diff regression
-canary -> ab : slice healthy
-ab -> prod : metric wins
-ab --> dev : metric loses, roll back
-```
+1. **Prompt change.** The developer sends the new version to offline eval.
+2. **Offline eval.** If it passes, the version moves to a shadow run.
+3. **Shadow run.** With no diff regression, it moves to a canary slice.
+4. **Canary slice.** With the slice healthy, it moves to the A/B metric.
+5. **A/B metric.** If the metric wins, it goes to full rollout. If the metric loses, it goes back to the developer and rolls back.
+6. **Full rollout.** The last stage, reached only when the A/B metric wins.
 
 ## Rollback and attribution
 

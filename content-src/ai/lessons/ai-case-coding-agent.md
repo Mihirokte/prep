@@ -26,25 +26,13 @@ Everything runs in a sandbox: an isolated checkout with no network by default an
 
 ## The architecture
 
-```flow
-dir: TB
-issue: Issue text | actor
-loop: Agent loop | model
-search: Search and read | tool
-edit: Apply patch | tool
-test: Run tests | tool
-cap: Caps and gate | gate
-pr: Open PR | gate
-issue -> loop : task
-loop -> search : locate code
-search -> loop : files and context
-loop -> edit : change
-edit -> test : verify
-test -> loop : failures as observations
-loop -> cap : propose next step
-cap -> loop : under budget, continue
-cap -> pr : tests green, request approval
-```
+1. **Issue text.** The issue goes to the agent loop as the task.
+2. **Agent loop.** The model sends search and read a request to locate code, sends apply patch a change, and proposes each next step to caps and gate.
+3. **Search and read.** Returns files and context to the agent loop.
+4. **Apply patch.** Applies the change and passes it to run tests to verify.
+5. **Run tests.** Returns failures to the agent loop as observations.
+6. **Caps and gate.** Under budget, sends the agent loop back to continue. With tests green, requests approval and passes the patch on to open PR.
+7. **Open PR.** The final step, reached only through caps and gate.
 
 The loop is plan, act, observe, adjust: locate the code, read it, edit, run tests, read failures, re-plan. Failures return as observations so the model corrects itself. The cap-and-gate node enforces a max-iteration count and a cost budget on every step, and routes the final patch to a human approval before any PR or push.
 

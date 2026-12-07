@@ -17,16 +17,16 @@ Tic Tac Toe is the framework's own worked example — simple enough that you pra
 - a `Display` owns rendering.
 - `Game` just coordinates them.
 
-```flow
-dir: LR
-game: Game | step
-input: InputHandler | tool
-board: Board | store
-display: Display | tool
-game -> input : read move
-game -> board : makeMove
-board -> game : hasWinner
-game -> display : render
+```mermaid
+sequenceDiagram
+    participant G as Game
+    participant Inp as InputHandler
+    participant Board
+    participant Disp as Display
+    G->>Inp: read move
+    G->>Board: makeMove
+    Board->>G: hasWinner
+    G->>Disp: render
 ```
 
 Payoff: swapping console input for a GUI touches only `InputHandler`; changing win conditions touches only `Board`. Each concern is independently testable.
@@ -35,9 +35,9 @@ Signature detail worth copying: prefer `makeMove(player, row, col) -> bool` over
 
 ```check
 Q: You are extending the Tic Tac Toe design to support a GUI client instead of a console terminal. Following the lesson's separation of concerns, what is the cleanest way to make this change?
-- Update Game and Board to handle mouse click events directly.
+- Update Game and Board to handle GUI mouse click events directly.
 * Modify only InputHandler so it captures GUI clicks instead of console input.
-- Combine InputHandler and Display into a single View class that handles both rendering and clicks.
+- Merge InputHandler and Display into one View class handling rendering and clicks.
 - Change Game to accept execute(command) so any user interface can pass arbitrary commands.
 Why: Separating concerns ensures that swapping the user input mechanism from console to GUI only requires changes to InputHandler. Updating Game or Board couples core orchestration or board state to the presentation/input layer. Combining InputHandler and Display mixes two distinct concerns, and adopting a generic execute(command) hides the method contract without solving input separation.
 ```

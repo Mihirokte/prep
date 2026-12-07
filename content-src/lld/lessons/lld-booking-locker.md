@@ -8,13 +8,11 @@ Two problems where concurrency is stated, not a bonus.
 
 **BookMyShow / Movie Booking.** The single most important modeling decision: track seat availability **per showtime**, not per screen — the same physical seat is separately bookable for the 2pm and 6pm shows. Concurrency is a *hard requirement* here: two users booking the same seat, exactly one succeeds. Lock per-seat (or per-showtime) around check-and-reserve, and a multi-seat booking must be **all-or-nothing** — a partial booking on failure is an explicit test case. Design `cancel(confirmationId)` to be safe against double-cancel.
 
-```steps
-Sort | Order the requested seat ids by a global order to avoid deadlock when locking several
-Acquire | Lock all requested seats, each in that fixed order
-Check | Verify every seat is still free under the locks; if any is taken, abort
-Reserve | Mark all seats reserved together, then release the locks
-Rollback | On any failure reserve nothing, so the booking is all-or-nothing
-```
+1. **Sort.** Order the requested seat ids by a global order to avoid deadlock when locking several.
+2. **Acquire.** Lock all requested seats, each in that fixed order.
+3. **Check.** Verify every seat is still free under the locks; if any is taken, abort.
+4. **Reserve.** Mark all seats reserved together, then release the locks.
+5. **Rollback.** On any failure reserve nothing, so the booking is all-or-nothing.
 
 **Amazon Locker.** Assignment is bin-packing-flavored: pick the *smallest* available locker that still fits the package (`findSmallestFit(size)`). Same check-and-assign lock as Parking Lot so two couriers don't get the same locker.
 
@@ -22,10 +20,10 @@ A useful contrast the Locker draws out: a **pickup code is not idempotent** — 
 
 ```check
 Q: Two users try to book overlapping sets of seats at the same moment: one asks for seats 3 and 7, the other for seats 7 and 3. How does the booking design avoid deadlock?
-- Lock seats in the order each user listed them, so each request is served in the order it arrived.
-- Use one lock per screen so seats never contend with each other.
-* Sort the requested seat ids by a global order and acquire the locks in that order, so a circular wait cannot form.
-- Reserve the first seat, then retry the second until it frees up.
+- Lock seats in the order each user listed them, so requests are served as they arrive.
+- Use one lock per screen so seats on that screen never contend with each other.
+* Lock seats in a global sorted id order, so a circular wait cannot form.
+- Reserve the first seat, then keep retrying the second seat until another user frees it.
 Why: A fixed global lock order means both requests take seat 3 before seat 7, so one waits instead of each holding a lock the other needs. Locking per screen would conflate different showtimes and serialize unrelated bookings.
 ```
 

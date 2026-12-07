@@ -26,20 +26,13 @@ This lesson sets up the measurement discipline first (you cannot optimise what y
 ## The Concept
 
 ### The three budgets
-```flow
-dir: LR
-M: Model | model
-LAT: Latency ms per image | step
-MEM: Memory peak MB | store
-PWR: Power mJ per inference | step
-SHIP: Ship / no-ship decision | step
-M -> LAT
-M -> MEM
-M -> PWR
-LAT -> SHIP
-MEM -> SHIP
-PWR -> SHIP
-```
+
+1. **Model.** Measured on three budgets.
+2. **Latency:** ms per image.
+3. **Memory:** peak MB.
+4. **Power:** mJ per inference.
+5. **Ship / no-ship decision.** Made from all three budgets.
+
 - **Latency**: p50, p95, p99. Reporting only p50 (or the mean) hides tail behaviour that matters for real-time systems.
 - **Peak memory**: the maximum the device ever sees, not the steady-state average. Matters because OOMs are fatal on embedded targets.
 - **Power / energy**: millijoules per inference on a battery-powered device. Often proxied by CPU/GPU utilisation * time.

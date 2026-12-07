@@ -45,31 +45,19 @@ Here is the full computation graph from token IDs to next-token probabilities:
 8. Softmax to get probabilities.
 
 That is the entire model. No convolutions. No recurrence. Just embeddings, attention, feedforward networks, and layer norms stacked 12 times.
-```flow
-dir: TB
-A: Token IDs (batch, seq_len) | step
-B: Token Embeddings (batch, seq_len, 768) | model
-C: Position Embeddings (batch, seq_len,... | model
-D: Add | step
-E: Transformer Block 1 | model
-F: Transformer Block 2 | model
-G: ... | step
-H: Transformer Block 12 | model
-I: Layer Norm | step
-J: Linear Head (768 -> 50257) | step
-K: Softmax Next-token probabilities | step
-A -> B
-A -> C
-B -> D
-C -> D
-D -> E
-E -> F
-F -> G
-G -> H
-H -> I
-I -> J
-J -> K
-```
+
+1. **Token IDs (batch, seq_len).** Feed both the token and the position embeddings.
+2. **Token Embeddings (batch, seq_len, 768).** Go to the add step.
+3. **Position Embeddings (batch, seq_len, 768).** Go to the add step.
+4. **Add.** Sums the token and position embeddings.
+5. **Transformer Block 1.**
+6. **Transformer Block 2.**
+7. **...** Blocks 3 to 11.
+8. **Transformer Block 12.**
+9. **Layer Norm.**
+10. **Linear Head (768 -> 50257).**
+11. **Softmax.** Next-token probabilities.
+
 ### The Transformer Block
 
 Each of the 12 blocks follows the same pattern. Pre-norm architecture (GPT-2 uses pre-norm, not post-norm like the original transformer):
@@ -155,25 +143,10 @@ When you send a prompt to an LLM, inference happens in two distinct phases.
 **Decode** generates tokens one at a time. Each new token depends on all previous tokens. This phase is memory-bound -- the bottleneck is reading the model weights and KV cache from GPU memory, not the matrix math itself. The GPU's compute cores sit mostly idle waiting for memory reads. For GPT-2, each decode step takes about the same time regardless of how many FLOPs the matmuls require, because memory bandwidth is the constraint.
 
 This distinction matters for production systems. Prefill throughput scales with GPU compute (more FLOPS = faster prefill). Decode throughput scales with memory bandwidth (faster memory = faster decode). That is why NVIDIA's H100 focused on memory bandwidth improvements over the A100 -- it directly speeds up token generation.
-```flow
-dir: LR
-P1: Full prompt (all tokens known) | step
-P2: Parallel computation (compute-bound) | step
-P3: Builds KV Cache | store
-D1: Generate token N | step
-D2: Read KV Cache (memory-bound) | store
-D3: Append to KV Cache | store
-D4: Generate token N+1 | step
-Prefill: Prefill | step
-Decode: Decode | step
-P1 -> P2
-P2 -> P3
-D1 -> D2
-D2 -> D3
-D3 -> D4
-D4 --> D1 : repeat
-Prefill -> Decode
-```
+
+1. **Prefill.** Full prompt (all tokens known) -> parallel computation (compute-bound) -> builds the KV cache. Decode follows.
+2. **Decode.** Generate token N -> read the KV cache (memory-bound) -> append to the KV cache -> generate token N+1, then repeat.
+
 ### The Training Loop
 
 Training an LLM is next-token prediction. Given tokens [0, 1, 2, ..., N-1], predict tokens [1, 2, 3, ..., N]. The loss function is cross-entropy between the model's predicted probability distribution and the actual next token.

@@ -35,20 +35,15 @@ That sentence can be satisfied by software, a runbook, a data repair, or a small
 | Desired outcome | What observable state should improve? |
 | Constraints | Which safety, policy, cost, or compatibility limits are fixed? |
 | Non-goals | What tempting adjacent work is excluded? |
-```flow
-dir: LR
-U: User and situation | actor
-C: Current behavior | step
-O: Desired outcome | step
-K: Constraints | step
-N: Non-goals | step
-E: Evidence question | step
-U -> C
-C -> O
-O -> K
-K -> N
-N -> E
-```
+
+In order:
+
+1. User and situation
+2. Current behavior
+3. Desired outcome
+4. Constraints
+5. Non-goals
+6. Evidence question
 
 ## Find Solution Leakage
 

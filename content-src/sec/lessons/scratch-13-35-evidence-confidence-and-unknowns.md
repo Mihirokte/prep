@@ -248,9 +248,9 @@ The range claim shows the partial case. Only two of its eleven inputs, 95 and 10
 
 ```check
 Q: An analyst examines a compiled function calculate_tax(amount). Ghidra pseudocode indicates that calculate_tax(100) returns 15, and the analyst derives a corresponding mathematical model from the disassembled instructions. However, no dynamic execution of calculate_tax has been run yet. According to the evidence ledger rules, what is the status of the claim calculate_tax(100) == 15?
-* The claim remains unsupported because only an observed run of the function can promote a claim about behaviour.
-- The claim is promoted to pass because Ghidra decompilation and the derived table model both confirm the output value.
-- The claim transitions to unknown because the decompiler output is treated as a partial observation of execution.
+* The claim remains unsupported because only an observed run can promote a behaviour claim.
+- The claim is promoted to pass because the Ghidra pseudocode and derived model both agree.
+- The claim becomes unknown because decompiler output counts as a partial observation of execution.
 - The claim becomes verified because the evidence ledger hash chain establishes global implementation equivalence.
 Why: Neither static decompiler pseudocode nor derived models can promote a behavioral claim to supported or pass; only an observed run of the function can do so. Treating decompiler output or assembly derivations as execution observations is a common mistake, but without an execution run the claim remains unsupported rather than pass or unknown.
 ```

@@ -14,22 +14,13 @@ Guardrails sit at three points, and a serious system has all three.
 - **Output guardrails** screen what the model produced before it reaches the user: toxicity and policy checks, PII leak detection, schema and groundedness validation, refusal of disallowed content.
 - **Action guardrails** screen what the system is allowed to do with the output: approval gates on high-stakes actions, command allow and deny lists, permission and least-privilege checks on tools.
 
-```flow
-dir: LR
-user: User input | actor
-ig: Input guard | gate
-llm: LLM | model
-og: Output guard | gate
-ag: Action guard | gate
-tool: Tool or effect | tool
-out: Response | step
-user -> ig : raw input
-ig -> llm : cleaned input
-llm -> og : draft output
-og -> ag : proposed action
-ag -> tool : approved action
-og -> out : safe response
-```
+1. **User input.** The raw input goes to the input guard.
+2. **Input guard.** Passes the cleaned input to the LLM.
+3. **LLM.** Sends its draft output to the output guard.
+4. **Output guard.** Sends a proposed action to the action guard, and a safe response to the user as the response.
+5. **Action guard.** Passes only the approved action to the tool or effect.
+6. **Tool or effect.** Runs the approved action.
+7. **Response.** The safe response the user sees.
 
 ## Rule vs classifier vs LLM check
 
@@ -57,13 +48,11 @@ Guardrails are not free, and the trade-off is the real engineering content. Ever
 
 An agent with shell access is the canonical high-stakes case, and the guardrails are concrete, not a safety prompt.
 
-```steps
-Sandbox | Run every command in an isolated container with no network and no host mounts
-Allow list | Permit only an explicit set of commands and flags, deny everything else by default
-Approval gate | Require human approval for destructive or irreversible actions
-Resource caps | Bound CPU, memory, wall-clock, and output size so a bad command cannot run away
-Output screen | Run a separate call over the result before it re-enters the agent context
-```
+1. **Sandbox.** Run every command in an isolated container with no network and no host mounts.
+2. **Allow list.** Permit only an explicit set of commands and flags, deny everything else by default.
+3. **Approval gate.** Require human approval for destructive or irreversible actions.
+4. **Resource caps.** Bound CPU, memory, wall-clock, and output size so a bad command cannot run away.
+5. **Output screen.** Run a separate call over the result before it re-enters the agent context.
 
 The ordering reflects least privilege: contain the blast radius first with the sandbox, then narrow what is even attemptable with the allow list, then put a human on the few irreversible actions. A generating call that also decided its own commands were safe would be the single point an injection needs to compromise, which is why the approval gate and the output screen are separate from it.
 

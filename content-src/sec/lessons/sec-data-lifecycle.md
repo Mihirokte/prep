@@ -10,22 +10,13 @@ Protecting data includes deciding why it exists, where it flows, how long it rem
 
 Classify data by sensitivity and purpose. Map primary databases, replicas, caches, search indexes, object stores, analytics, logs, exports, and backups. Record the stable identifier that links each copy to a user or tenant. If a system cannot locate the subject's records, it cannot reliably delete them.
 
-```flow
-dir: LR
-request: Delete request | actor
-orchestrator: Deletion job | step
-primary: Primary data | store
-search: Search index | store
-objects: Object store | store
-analytics: Analytics sink | store
-audit: Safe audit record | store
-request -> orchestrator
-orchestrator -> primary
-orchestrator -> search
-orchestrator -> objects
-orchestrator -> analytics
-orchestrator -> audit : results only
-```
+1. **Delete request.** Goes to the deletion job.
+2. **Deletion job.** Dispatches to each system below.
+3. Primary data
+4. Search index
+5. Object store
+6. Analytics sink
+7. **Safe audit record.** Receives results only.
 
 Minimize collection at design time. Retention should be a policy with a duration, owner, and enforcement job, not a sentence in documentation.
 
@@ -33,14 +24,12 @@ Minimize collection at design time. Retention should be a policy with a duration
 
 Create a durable job keyed by the subject and request. Mark access disabled early, then dispatch system-specific work. Each worker deletes or irreversibly anonymizes its records and reports completion. Retrying a completed worker must be harmless.
 
-```steps
-Resolve identity | Map the request to stable internal identifiers
-Block access | Prevent new use while cleanup runs
-Delete sources | Remove primary and directly owned records
-Delete derivatives | Purge caches indexes files and analytics copies
-Verify | Require every mandatory sink to acknowledge terminal state
-Audit | Store request time scope result and errors without deleted payload
-```
+1. **Resolve identity.** Map the request to stable internal identifiers.
+2. **Block access.** Prevent new use while cleanup runs.
+3. **Delete sources.** Remove primary and directly owned records.
+4. **Delete derivatives.** Purge caches indexes files and analytics copies.
+5. **Verify.** Require every mandatory sink to acknowledge terminal state.
+6. **Audit.** Store request time scope result and errors without deleted payload.
 
 Use a dead-letter path and alert for stuck sinks. Completion is not the absence of an exception; it is positive evidence from every required system.
 

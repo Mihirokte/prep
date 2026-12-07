@@ -126,24 +126,15 @@ Key property:
 H(X,Y) \le H(X) + H(Y)
 ```
 Equality holds when $X$ and $Y$ are independent. If they share information, the joint entropy is less than the sum of individual entropies. The "missing" entropy is exactly the mutual information.
-```flow
-dir: TB
-HX: H(X) | step
-HY: H(Y) | step
-MI: MI | step
-HXgY: HXgY | step
-HYgX: HYgX | step
-HXY: HXY | step
-HXgY -> MI
-MI -> HYgX
-HX --> HXgY
-HX --> MI
-HY --> MI
-HY --> HYgX
-HXY --> HXgY
-HXY --> MI
-HXY --> HYgX
-```
+
+| Quantity | Regions it covers |
+|---|---|
+| $H(X)$ | $H(X \mid Y)$ and $I(X;Y)$ |
+| $H(Y)$ | $I(X;Y)$ and $H(Y \mid X)$ |
+| $H(X,Y)$ | $H(X \mid Y)$, $I(X;Y)$ and $H(Y \mid X)$ |
+
+Side by side, the regions run $H(X \mid Y)$, then $I(X;Y)$, then $H(Y \mid X)$.
+
 The relationships:
 - $H(X,Y) = H(X) + H(Y \mid X) = H(Y) + H(X \mid Y)$
 - $I(X;Y) = H(X) - H(X \mid Y) = H(Y) - H(Y \mid X)$

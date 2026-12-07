@@ -138,6 +138,19 @@ This lesson produces `outputs/skill-llava-vibes-eval.md`. Given a LLaVA-family c
 
 Source: [AI Engineering from Scratch, phase 12, 05-llava-visual-instruction-tuning](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/05-llava-visual-instruction-tuning), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why did LLaVA's 2-layer MLP projector win over BLIP-2's Q-Former despite using far more tokens per image?
+A: The MLP trains on plain LM loss throughout, trains in hours, and lets you swap the LLM by retraining just the projector, while the Q-Former needs its own stage 1 losses and a retrain for every encoder and LLM pairing. Once LLM contexts grew to 32k-128k, the token budget stopped being the binding constraint and simplicity dominated.
+Q: What does each of LLaVA's two training stages train, and what is each stage for?
+A: Stage 1 freezes the ViT and LLM and trains only the MLP on 558k caption pairs so it learns to map ViT space into LLM space. Stage 2 unfreezes the LLM (fully or with LoRA) along with the projector and trains on 158k visual-instruction turns to unlock dialogue.
+Q: How did LLaVA get 158k instruction turns without human annotation, and what is the weakness?
+A: It fed text-only GPT-4 the COCO captions and bounding boxes for each image and asked for conversations, detailed descriptions, and reasoning questions. GPT-4 never sees the image, so it can hallucinate plausible content, which adds some noise.
+Q: What does LLaVA-NeXT's AnyRes buy, and what does it cost in context?
+A: It splits a high-res image into a grid of 336x336 crops plus a low-res thumbnail, which made OCR and chart tasks jump. Each crop costs 576 tokens, so an image takes around 2880 visual tokens instead of 576.
+Q: What happens to the <image> placeholder in a LLaVA prompt, and how much context does it take?
+A: Before tokenization it is replaced by the 576 projected visual tokens (or about 2880 with AnyRes). At a 2048-token context that leaves only 1472 tokens for text, while at 32k it is a rounding error.
+```
+
 ===DEEPER===
 ## Exercises
 

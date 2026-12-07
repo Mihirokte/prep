@@ -8,17 +8,17 @@ A **CDN** (Content Delivery Network) is a globally distributed set of caches. Yo
 
 The cost is the same as any cache: **invalidation**. When you change an asset, edges may still serve the old copy until its TTL expires — the standard fix is content-hashed filenames (`app.9f3a.js`) so a new version is a new URL.
 
-```flow
-dir: LR
-user: User | actor
-dns: DNS (geo-routed) | store
-pop: Nearest PoP | store
-origin: Origin server | store
-user -> dns : resolve name
-dns -> user : nearest IP
-user -> pop : request asset
-pop -> user : hit, cached
-pop --> origin : miss, fetch
+```mermaid
+sequenceDiagram
+    participant User
+    participant DNS as DNS (geo-routed)
+    participant PoP as Nearest PoP
+    participant Origin as Origin server
+    User->>DNS: resolve name
+    DNS->>User: nearest IP
+    User->>PoP: request asset
+    PoP->>User: hit, cached
+    PoP-->>Origin: miss, fetch
 ```
 
 **DNS** is the internet's lookup layer: it turns a name (`api.example.com`) into an IP. It matters in system design for two reasons: it's the *first* hop of every request (a slow or failed DNS resolution stalls everything), and it's a coarse routing tool — **geo-DNS** can return different IPs by region to send users to the nearest data centre, and DNS-level failover can redirect traffic away from a dead region. TTLs on DNS records trade propagation speed against lookup load.

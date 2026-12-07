@@ -80,20 +80,12 @@ O &= \text{DFT of odd-indexed samples}
 \end{aligned}
 ```
 The symmetry means each level of recursion does $O(N)$ work, and there are $\log_2(N)$ levels. Total: $O(N \log N)$.
-```flow
-dir: TB
-X: x[0..7 | step
-O: Odd: x[1,3,5,7 | step
-E: E | step
-EK: E[0..3 | step
-OK: O[0..3 | step
-XK: X[0..7 | step
-X -> O : split even/odd
-E -> EK : 4-pt FFT
-O -> OK : 4-pt FFT
-EK -> XK : combine with twiddle factors
-OK -> XK : combine with twiddle factors
-```
+
+1. **x[0..7].** Split into even samples x[0,2,4,6] (E) and odd samples x[1,3,5,7] (O).
+2. **E and O.** Each goes through a 4-point FFT.
+3. **E[0..3] and O[0..3].** Combined with twiddle factors.
+4. **X[0..7].** The combined 8-point result.
+
 The radix-2 FFT built here is fastest when the signal length is a power of 2. Whenever a sub-problem has odd length, it falls back to the plain `dft`, so signals are often zero-padded to the next power of 2 for speed. Library FFTs such as `numpy.fft` handle any length with mixed-radix algorithms, but they are fastest on lengths with small prime factors.
 
 ### Spectral analysis
@@ -138,22 +130,12 @@ Why this matters:
 - This is exactly what happens in convolutional layers with large receptive fields.
 
 Note: the DFT computes circular convolution (the signal wraps around). For linear convolution (no wraparound), zero-pad both signals to length $N + M - 1$ before computing.
-```flow
-dir: LR
-TA: Signal x[n | step
-TB: Filter h[n | step
-FA: FFT(x) | step
-FC: FFT(x) * FFT(h) | step
-FB: FFT(h) | step
-FD: y[n | step
-TC: TC | step
-FA -> FC : multiply (fast: O(N))
-FB -> FC : multiply
-FC -> FD : IFFT
-TA --> FA : FFT
-TB --> FB : FFT
-FD --> TC : same result
-```
+
+1. **Signal x[n] and filter h[n].** Each is transformed with an FFT, giving FFT(x) and FFT(h).
+2. **`FFT(x) * FFT(h)`.** Multiply the two (fast: O(N)).
+3. **y[n].** The IFFT of the product.
+4. **Same result.** y[n] equals the result of convolving in the time domain.
+
 ### Windowing
 
 The DFT assumes the signal is periodic -- it treats the $N$ samples as one period of an infinitely repeating signal. If the signal does not start and end at the same value, this creates a discontinuity at the boundary, which shows up as spurious high-frequency content. This is called spectral leakage.

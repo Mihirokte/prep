@@ -170,6 +170,19 @@ Refuse `K > 30` or `ε > 0.3` (unsafe trust region). Refuse any PPO run without 
 
 Source: [AI Engineering from Scratch, phase 9, 08-ppo](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/08-ppo), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why can't A2C reuse a rollout for several updates, and how does PPO make reuse safe?
+A: The gradient needs data from the current policy, so after one update the old data is off-policy and reusing it biases the gradient. PPO weights each sample by the ratio pi_theta / pi_old and clips that ratio to [1 - epsilon, 1 + epsilon], so it can run about 10 epochs per rollout without the policy exploding.
+Q: In the clipped surrogate, when does a sample's policy gradient go to zero?
+A: When the advantage is positive and the ratio is already above 1 + epsilon, or the advantage is negative and the ratio is already below 1 - epsilon. The min keeps the gradient on the side where the move would hurt you, so only overshooting in the beneficial direction is cut off.
+Q: Clip fraction stays near 0. What about near 0.5? What do you change in each case?
+A: Near 0 means the clip never triggers, so raise the learning rate or epochs. Near 0.5 or higher means you are over-fitting the rollout, so lower them; healthy is about 0.1-0.3, with mean KL staying in [0, 0.02].
+Q: Why does PPO replace TRPO in practice?
+A: TRPO enforces a hard KL trust region and needs a conjugate-gradient solve per update. PPO gets a good-enough trust region from one clipped objective line, with no conjugate gradients.
+Q: Why compute the ratio as exp(log_new - log_old), and what is the most common PPO bug?
+A: Working in log space is numerically stable, unlike dividing new by old probabilities. The most common bug is a flipped sign: you maximize the surrogate, so you minimize -L_CLIP.
+```
+
 ===DEEPER===
 ## Exercises
 

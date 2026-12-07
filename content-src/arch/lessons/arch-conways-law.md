@@ -10,15 +10,9 @@ The mechanism is human, not technical: software coupling is enabled by human com
 
 **Inverse Conway Maneuver:** deliberately reorganise teams into the shape you want the *architecture* to end up in, rather than designing an architecture and hoping the org follows. If you want a modular architecture, structure teams around those modules first; the architecture follows the communication paths. The modern operational lens on this is *Team Topologies* (stream-aligned, platform, enabling, and complicated-subsystem teams).
 
-```flow
-dir: LR
-org: Team structure | actor
-comm: Communication paths | step
-arch: System structure | store
-org -> comm : shapes
-comm -> arch : copies into
-arch --> org : tension if mismatched
-```
+1. **Team structure** shapes the communication paths.
+2. **Communication paths** are copied into the system structure.
+3. **System structure** pushes back on team structure: tension if mismatched.
 
 **Interview framing:** Conway's Law is one of the highest-leverage things to raise unprompted when discussing boundaries. It reframes "how should I split this system" as inseparable from "how is my organisation structured, and can I change it." Reasoning about boundaries purely technically — data, traffic — while ignoring the org dimension is exactly the half senior interviewers listen for.
 

@@ -28,28 +28,16 @@ The catch: without labels, you cannot directly measure "right" or "wrong." You n
 ### Clustering: Grouping Similar Things Together
 
 Clustering assigns each data point to a group (cluster) so that points within the same group are more similar to each other than to points in other groups. The question is always: what does "similar" mean?
-```flow
-dir: LR
-A: Raw Data | step
-B: Choose Method | gate
-C: K-Means | step
-D: DBSCAN | step
-E: Hierarchical | step
-F: GMM | step
-G: Flat, spherical clusters | step
-H: Arbitrary shapes, noise detection | step
-I: Tree of nested clusters | step
-J: Soft assignments, elliptical clusters | step
-A -> B
-B -> C
-B -> D
-B -> E
-B -> F
-C -> G
-D -> H
-E -> I
-F -> J
-```
+
+From raw data, choose a method:
+
+| Method | Gives |
+|---|---|
+| K-Means | Flat, spherical clusters |
+| DBSCAN | Arbitrary shapes, noise detection |
+| Hierarchical | Tree of nested clusters |
+| GMM | Soft assignments, elliptical clusters |
+
 ### K-Means: The Workhorse
 
 K-Means partitions data into exactly K clusters. Each cluster has a centroid (its center of mass), and every point belongs to the nearest centroid.

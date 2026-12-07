@@ -8,18 +8,18 @@ An **API gateway** is an L7 reverse proxy specialised for API traffic. It's the 
 
 Don't confuse it with a **load balancer**: the LB spreads traffic across copies of *one* service; the gateway routes across *different* services and enforces policy. They're often layered — gateway behind an LB.
 
-```flow
-dir: LR
-client: Client | actor
-gw: API gateway | gate
-orders: Orders service | step
-users: Users service | step
-pay: Payments service | step
-client -> gw : request
-gw -> gw : auth + rate limit
-gw -> orders : /orders
-gw -> users : /users
-gw -> pay : /payments
+```mermaid
+sequenceDiagram
+    participant Client
+    participant GW as API gateway
+    participant Orders as Orders service
+    participant Users as Users service
+    participant Pay as Payments service
+    Client->>GW: request
+    GW->>GW: auth + rate limit
+    GW->>Orders: /orders
+    GW->>Users: /users
+    GW->>Pay: /payments
 ```
 
 **Service discovery** solves a related problem: in a dynamic system, service instances come and go (autoscaling, deploys, crashes) and their IPs change. Instead of hard-coding addresses, instances **register** themselves in a registry (Consul, etcd, or your platform's built-in DNS), and callers **look up** healthy instances by name.
@@ -39,10 +39,10 @@ Kubernetes bundles this in: a Service name resolves via cluster DNS to healthy p
 
 ```check
 Q: A team is migrating an e-commerce platform from a monolith to microservices (Orders, Users, Payments). They want to enforce API-key validation and global rate limiting without duplicating security logic in every service. Which architectural pattern should they implement?
-- Place a load balancer in front of each service to enforce authentication and parse API keys across service boundaries.
-- Have each internal service implement custom rate limiting and JWT validation middleware to eliminate single points of failure.
-* Deploy an API gateway in front of the services to authenticate requests, enforce rate limits, and route paths to the appropriate internal services.
-- Use service discovery registry lookups directly from public web clients to discover the IP address of each internal service.
+- Place a load balancer in front of each service to enforce authentication and parse API keys.
+- Have each service run its own rate limiting and JWT validation to avoid single points of failure.
+* Deploy an API gateway in front to authenticate requests, enforce rate limits, and route to services.
+- Let public web clients query the service discovery registry directly to find each internal service's IP.
 Why: An API gateway acts as the centralized front door that handles cross-cutting concerns such as auth, rate limiting, and request routing across distinct microservices. A load balancer alone does not enforce these policies across different services, but rather distributes traffic across copies of one service. Exposing service discovery directly to public clients breaks encapsulation and does not handle policy enforcement.
 ```
 

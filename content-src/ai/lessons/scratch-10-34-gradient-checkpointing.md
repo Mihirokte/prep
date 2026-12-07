@@ -244,6 +244,19 @@ This lesson produces `outputs/prompt-activation-recompute-policy.md` — a promp
 
 Source: [AI Engineering from Scratch, phase 10, 34-gradient-checkpointing](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/34-gradient-checkpointing), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does naive full checkpointing add about 33% to step FLOPs?
+A: A normal step is 1 unit of forward plus 2 of backward, which is 3 units. Recomputing every layer's forward during backward adds 1 more unit, giving 4, so 4/3 - 1 is about 33%.
+Q: How does selective checkpointing cut the overhead to about 5%?
+A: The attention softmax output grows with L^2 while linear activations grow with L, so at long sequences attention dominates memory. Recomputing only the attention, about 0.15 of a layer's FLOPs, saves the O(L^2) memory for (3 + 0.15)/3 - 1, about 5% extra compute.
+Q: Why is one checkpoint every sqrt(L) layers the classical choice?
+A: For layers of uniform cost, spacing checkpoints sqrt(L) apart makes memory and recompute cost both scale with sqrt(L), which balances the two. For L = 64 that means 8 checkpoints.
+Q: When does layer-level checkpointing add little or nothing?
+A: When attention already uses FlashAttention, which recomputes the softmax quickly. It also adds little for the innermost layers of a pipeline stage already in flight, since they must finish anyway.
+Q: When would you offload activations to CPU instead of recomputing them?
+A: When the GPU is memory-bound but CPU-GPU transfer bandwidth has headroom, so shipping activations over PCIe costs less than recomputing them. Mixed strategies that checkpoint some layers and offload others are common.
+```
+
 ===DEEPER===
 ## Exercises
 

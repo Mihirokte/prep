@@ -29,18 +29,15 @@ Matrices handle pairwise relationships between two sets of things. Real data doe
 ### What a tensor is
 
 A tensor is a multi-dimensional array of numbers with a uniform data type. The number of dimensions is the **rank** (or **order**). Each dimension is an **axis**. The **shape** is a tuple listing the size along each axis.
-```flow
-dir: LR
-S: Scalar rank 0 shape: () | step
-V: Vector rank 1 shape: (3,) | store
-M: Matrix rank 2 shape: (2,3) | step
-T3: 3D Tensor rank 3 shape: (2,2,2) | step
-T4: 4D Tensor rank 4 shape: (B,C,H,W) | step
-S -> V
-V -> M
-M -> T3
-T3 -> T4
-```
+
+| Name | Rank | Shape |
+|---|---|---|
+| Scalar | 0 | `()` |
+| Vector | 1 | `(3,)` |
+| Matrix | 2 | `(2,3)` |
+| 3D Tensor | 3 | `(2,2,2)` |
+| 4D Tensor | 4 | `(B,C,H,W)` |
+
 Total elements = product of all sizes. A shape `(2, 3, 4)` holds $2 \cdot 3 \cdot 4 = 24$ elements.
 
 ### Tensor shapes in deep learning

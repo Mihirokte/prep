@@ -17,20 +17,10 @@ Tighter targets cost more, so set them per system by business impact.
 
 **Failover** is switching to a standby when the primary fails — a replica database promoted to primary, or traffic rerouted to a healthy region. It can be automatic (fast, but risks flapping and split-brain) or manual (slower, safer). Whichever you choose, **rehearse it** before you need it.
 
-```flow
-dir: LR
-disaster: Disaster hits | step
-detect: Detect primary down | gate
-failover: Promote standby | step
-restore: Restore from backup | step
-rpo: Data loss within RPO | gate
-rto: Back up within RTO | gate
-disaster -> detect : alarm
-detect -> failover : reroute traffic
-detect -> restore : if data lost
-failover -> rto : service recovered
-restore -> rpo : accept data gap
-```
+1. **Disaster hits.** An alarm fires.
+2. **Detect primary down.** Promote the standby and reroute traffic, or, if data was lost, restore from backup.
+3. **Promote standby.** Service recovered: back up within RTO.
+4. **Restore from backup.** Accept the data gap: data loss within RPO.
 
 ```check
 Q: A payment processing system has an RPO of 15 minutes and an RTO of 4 hours. Following a severe database failure at 02:00, the engineering team restores data from a backup snapshot taken at 01:30 and successfully brings the service back online at 04:30. How should the outcome be evaluated against DR targets?

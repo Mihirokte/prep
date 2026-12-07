@@ -9,9 +9,9 @@ A schema migration is a distributed compatibility problem because old code, new 
 ```check
 Q: Your team needs to rename a user column from old_name to full_name on a high-traffic production table without causing downtime or breaking active application replicas. What is the correct sequence of steps?
 - Perform a single atomic deployment that alters the table to drop old_name and creates full_name
-* Expand by adding full_name, dual-write to both, backfill historical rows, validate equivalence, switch reads to full_name, and contract by dropping old_name
-- Immediately switch all application reads to full_name and run a background script to rename the column in place
-- Backfill all historical rows into full_name in a single large UPDATE query during peak hours to finish quickly
+* Add full_name, dual-write to both, backfill rows, validate equivalence, switch reads, then drop old_name
+- Switch all reads to full_name now and rename the column in place with a background script
+- Backfill all historical rows into full_name with one large UPDATE during peak hours
 Why: Following expand-migrate-contract allows old and new application versions to coexist and maintain rollback safety throughout the transition before any destructive change. Doing the migration in a single deployment or dropping the column prematurely breaks older running binaries or prevents safe rollback. Backfilling in one giant update causes locks and replica lag rather than throttled, resumable batches.
 ```
 
@@ -19,14 +19,12 @@ Why: Following expand-migrate-contract allows old and new application versions t
 
 Add the new column, table, index, or event field without removing the old representation. Prefer additive changes that both application versions can tolerate. Deploy code that understands both formats. If dual writes are required, define which representation is authoritative and how divergence is measured.
 
-```steps
-Expand | Add backward compatible schema without changing reads
-Dual write | Populate old and new forms with an explicit source of truth
-Backfill | Migrate historical rows in resumable throttled batches
-Validate | Compare counts checksums and business invariants
-Switch reads | Move behind a flag and observe real traffic
-Contract | Remove the old form after rollback is no longer required
-```
+1. **Expand.** Add backward compatible schema without changing reads.
+2. **Dual write.** Populate old and new forms with an explicit source of truth.
+3. **Backfill.** Migrate historical rows in resumable throttled batches.
+4. **Validate.** Compare counts checksums and business invariants.
+5. **Switch reads.** Move behind a flag and observe real traffic.
+6. **Contract.** Remove the old form after rollback is no longer required.
 
 A dangerous migration combines these phases in one deployment. If the new binary fails after the old column was dropped, rollback cannot start. Separating states preserves an escape route.
 
@@ -36,18 +34,18 @@ Large updates create locks, write amplification, replica lag, cache churn, and n
 
 Do not paginate a changing table with a huge offset. Use a stable cursor such as the primary key. Make the update idempotent so retrying a batch is harmless.
 
-```flow
-dir: LR
-job: Backfill worker | step
-primary: Primary database | store
-replica: Read replica | store
-guard: Load guardrails | gate
-checkpoint: Checkpoint | store
-job -> guard : may run
-guard -> primary : small batch
-primary --> replica : replicate
-job -> checkpoint : last key
-replica --> guard : lag signal
+```mermaid
+sequenceDiagram
+    participant Job as Backfill worker
+    participant Guard as Load guardrails
+    participant P as Primary database
+    participant R as Read replica
+    participant Ck as Checkpoint
+    Job->>Guard: may run
+    Guard->>P: small batch
+    P-->>R: replicate
+    R-->>Guard: lag signal
+    Job->>Ck: last key
 ```
 
 ## Validate the meaning

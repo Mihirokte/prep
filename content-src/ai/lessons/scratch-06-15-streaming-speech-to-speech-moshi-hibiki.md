@@ -150,6 +150,19 @@ Save as `outputs/skill-duplex-pipeline.md`. Pick pipeline vs full-duplex archite
 
 Source: [AI Engineering from Scratch, phase 6, 15-streaming-speech-to-speech-moshi-hibiki](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/15-streaming-speech-to-speech-moshi-hibiki), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a cascaded voice agent have a latency floor that Moshi avoids?
+A: Each pipeline stage (VAD, STT, LLM, TTS) has its own minimum latency, so the shape caps you around 300-500 ms. Moshi is one model that takes audio in and emits audio out continuously, with about 160 ms theoretical and 200 ms practical latency.
+Q: What does Moshi's inner-monologue text stream buy you?
+A: Without it, the model must model language implicitly in its acoustic stream. Emitting text tokens alongside audio improves semantic coherence and gives transcripts for free; text is predicted before the audio tokens each frame.
+Q: Why does Moshi need a small depth transformer within each 80 ms frame?
+A: The 8 Mimi codebooks in a frame have inter-codebook dependencies, so they cannot be predicted in parallel. A small 2-layer depth transformer predicts them sequentially.
+Q: You are building an enterprise agent that must call tools. Moshi or a pipeline, and why?
+A: A pipeline. Moshi is a dialogue model not trained for tool calling, weaker on long reasoning and niche facts, and holds a GPU slot per session.
+Q: How does Moshi handle interruptions and back-channels when a pipeline struggles to?
+A: It processes the user's audio stream and its own audio stream at the same time, so it hears the user while speaking. It can interrupt itself or say "mhm" without breaking its main utterance.
+```
+
 ===DEEPER===
 ## Exercises
 

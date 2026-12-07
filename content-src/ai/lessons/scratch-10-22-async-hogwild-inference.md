@@ -161,6 +161,19 @@ This lesson produces `outputs/skill-parallel-inference-router.md`. Given a reaso
 
 Source: [AI Engineering from Scratch, phase 10, 22-async-hogwild-inference](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/22-async-hogwild-inference), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does Hogwild! Inference differ from voting ensembles and multi-agent frameworks?
+A: Those approaches need explicit coordination machinery such as voting rules or sub-task assignment. Hogwild! runs N copies of the same model on one shared KV cache, so each worker sees the others' tokens immediately, and reasoning models divide the work themselves with no fine-tuning.
+Q: Why does RoPE make a shared KV cache workable?
+A: The attention score between rotated Q and K depends only on their relative distance, so a whole cached block can appear at a new offset by rotating the query instead of re-rotating every cached key. With learned or absolute positions, every concurrent write would invalidate the cache.
+Q: A 10k-token task has p = 0.7 parallelizable and c = 200 coordination tokens per worker. What speedup do 4 workers give, and why is longer better?
+A: 10000 * (0.3 + 0.7/4) + 200 * 4 = 5550 steps, about 1.8x over serial. On 50k-token problems the coordination overhead amortizes and the speedup reaches 2.5-3x.
+Q: When is Hogwild! worse than running one worker?
+A: On short interactive chat, where coordination overhead dominates, on tasks that do not parallelize, and with non-reasoning models that do not self-coordinate. It also fails across nodes, because the shared cache needs very fast synchronization.
+Q: How do Hogwild! and speculative decoding combine?
+A: They are orthogonal: speculative decoding parallelizes within one sequence and Hogwild! across workers, so each worker can run spec decode and the speedups roughly multiply. A 3x spec decode and a 1.8x Hogwild! give about 5.4x over naive single-worker decoding.
+```
+
 ===DEEPER===
 ## Exercises
 

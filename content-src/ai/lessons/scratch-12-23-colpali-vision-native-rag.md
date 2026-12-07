@@ -123,6 +123,19 @@ This lesson produces `outputs/skill-vision-rag-designer.md`. Given a document-RA
 
 Source: [AI Engineering from Scratch, phase 12, 23-colpali-vision-native-rag](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/23-colpali-vision-native-rag), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does text-RAG lose so much on visually rich PDFs?
+A: OCR drops chart data, chunking breaks table rows across chunks, multi-column layout flattens and figure annotations disappear. Facts like Q3 growth in a chart or a contract's signature block never reach the retriever.
+Q: How does MaxSim score a page in ColPali, and why is that better than one vector per page?
+A: Each query token takes its best-matching page patch by cosine similarity, and the score is the sum over query tokens. Each query term finds its own local match instead of everything being averaged into one document vector.
+Q: What is ColPali's main cost, and how is it reduced?
+A: Storage: a 50-page report with 729 patches of 128 dims is about 18 MB raw, roughly 120x a text-RAG index. 8x PQ or OPQ quantization brings it to about 2.3 MB, about 15x, which is usually tolerable.
+Q: When would you choose VisRAG over ColPali?
+A: When scale matters more than recall. VisRAG pools each page into one vector for bi-encoder retrieval, which gives faster indexing and smaller storage but weaker recall.
+Q: When does text-RAG still win over vision-native RAG?
+A: For pure-text documents with no layout signal, multi-million-page archives where storage dominates cost, and regulatory settings that require extractable OCR text. Text-RAG is simpler and cheaper to store there.
+```
+
 ===DEEPER===
 ## Exercises
 

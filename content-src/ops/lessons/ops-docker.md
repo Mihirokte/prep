@@ -8,13 +8,11 @@ A container packages your application **together with everything it needs to run
 
 The mental model: an **image** is a read-only, layered blueprint built from a `Dockerfile`; a **container** is a running instance of that image. Layers are cached and shared, so two images built on the same base share those bytes.
 
-```steps
-Dockerfile | Write the layered recipe: base image, dependencies, your app
-Build | Build the read-only image; each instruction becomes a cached, shareable layer
-Push | Store the versioned image in a registry
-Run | Start a container, a running instance of that image, on any host
-Dispose | Treat the container as throwaway; the next deploy replaces it
-```
+1. **Dockerfile.** Write the layered recipe: base image, dependencies, your app.
+2. **Build.** Build the read-only image; each instruction becomes a cached, shareable layer.
+3. **Push.** Store the versioned image in a registry.
+4. **Run.** Start a container, a running instance of that image, on any host.
+5. **Dispose.** Treat the container as throwaway; the next deploy replaces it.
 
 Containers are **not** virtual machines. A VM ships a whole guest OS and boots in seconds-to-minutes; a container shares the host kernel and starts in milliseconds, using isolation primitives (namespaces, cgroups) rather than hardware virtualization. That lightness is why you can pack many containers on one host and start them on demand.
 
@@ -28,7 +26,7 @@ Q: A developer is containerizing a microservice for production using Docker. Whi
 - Use a heavy base OS image that includes compilers so runtime debugging tools are available inside production containers.
 - Write customer uploaded session files directly into the container's local filesystem to avoid external network calls.
 - Run each container as a full guest OS with its own dedicated hardware virtualization kernel.
-* Use multi-stage builds to strip build tools from the final image and store user session data in an external database.
+* Use multi-stage builds to strip build tools from the image and store sessions in an external database.
 Why: Multi-stage builds exclude build dependencies to keep images lean, and storing state externally ensures data persists when disposable containers are replaced during deploys. Retaining build tools enlarges images and attack surface, saving state to the writable layer leads to data loss, and containers share the host kernel rather than running hardware-virtualized guest operating systems.
 ```
 

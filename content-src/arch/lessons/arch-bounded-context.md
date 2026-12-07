@@ -12,23 +12,13 @@ Fowler's example: at a utility company, "meter" meant subtly different things in
 
 **How to spot one:** look for where the *language changes*. If the "Customer" the sales team means (a lead, a deal stage) is a fundamentally different concept from the "Customer" support means (a ticket history, an entitlement), you have found a context boundary — even if today's code has one `Customer` class serving both.
 
-```flow
-dir: LR
-word: Word Customer | step
-sales: Sales context | store
-support: Support context | store
-lead: Lead, deal stage | step
-ticket: Tickets, entitlement | step
-word -> sales : means
-word -> support : means
-sales -> lead : models as
-support -> ticket : models as
-```
+1. **Word Customer in the Sales context** -> modeled as lead, deal stage.
+2. **Word Customer in the Support context** -> modeled as tickets, entitlement.
 
 ```check
 Q: In a financial platform, the marketing team defines an Account as a user acquisition funnel with lead sources and referral tracking, whereas the core banking team defines an Account as an interest-bearing ledger with balance and posting rules. How should domain-driven design be applied here?
 - Create a single unified Account class shared across all modules with fields for both marketing metrics and banking balances.
-- Force both teams to agree on a single canonical definition of Account so that the term means the same thing everywhere.
+- Force both teams to agree on one canonical Account definition so the term means the same everywhere.
 * Define separate bounded contexts for marketing and core banking with distinct Account models and an explicit mapping between them.
 - Split the database immediately without defining boundaries, since different teams must never share any domain concepts.
 Why: The term Account is a polyseme that represents genuinely different concepts with different rules in marketing versus banking. DDD resolves this by giving each context its own internal model rather than forcing an awkward single canonical class. The tempting mistake of creating a single shared class violates bounded context boundaries and leads to conflicting domain logic.

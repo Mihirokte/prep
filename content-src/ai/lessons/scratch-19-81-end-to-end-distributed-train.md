@@ -22,22 +22,15 @@ A capstone is the proof that the pieces fit together. [Collective Ops From Scrat
 This lesson runs the end-to-end demo and verifies four invariants: (a) the loss decreases monotonically across the 20 steps within float noise, (b) every rank holds the same parameter norm at every step, (c) the per-rank optimiser memory equals the ZeRO-1 formula 12P/N bytes, and (d) the checkpoint at step 10 reloads byte-equal at restart. The demo self-terminates: 20 steps, single command, exit 0.
 
 ## The Concept
-```flow
-dir: TB
-A: spawn 4 ranks | step
-B: broadcast initial GPT params | model
-C: for step in 20: forward + backward on... | step
-D: ZeRO-1 step: reduce_scatter grads + A... | step
-E: at step 10: save sharded checkpoint | step
-F: continue to step 20 | step
-G: memory profile + resume verify + exit 0 | store
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-```
+
+1. **spawn 4 ranks.**
+2. **broadcast initial GPT params.**
+3. **for step in 20.** forward + backward on rank-local batch.
+4. **ZeRO-1 step.** reduce_scatter grads + Adam on shard + allgather params.
+5. **at step 10.** save sharded checkpoint.
+6. **continue to step 20.**
+7. **memory profile + resume verify + exit 0.**
+
 ### The mini GPT
 
 The model is small on purpose: 2 transformer blocks, embed dim 32, 4 attention heads, vocab 64, sequence length 16, batch 4. A few thousand parameters. Big enough to exercise every wiring decision (multi-head attention runs the standard masked path; LayerNorm has weights to sync; the LM head is a separate linear projection back to the vocab). Small enough that 20 steps on 4 CPU ranks finish in seconds.

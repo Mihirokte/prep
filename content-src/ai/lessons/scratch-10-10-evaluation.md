@@ -36,14 +36,11 @@ There are three categories of evaluation, each with different cost and signal qu
 **Custom evals** are test suites you build for your specific use case. You define the inputs, the expected outputs, and the scoring function. A legal document summarizer gets evaluated on legal documents. A SQL generator gets evaluated on your database schema. These are expensive to create but they are the only evaluation that predicts production performance.
 
 **Human evals** use paid annotators to judge model outputs on criteria like helpfulness, correctness, fluency, and safety. The gold standard for open-ended tasks where automated scoring fails. Chatbot Arena has collected over 2 million human preference votes across 100+ models. The downside: cost ($0.10-$2.00 per judgment) and speed (hours to days).
-```flow
-dir: TB
-B: Benchmarks (MMLU, HumanEval) Cheap, s... | step
-C: Custom Evals Your task, your data Hig... | step
-H: Human Evals (Chatbot Arena) Gold stan... | actor
-B -> C : rough model selection
-C -> H : ambiguous cases
-```
+
+1. **Benchmarks (MMLU, HumanEval).** Cheap, standardized, gameable, stale. Use them for rough model selection, then move to custom evals.
+2. **Custom Evals.** Your task, your data, highest signal, expensive to build. Send ambiguous cases on to human evals.
+3. **Human Evals (Chatbot Arena).** Gold standard, slow, costly.
+
 ### Why Benchmarks Break
 
 Three mechanisms cause benchmark scores to stop reflecting real capability.
@@ -77,21 +74,14 @@ Failure modes: judge models exhibit position bias (prefer the first response in 
 Chatbot Arena's approach. Show two responses to the same prompt from different models. A human (or LLM judge) picks the better one. From thousands of these comparisons, compute an ELO rating for each model -- the same system used in chess.
 
 ELO advantages: relative ranking is more reliable than absolute scoring, handles ties gracefully, and converges with fewer comparisons than scoring every output independently. As of early 2026, Chatbot Arena ranks show GPT-4o, Claude 3.5 Sonnet, and Gemini 1.5 Pro within 20 ELO points of each other at the top.
-```flow
-dir: LR
-P: Prompt | step
-MA: Model A Output | model
-MB: Model B Output | model
-J: Judge (Human or LLM) | actor
-W: A Wins / B Wins / Tie | step
-E: ELO Update K=32 | step
-P -> MA
-P -> MB
-MA -> J
-MB -> J
-J -> W
-W -> E
-```
+
+1. **Prompt.** Goes to both models.
+2. **Model A Output.** Goes to the judge.
+3. **Model B Output.** Goes to the judge.
+4. **Judge (Human or LLM).** Picks a result.
+5. **A Wins / B Wins / Tie.**
+6. **ELO Update**, K=32.
+
 ### Eval Frameworks
 
 **lm-evaluation-harness** (EleutherAI): the standard open-source eval framework. Supports 200+ benchmarks. Run any Hugging Face model against MMLU, HellaSwag, ARC, etc. with one command. Used by the Open LLM Leaderboard.

@@ -165,6 +165,19 @@ Refuse to ship a DQN with no target network, no replay buffer, or ε held at 1. 
 
 Source: [AI Engineering from Scratch, phase 9, 05-dqn](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/05-dqn), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does naive Q-learning with a neural network diverge, and which DQN tricks address it?
+A: Function approximation plus bootstrapping plus off-policy learning (the deadly triad) has no convergence guarantee. DQN stabilizes it with experience replay, which decorrelates transitions, and a target network, which freezes the bootstrap target; removing either invites divergence.
+Q: What goes wrong if you sync the target network too often or too rarely?
+A: Too often is roughly the same as having no target net, so the target moves every update and you chase your own tail. Too rarely makes targets stale; Atari DQN syncs every 10,000 env steps, about 1/100 of the training horizon.
+Q: How does Double DQN reduce overestimation?
+A: The max over noisy Q estimates is biased upward. Double DQN uses the online net to select argmax a' and the target net to evaluate that action, which removes most of the bias and is the default in production.
+Q: When is clipping rewards to -1, 0, +1 the wrong choice?
+A: Clipping stops one game with rewards of 1000+ from dominating the gradient, which suits Atari where only the sign matters. It is wrong whenever reward magnitude carries meaning for the task.
+Q: Why not start training as soon as the replay buffer has a few transitions?
+A: Early gradients on about 20 samples overfit. Wait until the buffer holds a few thousand transitions; the original Atari DQN collected 50,000 before learning.
+```
+
 ===DEEPER===
 ## Exercises
 

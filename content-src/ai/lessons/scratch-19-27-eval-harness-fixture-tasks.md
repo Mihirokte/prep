@@ -29,16 +29,12 @@ The third is per-task drift. The eval was run on Monday with 100 tasks and on Fr
 The harness is the program that turns these failures into facts. It runs every fixture, every time, in a reproducible order, against a verifier that returns true or false on a deterministic check.
 
 ## The Concept
-```flow
-dir: LR
-F1: fixtures/task_001/ task.json + expected/ | step
-Harness: Harness for each task: setup / run ag... | step
-F2: fixtures/task_002/ ... | step
-Report: EvalReport pass@1 / pass@k mean ms /... | step
-F1 -> Harness
-F2 -> Harness
-Harness -> Report
-```
+
+1. **fixtures/task_001/, task.json + expected/.** Goes into the harness.
+2. **fixtures/task_002/ ...** Goes into the harness.
+3. **Harness, for each task: setup / run agent k samples / verify each sample / record latency, cost.** Produces the report.
+4. **EvalReport, pass@1 / pass@k / mean ms / p95 ms / mean cost.**
+
 A `FixtureTask` is a small JSON file plus an optional `expected/` directory. The JSON declares an `id`, a `goal` (the prompt fed to the agent), a `setup` block (files to drop into the scratch dir), and a `verifier` block. The verifier block names a function in the harness's verifier registry and supplies its arguments.
 
 Three verifier shapes cover the majority of useful tasks.
@@ -52,18 +48,13 @@ The third is `shell_exit_zero`. The harness runs a shell command (through the sa
 The harness runs each task `k` times. Pass@k is `1 - (1 - p)^k` where p is the empirical pass rate; the harness also reports raw counts so you can spot variance. Latency is wall-clock per sample. Cost is whatever the agent self-reports (token count, USD, or both); the harness sums it across samples and presents the per-task and aggregate numbers.
 
 ## Architecture
-```flow
-dir: TB
-Harness: EvalHarness | step
-Task: FixtureTask goal / setup / verifier | step
-Loop: for each task: prepare scratch dir fr... | step
-TaskReport: TaskReport task_id / k / passes / pas... | step
-EvalReport: EvalReport total tasks / pass@1 / pas... | step
-Harness -> Task : load
-Harness -> Loop
-Loop -> TaskReport
-TaskReport -> EvalReport : aggregate
-```
+
+1. **EvalHarness.** Loads each FixtureTask, then runs the loop.
+2. **FixtureTask, goal / setup / verifier.**
+3. **for each task: prepare scratch dir from setup. for sample in range k: run candidate task, scratch_dir -> SampleResult. verify sample, task -> bool. record per-task aggregate.** Produces a TaskReport.
+4. **TaskReport, task_id / k / passes / pass_rate / mean_latency / mean_cost.** Aggregated into the EvalReport.
+5. **EvalReport, total tasks / pass@1 / pass@k / p95 latency.**
+
 The candidate is a callable: `Callable[[FixtureTask, str], SampleResult]`. The harness creates the scratch directory via `tempfile.mkdtemp()` and passes its path as a plain string. The harness does not care how the candidate works. The candidate could be a deterministic patch applier (useful for harness self-tests), a real LLM agent, a fuzzer. The contract is the SampleResult.
 
 ## What you will build

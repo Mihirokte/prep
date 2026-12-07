@@ -52,20 +52,16 @@ INT4:  [1 sign] [3 value]                   = 4  bits (16 levels total)
 **INT8** is an integer format. No exponent, no mantissa. Just 256 evenly spaced values from -128 to 127. You need a scale factor to map floating-point weights into this range. The advantage: integer arithmetic is faster and more power-efficient than floating-point. INT8 matrix multiplication on an A100 runs at 624 TOPS versus 312 TFLOPS for FP16.
 
 **INT4** pushes further. Only 16 possible values. The scale factor does heavy lifting. Quality depends entirely on how you choose the scale and which weights you quantize. State-of-the-art INT4 methods (GPTQ, AWQ) retain 95%+ of original model quality.
-```flow
-dir: LR
-FP32: FP32 32 bits 4 bytes/param Training g... | step
-BF16: BF16 16 bits 2 bytes/param Training d... | step
-FP16: FP16 16 bits 2 bytes/param Inference... | step
-FP8: FP8 8 bits 1 byte/param 30-50% faster | step
-INT8: INT8 8 bits 1 byte/param 2x throughput | step
-INT4: INT4 4 bits 0.5 bytes/param 4x compre... | step
-FP32 -> BF16 : training
-BF16 -> FP16 : inference
-FP16 -> FP8 : H100 native
-FP16 -> INT8 : server deploy
-FP16 -> INT4 : edge/laptop
-```
+
+| Format | Bits | Bytes/param | Note | Path |
+|---|---|---|---|---|
+| FP32 | 32 | 4 | Training gold standard | Starting point |
+| BF16 | 16 | 2 | Training default | From FP32, for training |
+| FP16 | 16 | 2 | Inference baseline | From BF16, for inference |
+| FP8 | 8 | 1 | 30-50% faster | From FP16, H100 native |
+| INT8 | 8 | 1 | 2x throughput | From FP16, server deploy |
+| INT4 | 4 | 0.5 | 4x compression | From FP16, edge/laptop |
+
 ### How Quantization Works
 
 The core operation is simple. Take a tensor of floating-point values, find a scale factor, multiply, round to the nearest integer, and store the integers plus the scale factor.
@@ -101,16 +97,12 @@ Not everything in a model tolerates quantization equally. There is a clear hiera
 **KV cache (high sensitivity).** The key-value cache stores attention states for all previous tokens. At long context lengths, the KV cache dominates memory. For a 70B model at 32K context, the KV cache alone is 40GB in FP16. Quantizing the KV cache to FP8 or INT8 saves massive memory but any error compounds across all future attention computations. The quality impact scales with sequence length.
 
 **Attention logits (most sensitive).** The softmax in attention is highly sensitive to small changes in its inputs. A quantization error of 0.01 in a pre-softmax logit can shift the attention distribution meaningfully. Most quantization schemes keep attention computation in higher precision (FP16 or BF16) even when everything else is quantized.
-```flow
-dir: TB
-W: Weights Gaussian, near zero INT4 work... | step
-A: Activations Wider range, outliers INT... | step
-KV: KV Cache Errors compound FP8 or INT8 | store
-ATT: Attention Logits Softmax amplifies er... | step
-W -> A : safe
-A -> KV : careful
-KV -> ATT : dangerous
-```
+
+1. **Weights.** Gaussian, near zero, INT4 works well. The step to activations: safe.
+2. **Activations.** Wider range, outliers, INT8 with care. The step to the KV cache: careful.
+3. **KV Cache.** Errors compound, FP8 or INT8. The step to attention logits: dangerous.
+4. **Attention Logits.** Softmax amplifies error, keep in FP16.
+
 ### PTQ vs QAT
 
 **Post-Training Quantization (PTQ)** quantizes an already-trained model. No retraining. You take the FP16 weights, compute scale factors, round, and deploy. Fast (minutes to hours) and cheap. Works well for INT8 and FP8. For INT4, naive PTQ often fails badly because rounding errors accumulate. Advanced PTQ methods (GPTQ, AWQ) use calibration data to minimize the quantization error.
@@ -133,17 +125,13 @@ KV -> ATT : dangerous
 **AWQ (Activation-Aware Weight Quantization)** observes that a small fraction of weights (about 1%) are disproportionately important because they multiply with large activation values. AWQ identifies these salient weights using calibration data and scales them up before quantization (then scales the corresponding activations down). This keeps the important weights in a range where INT4 quantization is accurate. AWQ typically matches or slightly beats GPTQ quality while being 1.5-2x faster to apply.
 
 **GGUF (GPT-Generated Unified Format)** is the file format used by llama.cpp and its ecosystem. It supports mixed quantization: different layers get different bit widths. The first and last layers (embedding and output head) are typically kept at higher precision. Middle layers get INT4 or INT3. GGUF files are self-contained: weights, tokenizer, metadata all in one file. The format is designed for CPU inference and Apple Silicon, where loading the entire model into memory and running matrix multiplications on the CPU or Metal GPU is the standard path. Q4_K_M is the most popular GGUF quantization variant, balancing quality and size.
-```flow
-dir: TB
-GPTQ_: GPTQ Hessian-guided Per-layer optimiz... | step
-AWQ_: AWQ Activation-aware Salient weight s... | step
-GGUF_: GGUF Mixed precision CPU + Metal opti... | step
-GPU: GPU inference (CUDA, ROCm) | step
-EDGE: Edge / Laptop (CPU, Metal) | step
-GPTQ_ -> GPU
-AWQ_ -> GPU
-GGUF_ -> EDGE
-```
+
+| Method | Approach | Target |
+|---|---|---|
+| GPTQ | Hessian-guided, per-layer optimization, popular on HuggingFace | GPU inference (CUDA, ROCm) |
+| AWQ | Activation-aware, salient weight scaling, 1.5-2x faster than GPTQ | GPU inference (CUDA, ROCm) |
+| GGUF | Mixed precision, CPU + Metal optimized, llama.cpp ecosystem | Edge / Laptop (CPU, Metal) |
+
 ### Quality Measurement
 
 How do you know if your quantized model is still good?

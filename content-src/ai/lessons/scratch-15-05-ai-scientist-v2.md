@@ -78,6 +78,19 @@ v2 has the weakest automatic evaluator of the three, the widest output surface, 
 
 Source: [AI Engineering from Scratch, phase 15, 05-ai-scientist-v2](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/05-ai-scientist-v2), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why is research harder to close in a loop than AlphaEvolve's or DGM's tasks?
+A: A research result has no machine-checkable correctness criterion; reviewers judge it, not unit tests. AI Scientist v2 therefore has the weakest automatic evaluator, so the sandbox, review and disclosure controls do most of the safety work.
+Q: What does one v2 paper passing an ICLR 2025 workshop review actually show?
+A: It is a proof of concept, not a reliability claim. Workshop papers are a lower bar than main-conference papers, peer review is noisy, and the paper's origin was disclosed.
+Q: Why is polished figure output a danger rather than a plus?
+A: The VLM figure critique produced publication-grade visuals that masked experimental weaknesses, while 42% of experiments failed from coding errors. A system that looks convincing without doing convincing research is more dangerous than one that fails obviously, so evaluation must reach the underlying claims.
+Q: Which step mislabels ideas, and what does that resemble?
+A: The literature-retrieval novelty check frequently flagged established concepts as novel. It is the research equivalent of hallucination.
+Q: Why does AI Scientist v2 need stronger isolation than AlphaEvolve?
+A: It runs LLM-written code with open-ended goals, and that code can do anything the process is allowed to do: install dangerous packages, reach the web, or spawn processes. It needs Docker at minimum, preferably seccomp or gVisor, plus manual review before any output leaves the system.
+```
+
 ===DEEPER===
 ## Exercises
 

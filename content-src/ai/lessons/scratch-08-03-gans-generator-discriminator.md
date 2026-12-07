@@ -126,6 +126,19 @@ This is why GAN distillation (SDXL-Turbo, SD3-Turbo, ADD, LCM) is the dominant t
 
 Source: [AI Engineering from Scratch, phase 8, 03-gans-generator-discriminator](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/03-gans-generator-discriminator), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does the generator minimize -log D(G(z)) instead of log(1 - D(G(z)))?
+A: When D confidently labels a fake as fake, log(1 - D(G(z))) saturates and G's gradient is basically zero, so G cannot improve. The non-saturating form blows up when D is confident, which gives G a strong signal.
+Q: In the 1-D two-Gaussian example, how do you spot mode collapse, and why does D not fix it?
+A: Sample 500 points and count each side of zero; if one mode gets fewer than 50, it is starved. D stops correcting the missing mode because it never sees it as a fake.
+Q: Your discriminator reaches over 95% accuracy. What does that mean and what do you change?
+A: D is too strong, so G gets no useful gradient and is effectively dead. Cut D's learning rate by 2-5x or add instance/layer noise; WGAN-GP also fixes the vanishing gradient by replacing BCE with Wasserstein distance plus a gradient penalty.
+Q: Why is batch norm risky inside a GAN discriminator?
+A: Real and fake batches passing through the same BN layer mix their statistics. Use instance norm or spectral norm instead.
+Q: GANs lost on open-domain quality. Why are they still central to fast text-to-image?
+A: A GAN is one forward pass with no prefill/decode stages and no KV-cache pressure. Adversarial distillation (SDXL-Turbo, SD3-Turbo) collapses a 20-50-step diffusion pipeline into 1-4 GAN-style passes while keeping the diffusion base's distribution.
+```
+
 ===DEEPER===
 ## Exercises
 

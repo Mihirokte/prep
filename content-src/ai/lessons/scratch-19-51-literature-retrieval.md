@@ -36,34 +36,19 @@ Paper
 The references and citations fields form the directed citation graph. The two mock APIs return overlapping but not identical fields, so the corpus loader unions them on `id`.
 
 ## Architecture
-```flow
-dir: TB
-Q: query string | step
-A: arxiv mock client | actor
-S: semantic scholar mock client | actor
-L: load corpus | step
-B: bm25 index | store
-G: citation graph | step
-R1: lexical hits | step
-H: expand hops 1 to 2 | step
-R2: graph hits | step
-M: merge and dedup | step
-O: ranked paper list | step
-Q -> A
-Q -> S
-A -> L
-S -> L
-L -> B
-L -> G
-Q -> B
-B -> R1
-R1 -> H
-G -> H
-H -> R2
-R1 -> M
-R2 -> M
-M -> O
-```
+
+1. **query string.** Goes to both mock clients and to the BM25 index.
+2. **arxiv mock client.** Feeds load corpus.
+3. **semantic scholar mock client.** Feeds load corpus.
+4. **load corpus.** Builds the BM25 index and the citation graph.
+5. **bm25 index.** Turns the query into lexical hits.
+6. **citation graph.** Feeds the hop expansion.
+7. **lexical hits.** Feed the hop expansion and the merge.
+8. **expand hops 1 to 2.** Uses the citation graph and produces graph hits.
+9. **graph hits.** Feed the merge.
+10. **merge and dedup.** Combines lexical hits and graph hits.
+11. **ranked paper list.** The output.
+
 The retrieval client owns both passes and the merge. The caller hands it a query and gets back a ranked list where each entry carries per paper score fields (`bm25_score`, `graph_distance`, `recency_score`, `final_score`) that explain the ranking.
 
 ## BM25 from scratch

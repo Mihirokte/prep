@@ -23,16 +23,13 @@ A reasoning model spends tokens thinking before it answers. Those tokens cost mo
 
 ## The latency, price, quality triangle
 
-```flow
-dir: TB
-task: Task + eval | gate
-q: Quality | step
-l: Latency | step
-p: Price | step
-task -> q : must pass eval
-task -> l : budget per call
-task -> p : budget per 1k calls
-```
+The task and its eval set three constraints:
+
+| Constraint | What the task sets |
+|---|---|
+| Quality | Must pass eval |
+| Latency | Budget per call |
+| Price | Budget per 1k calls |
 
 You rarely get all three. A frontier model maximises quality but costs more and is slower; a small model wins latency and price but may fail the eval. The job is to find the point on the triangle your product actually needs, not the globally strongest model.
 
@@ -52,13 +49,11 @@ These are illustrative ratios to show the shape, not quoted prices. The gap betw
 
 Pick the model with your eval, not a leaderboard. The process:
 
-```steps
-Define the task | Write 20 to 100 representative inputs with known-good outputs or a grading rubric
-Set the bar | Decide the minimum quality score and the latency and cost budgets the product needs
-Run candidates | Score each model tier on the same eval, record quality, p50/p95 latency, cost per call
-Pick the smallest pass | Choose the cheapest, fastest model that clears the quality bar
-Re-check on drift | Re-run when you change the prompt, the data, or the model version
-```
+1. **Define the task.** Write 20 to 100 representative inputs with known-good outputs or a grading rubric
+2. **Set the bar.** Decide the minimum quality score and the latency and cost budgets the product needs
+3. **Run candidates.** Score each model tier on the same eval, record quality, p50/p95 latency, cost per call
+4. **Pick the smallest pass.** Choose the cheapest, fastest model that clears the quality bar
+5. **Re-check on drift.** Re-run when you change the prompt, the data, or the model version
 
 > **Interview.** Asked how to choose a model, do not name one. Say: define the task and an eval, set quality, latency, and cost budgets, score tiers on that eval, pick the smallest model that passes, and wire a fallback. That answer survives any model release.
 

@@ -26,24 +26,16 @@ By 2026, pure CNNs are still competitive on edge devices (ConvNeXt is the strong
 ## The Concept
 
 ### The pipeline
-```flow
-dir: LR
-IMG: Image (3, 224, 224) | step
-PATCH: Patch embedding conv 16x16 s=16 -> (7... | model
-FLAT: Flatten to (196, 768) tokens | step
-CAT: Prepend [CLS | step
-POS: Add learned positional embed | model
-ENC: N transformer encoder blocks | model
-CLS: Take [CLS | step
-HEAD: MLP classifier | model
-IMG -> PATCH
-PATCH -> FLAT
-FLAT -> CAT
-CAT -> POS
-POS -> ENC
-ENC -> CLS
-CLS -> HEAD
-```
+
+1. Image (3, 224, 224)
+2. Patch embedding conv 16x16 s=16 -> (768, 14, 14)
+3. Flatten to (196, 768) tokens
+4. Prepend [CLS] token
+5. Add learned positional embed
+6. N transformer encoder blocks
+7. Take [CLS] token output
+8. MLP classifier
+
 Seven steps. Patches -> tokens -> attention -> classifier. Every variant (DeiT, Swin, ConvNeXt, MAE pretraining) changes one or two of the seven and leaves the rest alone.
 
 ### Patch embedding

@@ -125,6 +125,19 @@ This lesson produces `outputs/skill-any-to-any-pipeline-auditor.md`. Given a con
 
 Source: [AI Engineering from Scratch, phase 12, 16-mio-any-to-any-streaming](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/16-mio-any-to-any-streaming), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a single any-to-any model beat a pipeline of vision, text and speech models?
+A: Each hop in a pipeline loses information, adds latency and complicates training. One transformer over tokens from every modality avoids the hops.
+Q: How does MIO keep tokens from different modalities from colliding in one vocabulary?
+A: Each modality gets a disjoint ID range in the shared vocabulary (text 0..31999, image 32000..40191, speech after that) plus separator tokens like <image> and <speech>. The input embedding and output projection span the whole range.
+Q: How does streaming speech output work with a residual-VQ tokenizer?
+A: The transformer predicts the base-layer speech tokens, each about 50ms of audio, and a parallel residual quantizer fills in the later layers. A parallel speech decoder turns tokens into audio as they stream out.
+Q: What breaks if you skip stage 2 or stage 3 of MIO's curriculum?
+A: Skipping stage 2 (interleaved documents) loses cross-modality context. Skipping stage 3 (speech-enhanced data) leaves speech quality poor.
+Q: What is the estimated time-to-first-audio-byte for this design, and how solid is the number?
+A: About 300ms at best, summing mic tokenizing (~50ms), prefill (~100ms), first output token (~50ms) and residual-VQ plus decoding (~100-150ms). It is an estimate, since neither MIO nor AnyGPT publishes a measured figure.
+```
+
 ===DEEPER===
 ## Exercises
 

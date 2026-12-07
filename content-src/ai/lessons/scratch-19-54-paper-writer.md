@@ -25,30 +25,14 @@ A skeleton inverts that. The structure is declared up front as data. Sections ar
 This is the same discipline that earlier lessons applied to plans, tool calls, and traces. The structure is the contract.
 
 ## The Paper shape
-```flow
-dir: TB
-Paper: Paper | step
-Meta: metadata | step
-Sections: sections list | step
-Figures: figures list | step
-Bib: bibliography list | step
-Title: title | step
-Authors: authors | step
-Abstract: abstract | step
-Sec1: Section: id, title, body, cites | step
-Fig1: Figure: id, path, caption, label | step
-Entry1: BibEntry: key, fields | step
-Paper -> Meta
-Paper -> Sections
-Paper -> Figures
-Paper -> Bib
-Meta -> Title
-Meta -> Authors
-Meta -> Abstract
-Sections -> Sec1
-Figures -> Fig1
-Bib -> Entry1
-```
+
+| Paper field | Contains |
+|---|---|
+| metadata | title, authors, abstract |
+| sections list | Section: id, title, body, cites |
+| figures list | Figure: id, path, caption, label |
+| bibliography list | BibEntry: key, fields |
+
 Every field is plain Python data. The renderer is a pure function from `Paper` to a LaTeX string. The harness can introspect the paper before rendering: count sections, list missing figure files, check that every `\cite{key}` has a matching `BibEntry`.
 
 ## The render contract
@@ -60,20 +44,14 @@ Violating any of these is a render error, not a warning. The skeleton is the con
 ## Figure injection from experiments
 
 The earlier lessons in this track produced experiment outputs as JSON manifests. Each manifest carries a list of artifacts with paths and short captions. The paper writer reads that manifest and produces `Figure` records.
-```flow
-dir: LR
-Exp: experiment.json | step
-Reader: read_experiment_manifest | step
-Figs: Figure list | step
-Paper: Paper.figures | step
-Render: render_latex | step
-Out: paper.tex | step
-Exp -> Reader
-Reader -> Figs
-Figs -> Paper
-Paper -> Render
-Render -> Out
-```
+
+1. **experiment.json.**
+2. **read_experiment_manifest.**
+3. **Figure list.**
+4. **Paper.figures.**
+5. **render_latex.**
+6. **paper.tex.**
+
 The injection is deterministic. Figure ids are derived from the experiment name plus a monotonic counter. Captions come from the manifest. Paths are normalised relative to the paper's output directory so the LaTeX compiles even when the experiment outputs sit elsewhere on disk.
 
 ## The mocked prose generator
@@ -85,22 +63,12 @@ This is enough to test every behaviour of the writer. A real implementation woul
 ## The manifest output
 
 The writer emits three files into the output directory.
-```flow
-dir: TB
-Writer: PaperWriter.write | step
-Tex: paper.tex | step
-Bib: references.bib | step
-Man: manifest.json | step
-F: figures referenced | step
-C: citations used | step
-S: sections rendered | step
-Writer -> Tex
-Writer -> Bib
-Writer -> Man
-Man -> F
-Man -> C
-Man -> S
-```
+
+1. **PaperWriter.write.** Emits paper.tex, references.bib and manifest.json.
+2. **paper.tex.**
+3. **references.bib.**
+4. **manifest.json.** Covers figures referenced, citations used, and sections rendered.
+
 The manifest is what a downstream evaluator or critic loop reads. It does not parse LaTeX; it reads the manifest. The next lesson, the critic loop, takes this manifest as input and produces a feedback list. That is why the manifest is part of the contract and the LaTeX is not.
 
 ## Validation gates

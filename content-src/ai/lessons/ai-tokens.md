@@ -46,17 +46,10 @@ A request runs in two phases.
 - Prefill: the model processes the whole input in parallel to build its internal state. This is compute-heavy but one pass.
 - Decode: the model generates output one token at a time, each token depending on all previous ones. This is sequential.
 
-```flow
-dir: LR
-in: Input tokens | actor
-pre: Prefill pass | model
-dec: Decode loop | model
-out: Output tokens | actor
-in -> pre : full prompt
-pre -> dec : state ready
-dec -> dec : one token
-dec -> out : stream
-```
+1. **Input tokens.** The full prompt goes to the prefill pass.
+2. **Prefill pass.** Hands off to the decode loop once the state is ready.
+3. **Decode loop.** Loops on itself, one token per pass.
+4. **Output tokens.** Streamed out of the decode loop.
 
 The split matters for both latency and price. Time to first token is dominated by prefill (how long your input is). Time between tokens is dominated by decode. Providers often price input and output tokens differently, with output more expensive, because decode is the slower, serial phase.
 

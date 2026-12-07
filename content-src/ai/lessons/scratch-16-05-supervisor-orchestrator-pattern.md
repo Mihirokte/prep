@@ -101,6 +101,19 @@ Checklist before deploying a supervisor pattern:
 
 Source: [AI Engineering from Scratch, phase 16, 05-supervisor-orchestrator-pattern](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/05-supervisor-orchestrator-pattern), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What is the main mechanism behind the supervisor pattern's +90.2% gain on research evals?
+A: Fresh context per subagent: each worker gets its own window for one narrow question instead of carrying the lead's planning tokens. Anthropic reports that 80% of BrowseComp variance is explained by token usage alone.
+Q: When is the supervisor pattern the wrong choice?
+A: For sequential tasks where step 2 needs step 1's output, since parallelism buys nothing; for simple queries a single agent handles faster and cheaper; and when strict determinism for audit or replay matters more than adaptability.
+Q: Two workers return contradictory facts. What should the lead do, and what is the worst outcome?
+A: The lead should re-ask in another round or state the disagreement explicitly. Silently picking one side is the worst failure, because the user never learns there was a disagreement.
+Q: Why can multi-agent research not be the default for every query?
+A: It uses about 15x the tokens of a single agent. The lead should scale effort to complexity (one agent with 3-10 tool calls for simple queries, 10+ agents for complex ones) and only go multi-agent when the task value justifies the cost.
+Q: Why does Anthropic use rainbow deployments instead of blue-green for these agents?
+A: The agents are long-running and stateful, so a hot swap would break in-flight runs. Rainbow rolls new versions out gradually while old ones drain.
+```
+
 ===DEEPER===
 ## Exercises
 

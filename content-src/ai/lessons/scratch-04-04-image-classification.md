@@ -26,31 +26,19 @@ This lesson wires the entire pipeline by hand so every part is inspectable. You 
 ## The Concept
 
 ### The classification pipeline
-```flow
-dir: LR
-A: Dataset (images + labels) | step
-B: Augment (random transforms) | step
-C: Normalise (mean/std) | step
-D: DataLoader (batch + shuffle) | step
-E: Model (CNN) | model
-F: Logits (N, C) | step
-G: Cross-entropy loss | step
-H: Argmax at eval | step
-I: Backward | step
-J: Optimizer step | step
-K: Scheduler step | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-F -> H
-G -> I
-I -> J
-J -> K
-K -> E
-```
+
+1. **Dataset (images + labels).** Feeds augmentation.
+2. **Augment (random transforms).** Feeds normalisation.
+3. **Normalise (mean/std).** Feeds the DataLoader.
+4. **DataLoader (batch + shuffle).** Feeds the model.
+5. **Model (CNN).** Produces logits.
+6. **Logits (N, C).** Go to the cross-entropy loss in training and to argmax at eval.
+7. **Cross-entropy loss.** Feeds the backward pass.
+8. **Argmax at eval.** Turns logits into predictions at eval.
+9. **Backward.** Feeds the optimizer step.
+10. **Optimizer step.** Feeds the scheduler step.
+11. **Scheduler step.** Loops back to the model for the next batch.
+
 Every line in this loop is where a bug can live. Cross-entropy takes raw logits, not softmax outputs, so any `model(x).softmax()` before the loss quietly computes the wrong gradient. Augmentations apply to inputs only, not labels — except for mixup, which mixes both. `optimizer.zero_grad()` must happen once per step; skipping it accumulates gradients and looks like a wildly unstable learning rate. Each of those bugs flattens the learning curve without throwing an error.
 
 ### Cross-entropy, logits, and softmax

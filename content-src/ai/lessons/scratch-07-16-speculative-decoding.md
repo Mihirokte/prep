@@ -177,6 +177,19 @@ See `outputs/skill-spec-decode-picker.md`. The skill picks a speculative decodin
 
 Source: [AI Engineering from Scratch, phase 7, 16-speculative-decoding](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/16-speculative-decoding), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does speculative decoding not trade away output quality?
+A: Each draft token is accepted with probability min(1, q/p), and on rejection the next token is sampled from the normalized residual (q - p)_+. This keeps the output identically distributed to what the verifier would produce on its own.
+Q: What happens to speedup if the acceptance rate alpha drops, and what lowers it?
+A: Tokens per verifier call fall, since speculative decoding yields about (1 - alpha^(N+1)) / (1 - alpha) tokens per big-model call. Alpha drops when the draft is from a different family, with high-temperature sampling, and on free-form creative writing rather than code or structured output.
+Q: Why does EAGLE reach higher acceptance than a vanilla draft model?
+A: EAGLE's draft is a tiny transformer that ingests the verifier's last-layer hidden states, so its predictions correlate strongly with the verifier's distribution. Acceptance climbs from about 0.6 for vanilla to 0.85+.
+Q: What must happen to the verifier's KV cache when some drafts are rejected?
+A: Verification adds N entries to the cache, so it must be rolled back to the accepted prefix length. Production stacks write to scratch KV buffers and commit only on acceptance.
+Q: When should you not use speculative decoding?
+A: For single-sequence generation of 1-5 tokens where overhead dominates, for very high-temperature sampling where alpha drops, and in memory-constrained deployments where the draft model's extra VRAM does not fit.
+```
+
 ===DEEPER===
 ## Exercises
 

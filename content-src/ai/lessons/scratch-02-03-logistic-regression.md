@@ -57,20 +57,12 @@ The derivative has a convenient form: $\sigma'(z) = \sigma(z) (1 - \sigma(z))$. 
 ### Logistic Regression = Linear Model + Sigmoid
 
 The model computes $z = wx + b$ (same as linear regression), then applies sigmoid:
-```flow
-dir: LR
-X: Input features x | step
-L: Linear: z = wx + b | step
-S: Sigmoid: p = 1/(1+e^-z) | step
-D: p >= 0.5? | gate
-P: Predict 1 | step
-N: Predict 0 | step
-X -> L
-L -> S
-S -> D
-D -> P : Yes
-D -> N : No
-```
+
+1. **Input features x.**
+2. **Linear:** z = wx + b.
+3. **Sigmoid:** p = 1/(1+e^-z).
+4. **p >= 0.5?** Yes -> predict 1. No -> predict 0.
+
 The output $p$ is interpreted as $P(y=1 \mid x)$, the probability that the input belongs to class 1. The decision boundary is where $wx + b = 0$, which makes sigmoid output exactly 0.5.
 
 ### Binary Cross-Entropy Loss
@@ -97,23 +89,14 @@ The gradients for binary cross-entropy with sigmoid have a clean form:
 \end{aligned}
 ```
 These look identical to the linear regression gradients. The difference is that $p = \sigma(wx + b)$ instead of $p = wx + b$. The sigmoid introduces the nonlinearity, but the gradient update rule stays the same.
-```flow
-dir: TB
-A: Initialize w=0, b=0 | step
-B: Forward pass: z = wx+b, p = sigmoid z | step
-C: Compute loss: binary cross-entropy | step
-D: Compute gradients: dw = (1/n) * sum((... | step
-E: Update: w = w - lr*dw, b = b - lr*db | store
-F: Converged? | gate
-G: Model trained | model
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> B : No
-F -> G : Yes
-```
+
+1. **Initialize** w=0, b=0.
+2. **Forward pass:** z = wx+b, p = sigmoid z.
+3. **Compute loss:** binary cross-entropy.
+4. **Compute gradients:** dw = (1/n) * sum((p - y) * x) and db = (1/n) * sum(p - y), as in the formulas above.
+5. **Update:** w = w - lr*dw, b = b - lr*db.
+6. **Converged?** No -> back to step 2. Yes -> model trained.
+
 ### The Decision Boundary
 
 For a 2D input (two features), the decision boundary is the line where:

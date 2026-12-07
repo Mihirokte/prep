@@ -6,18 +6,10 @@ minutes: 3
 ---
 Persist state as an append-only sequence of events rather than current-state rows. Current state is derived by replaying the log (or replaying from a periodic snapshot).
 
-```flow
-dir: LR
-cmd: Command | actor
-log: Event log | store
-snap: Snapshot | store
-fold: Fold apply | step
-state: Current state | step
-cmd -> log : append
-snap -> fold : start from
-log -> fold : replay after
-fold -> state : derive
-```
+1. **Command** -> appended to the event log.
+2. **Snapshot** -> the fold starts from it.
+3. **Event log** -> the fold replays the events after the snapshot.
+4. **Fold apply** -> derives the current state.
 
 Two independent sources say the same thing. Fowler: "Event Sourcing ensures that all changes to application state are stored as a sequence of events... we can also use the event log to reconstruct past states." Azure's Architecture Center: "Adopt event sourcing when its benefits, like auditability and historical reconstruction, justify the pattern's complexity. For most systems and most parts of a system, traditional data management is sufficient."
 
@@ -27,10 +19,10 @@ Two independent sources say the same thing. Fowler: "Event Sourcing ensures that
 
 ```check
 Q: A team is designing an internal inventory tracker that only needs to display current stock counts. They are deciding between standard relational storage and event sourcing. What is the most appropriate architectural choice based on event sourcing trade-offs?
-- Standard relational storage, because event sourcing makes audit trails and temporal queries impossible.
-- Event sourcing, because future changes to the event payload schema can be handled with standard database ALTER statements.
-* Standard relational storage, because the system does not need auditability or temporal queries, and event replay would introduce long-term schema versioning costs.
-- Event sourcing, because it simplifies data maintenance by ensuring old events never need to be supported once replaced.
+- Standard relational storage, because event sourcing makes audit trails and temporal queries impossible to build.
+- Event sourcing, because future event payload schema changes can be handled with standard ALTER statements.
+* Standard relational storage, because it needs no auditability or temporal queries and events carry versioning costs.
+- Event sourcing, because it simplifies maintenance since old events never need support once replaced.
 Why: Event sourcing adds significant complexity, especially around schema versioning since immutable past events cannot be modified with an ALTER table. Because this application only needs current state and does not require auditability or temporal queries, traditional data management is sufficient. The tempting option of choosing event sourcing overlooks that events cannot simply be altered or dropped over time.
 ```
 

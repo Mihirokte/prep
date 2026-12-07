@@ -22,25 +22,16 @@ Agents creep. The task is "fix the login bug." The diff touches the login route,
 Scope creep is the most under-monitored failure mode in agent work because the agent narrates each step in good faith. The fix is not a stricter prompt. The fix is a contract on disk that says what was promised and a check that compares the result against the promise.
 
 ## The Concept
-```flow
-dir: LR
-Task: Task | step
-Contract: scope_contract.json | step
-Agent: Agent Loop | step
-Diff: final diff | step
-Checker: scope_checker.py | step
-Verdict: in scope? | gate
-Verify: Verification Gate | step
-Block: block + open question | step
-Task -> Contract
-Contract -> Agent
-Agent -> Diff
-Diff -> Checker
-Contract -> Checker
-Checker -> Verdict
-Verdict -> Verify : yes
-Verdict -> Block : no
-```
+
+1. **Task.** Written into `scope_contract.json`.
+2. **`scope_contract.json`.** Goes to the agent loop and to `scope_checker.py`.
+3. **Agent Loop.** Produces the final diff.
+4. **Final diff.** Goes to `scope_checker.py`.
+5. **`scope_checker.py`.** Checks the diff against the contract.
+6. **In scope?** Yes -> verification gate. No -> block + open question.
+7. **Verification Gate.**
+8. **Block + open question.**
+
 ### What goes in a scope contract
 
 | Field | Purpose |

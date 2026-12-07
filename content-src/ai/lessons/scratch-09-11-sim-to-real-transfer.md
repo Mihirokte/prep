@@ -120,6 +120,19 @@ Refuse to deploy without (a) a zero-shot sim-variant test, (b) a safety shield, 
 
 Source: [AI Engineering from Scratch, phase 9, 11-sim-to-real-transfer](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/11-sim-to-real-transfer), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What do domain randomization and system identification each do about the reality gap, and what is each one's weakness?
+A: Domain randomization varies sim parameters during training so the policy generalizes across the range and needs no real data, but over-randomizing produces an overly cautious policy. System identification measures the real system and fits the sim to it, but un-identified effects such as motor deadband stay invisible to the policy.
+Q: You train with slip ~ Uniform[0, 0.9] and the policy never takes the optimal path. Why, and what should the range be?
+A: Too much randomization makes the policy so risk-averse it avoids the optimal path. Match the expected real-world distribution; a DR range wider than 3x measured real variability is flagged as likely over-randomized.
+Q: Why train a privileged teacher and distill a student instead of training the deployed policy directly?
+A: In simulation the teacher can use ground truth such as friction and terrain height to learn quickly. The student sees only real-sensor observations and learns to infer those features from history, so it is robust across physical parameters.
+Q: Randomizing camera hue did not help your robot transfer. What probably went wrong?
+A: You randomized the wrong parameter: if the real gap is something like motor delay, randomizing appearance does nothing. Profile the real robot first to find which parameters actually differ.
+Q: What should you check before deploying a sim-trained policy to hardware?
+A: Test zero-shot on a held-out harder sim variant, because a policy that fails there will fail in the real world too. Also add a non-learned safety shield with rate, torque and joint limits, plus a rollback plan.
+```
+
 ===DEEPER===
 ## Exercises
 

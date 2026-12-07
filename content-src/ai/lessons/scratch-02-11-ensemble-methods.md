@@ -42,33 +42,13 @@ The key requirement is **diversity**. If all models make the same errors, combin
 ### Bagging (Bootstrap Aggregating)
 
 Bagging creates diversity by training each model on a different bootstrap sample of the training data.
-```flow
-dir: TB
-D: Training Data | step
-B1: Bootstrap Sample 1 | step
-B2: Bootstrap Sample 2 | step
-B3: Bootstrap Sample 3 | step
-BN: Bootstrap Sample N | step
-M1: Model 1 | model
-M2: Model 2 | model
-M3: Model 3 | model
-MN: Model N | model
-V: Average or Majority Vote | step
-P: Final Prediction | step
-D -> B1
-D -> B2
-D -> B3
-D -> BN
-B1 -> M1
-B2 -> M2
-B3 -> M3
-BN -> MN
-M1 -> V
-M2 -> V
-M3 -> V
-MN -> V
-V -> P
-```
+
+1. **Training Data.** Drawn into Bootstrap Sample 1, 2, 3 ... N.
+2. **Bootstrap Sample 1 to N.** Each trains its own model, Model 1 to Model N.
+3. **Model 1 to Model N.** Each feeds the vote.
+4. **Average or Majority Vote.** Gives the final prediction.
+5. **Final Prediction.**
+
 A bootstrap sample is drawn with replacement from the original data, same size as the original. About 63.2% of unique samples appear in each bootstrap. The remaining 36.8% (out-of-bag samples) provide a free validation set.
 
 Bagging reduces variance without increasing bias much. Each individual tree overfits to its bootstrap sample, but the overfitting is different for each tree, so averaging cancels out the noise.
@@ -78,26 +58,13 @@ Bagging reduces variance without increasing bias much. Each individual tree over
 ### Boosting (Sequential Error Correction)
 
 Boosting trains models sequentially. Each new model focuses on the examples that previous models got wrong.
-```flow
-dir: LR
-D: Data with weights | step
-M1: Model 1 | model
-E1: Find errors | step
-W1: Increase weights on errors | step
-M2: Model 2 | model
-E2: Find errors | step
-W2: Increase weights on errors | step
-M3: Model 3 | model
-F: Weighted sum of all models | step
-D -> M1
-M1 -> E1
-E1 -> W1
-W1 -> M2
-M2 -> E2
-E2 -> W2
-W2 -> M3
-M3 -> F
-```
+
+1. **Data with weights.** Trains Model 1.
+2. **Model 1.** Find errors, then increase weights on errors.
+3. **Model 2.** Trained on the reweighted data. Find errors, then increase weights on errors.
+4. **Model 3.** Trained on the reweighted data.
+5. **Weighted sum of all models.** The final output.
+
 Boosting reduces bias. Each new model corrects the systematic errors of the ensemble so far. The final prediction is a weighted sum of all models, where better models get higher weights.
 
 The tradeoff: boosting can overfit if you run too many rounds, because it keeps fitting harder examples, some of which may be noise.
@@ -161,28 +128,13 @@ For tabular data, XGBoost (and its successor LightGBM) consistently outperforms 
 ### Stacking (Meta-Learning)
 
 Stacking uses the predictions of multiple base models as features for a meta-learner.
-```flow
-dir: TB
-D: Training Data | step
-M1: Model 1: Random Forest | model
-M2: Model 2: SVM | model
-M3: Model 3: Logistic Regression | model
-P1: Predictions 1 | step
-P2: Predictions 2 | step
-P3: Predictions 3 | step
-META: Meta-Learner | step
-F: Final Prediction | step
-D -> M1
-D -> M2
-D -> M3
-M1 -> P1
-M2 -> P2
-M3 -> P3
-P1 -> META
-P2 -> META
-P3 -> META
-META -> F
-```
+
+1. **Training Data.** Trains three base models.
+2. **Model 1: Random Forest, Model 2: SVM, Model 3: Logistic Regression.** Each produces its own predictions.
+3. **Predictions 1, 2 and 3.** Feed the meta-learner.
+4. **Meta-Learner.** Produces the final prediction.
+5. **Final Prediction.**
+
 The meta-learner learns which base model to trust for which inputs. If the random forest is better at certain regions and the SVM at others, the meta-learner will learn to route accordingly.
 
 To avoid data leakage, base model predictions must be generated via cross-validation on the training set. You never train base models and generate meta-features on the same data.

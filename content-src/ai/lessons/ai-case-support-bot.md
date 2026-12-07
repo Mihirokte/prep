@@ -20,35 +20,33 @@ The answers decide almost everything downstream. A read-only FAQ deflector and a
 
 ## Architecture
 
-```flow
-dir: LR
-user: Customer | actor
-guard: Input guard | gate
-retr: Retrieve docs | store
-llm: Generate answer | model
-cite: Check citations | gate
-human: Human agent | actor
-user -> guard : question
-guard -> retr : query
-retr -> llm : top-k chunks
-llm -> cite : draft plus sources
-cite -> user : grounded answer
-cite --> human : low confidence
-guard --> human : out of scope
+```mermaid
+sequenceDiagram
+    participant U as Customer
+    participant G as Input guard
+    participant R as Retrieve docs
+    participant L as Generate answer
+    participant C as Check citations
+    participant H as Human agent
+    U->>G: question
+    G->>R: query
+    R->>L: top-k chunks
+    L->>C: draft plus sources
+    C->>U: grounded answer
+    C-->>H: low confidence
+    G-->>H: out of scope
 ```
 
 The spine is RAG: retrieve relevant help content, generate an answer grounded in it, and cite sources. Two gates bracket the model: an input guard screens scope and safety, and a citation check gates the output. Both can route to a human.
 
 ## The request path
 
-```steps
-Ingest | Chunk and embed help docs offline, re-index on content change
-Guard input | Screen for abuse, out-of-scope, and account-specific requests
-Retrieve | Hybrid search plus rerank over the help index, scoped by product
-Generate | Answer only from retrieved context, with inline citations
-Verify | Check the answer is grounded in sources and confident enough
-Handoff | Escalate low-confidence, action-requiring, or angry conversations to a human
-```
+1. **Ingest.** Chunk and embed help docs offline, re-index on content change.
+2. **Guard input.** Screen for abuse, out-of-scope, and account-specific requests.
+3. **Retrieve.** Hybrid search plus rerank over the help index, scoped by product.
+4. **Generate.** Answer only from retrieved context, with inline citations.
+5. **Verify.** Check the answer is grounded in sources and confident enough.
+6. **Handoff.** Escalate low-confidence, action-requiring, or angry conversations to a human.
 
 The non-negotiable rule: the model answers from retrieved context and cites it, so a reviewer can trace every claim. If retrieval returns nothing relevant, the bot says it does not know and offers a human, rather than inventing an answer.
 

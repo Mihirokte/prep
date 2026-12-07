@@ -151,6 +151,19 @@ Save as `outputs/skill-whisper-tuner.md`. Design a Whisper fine-tune or inferenc
 
 Source: [AI Engineering from Scratch, phase 6, 05-whisper-architecture-finetuning](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/05-whisper-architecture-finetuning), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does Whisper need chunking or padding, and what goes wrong with a 2-second clip?
+A: Every input is pinned to a 30-second log-mel window, so longer clips are chunked and shorter ones zero-padded. A 2-second clip padded to 30 seconds can hallucinate in the trailing silence, so use pad=False or VAD-gate.
+Q: How does one Whisper model switch between transcribing French and translating to English?
+A: It is steered by special tokens in the decoder prompt. The language tag such as <|fr|> names the spoken language, and the task tag <|transcribe|> or <|translate|> picks source-language text or English text.
+Q: Why set condition_on_previous_text=False in long-form transcription?
+A: With it on, one hallucination pollutes the following windows in a cascade. Turn it off unless you need fluency across chunks.
+Q: Your Whisper output looks near-random after you swapped in librosa mel features. Why?
+A: Whisper normalizes log-mels with statistics from its own training corpus. Using librosa's mels instead of whisper.audio.log_mel_spectrogram breaks that contract and produces near-random output.
+Q: You have fewer than 10 hours of domain audio. How should you fine-tune?
+A: Freeze the encoder and tune only the decoder, optionally with LoRA on the attention projections to cut GPU memory about 4x. Keep Whisper's own tokenizer and prompt format.
+```
+
 ===DEEPER===
 ## Exercises
 

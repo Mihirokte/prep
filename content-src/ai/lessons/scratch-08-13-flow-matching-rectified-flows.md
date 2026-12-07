@@ -135,6 +135,19 @@ The production rule: **flow-matched base + distillation = the 2026 default for f
 
 Source: [AI Engineering from Scratch, phase 8, 13-flow-matching-rectified-flows](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/13-flow-matching-rectified-flows), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why do straighter paths from noise to data mean fewer sampling steps?
+A: A curved path makes the reverse ODE stiff, so you need many small steps to follow it. If the path were a straight line, a single Euler step from t = 1 to t = 0 would land on the data.
+Q: What is the training target in conditional flow matching, and why is training called simulation-free?
+A: With x_t = t * x_1 + (1 - t) * x_0, the target velocity is the constant x_1 - x_0, and v_theta(x_t, t) regresses onto it. You only sample (x_0, x_1, t) and never unroll the ODE during training.
+Q: Straight-line training exists, so why do learned paths still curve, and what does reflow do about it?
+A: Many x_0 can map to the same x_1 under random pairing, so the learned field curves. Reflow integrates the first model to get ODE-matched (x_1, x_0) pairs and trains a new model on them; about 2 iterations get near-linear paths and 2-4 step inference.
+Q: When is reflow worth its cost?
+A: Only when you really need 1-2 step inference, because building the paired dataset costs a full inference pass per sample.
+Q: How do flow matching and DDPM relate, and what did flow matching add?
+A: With a Gaussian-conditional path they are algebraically equivalent; flow matching is diffusion with a specific schedule. It added a plain velocity target, a cleaner loss with consistent signal-to-noise, and room to try non-Gaussian interpolants.
+```
+
 ===DEEPER===
 ## Exercises
 

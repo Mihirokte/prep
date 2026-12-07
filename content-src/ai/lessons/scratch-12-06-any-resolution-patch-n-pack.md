@@ -111,6 +111,19 @@ This lesson produces `outputs/skill-resolution-budget-planner.md`. Given a mixed
 
 Source: [AI Engineering from Scratch, phase 12, 06-any-resolution-patch-n-pack](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/06-any-resolution-patch-n-pack), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why do resize-to-square, fixed-aspect crop, and pad-to-longest-side all fail for documents and charts?
+A: Resizing squishes text and the downscale destroys chart labels and OCR content. Cropping throws away most of the image, and padding wastes 50%+ of tokens on portrait images while still paying quadratic attention on the pad tokens.
+Q: In NaViT-style patch-n'-pack, what does the block-diagonal mask do, and what goes wrong without it?
+A: It lets each image's patches attend only within their own image after all images are concatenated into one sequence. Without it, patches from different images in the pack would attend to each other.
+Q: When is AnyRes tiling the right choice, and when does it break down?
+A: It fits when the encoder is frozen and only supports one resolution, since it tiles the image into fixed-size crops plus a thumbnail. It multiplies tokens for large images: a 1344x1344 image at a 4x4 grid is about 9800 tokens, overflowing an 8k context before any text.
+Q: How does M-RoPE differ from AnyRes and from NaViT packing?
+A: M-RoPE gives each patch a 3D (time, row, column) rotary position, so it encodes any HxW at native resolution with no multiplicative tile overhead, unlike AnyRes. Unlike NaViT it still expects one image per forward, so batching mixed resolutions still needs patch-n'-pack on top.
+Q: You serve both retrieval and OCR from one SigLIP 2 NaFlex checkpoint. How do you set the token budget?
+A: NaFlex lets you pick the sequence length at inference with no retraining. Use about 256 tokens for semantic tasks like classification and retrieval, and about 1024 for OCR or chart understanding.
+```
+
 ===DEEPER===
 ## Exercises
 

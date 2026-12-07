@@ -78,6 +78,19 @@ Understanding STaR makes all of these click. It is the minimum-viable self-impro
 
 Source: [AI Engineering from Scratch, phase 15, 02-star-family-reasoning](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/02-star-family-reasoning), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does STaR improve reasoning without new human annotation, and what does rationalization add?
+A: The model samples rationales, keeps those that reach the correct answer, fine-tunes on them, and repeats. For problems it never gets right, rationalization injects the correct answer as a hint and asks for a rationale that leads to it, so the loop can learn on those too.
+Q: What is the built-in risk of STaR's keep-if-correct filter?
+A: The gradient signal is the final answer, so a rationale that reached it via a shortcut or a guess is reinforced too. The shortcut works in distribution and breaks silently out of distribution.
+Q: What data does V-STaR use that STaR throws away, and where does most of its gain come from?
+A: It uses both correct and incorrect rationales to DPO-train a verifier. Most of the gain comes from using that verifier to pick the best of N samples at inference, not from more generator fine-tuning.
+Q: Why can't V-STaR's verifier fully remove shortcut rationales?
+A: It is trained on the same label set, so it can learn to prefer well-formatted wrong reasoning over honest uncertainty. The safer design adds process-supervised reward models and held-out OOD evaluation that breaks simple shortcuts.
+Q: How does Quiet-STaR differ from STaR?
+A: STaR puts one rationale between problem and answer, while Quiet-STaR emits a hidden thought before every token and mixes it with the baseline prediction via a learned weight. It learns when to think, giving hard tokens longer rationales, but its gradient is still answer-conditioned.
+```
+
 ===DEEPER===
 ## Exercises
 

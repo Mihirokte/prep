@@ -28,19 +28,17 @@ Standard mitigations, layered:
 
 SSRF is on the OWASP Top 10 in its own right precisely because a small "fetch a URL" feature can become full internal-network access if the destination isn't constrained.
 
-```steps
-Allowlist destinations | Permit only the specific domains and schemes the feature actually needs
-Resolve then recheck | After DNS resolution, reject private, loopback, and link-local addresses
-Block metadata IP | Deny 169.254.0.0/16 so the cloud metadata endpoint is unreachable
-Constrain redirects | Do not follow redirects that jump from an allowed host to an internal one
-Harden metadata | Require IMDSv2 so a plain GET cannot harvest credentials
-```
+1. **Allowlist destinations.** Permit only the specific domains and schemes the feature actually needs.
+2. **Resolve then recheck.** After DNS resolution, reject private, loopback, and link-local addresses.
+3. **Block metadata IP.** Deny 169.254.0.0/16 so the cloud metadata endpoint is unreachable.
+4. **Constrain redirects.** Do not follow redirects that jump from an allowed host to an internal one.
+5. **Harden metadata.** Require IMDSv2 so a plain GET cannot harvest credentials.
 
 ```check
 Q: A web application lets users provide an image URL that the backend server fetches and converts into a profile avatar. Which design most effectively protects the backend server from SSRF attacks targeting cloud infrastructure?
 - Maintain a blocklist containing known dangerous hostnames and private IP addresses like 127.0.0.1 and 169.254.169.254.
 - Check that the supplied URL starts with https:// before fetching the remote image.
-* Enforce an allowlist of permitted image domains, resolve the domain, and reject private, loopback, or link-local IP addresses.
+* Allowlist permitted image domains, resolve the domain, and reject private, loopback, or link-local IP addresses.
 - Strip internal port numbers from the supplied URL before executing the request on the server.
 Why: Allowlisting permitted domains and verifying that resolved IPs do not hit internal or link-local ranges like 169.254.0.0/16 prevents attackers from accessing cloud metadata or internal services. Blocklists are easily bypassed via redirects, DNS rebinding, or alternative encodings. Simply checking the https scheme or removing port numbers does not prevent access to internal IPs or cloud metadata endpoints.
 ```

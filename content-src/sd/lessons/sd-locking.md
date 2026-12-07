@@ -23,20 +23,11 @@ sequenceDiagram
 
 **Distributed locks** extend this across machines when the resource isn't a single database row (e.g. "only one worker runs this job"). Usually a key in Redis with a TTL (so a crashed holder doesn't lock forever). They're genuinely hard to get right — clock skew and lost locks cause subtle bugs — so the strong interview answer is often "avoid needing one: make the operation idempotent or partition the work so each key has a single owner."
 
-```flow
-dir: TB
-start: Concurrent writes | gate
-scope: Single DB row? | gate
-contend: Conflicts frequent? | gate
-pess: Pessimistic lock | store
-opt: Optimistic version check | store
-avoid: Idempotent or partition | step
-start -> scope
-scope -> contend : yes
-scope -> avoid : no, cross-machine
-contend -> pess : frequent
-contend -> opt : rare
-```
+| Concurrent writes: single DB row? | Conflicts frequent? | Choice |
+|---|---|---|
+| yes | frequent | Pessimistic lock |
+| yes | rare | Optimistic version check |
+| no, cross-machine | - | Idempotent or partition |
 
 ```check
 Q: You are designing the user profile update feature where users occasionally update their own display name and bio from a web browser or phone. Which concurrency control approach fits this scenario best?

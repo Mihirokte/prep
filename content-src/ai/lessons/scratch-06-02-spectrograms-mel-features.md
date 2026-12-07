@@ -131,6 +131,19 @@ Save as `outputs/skill-feature-extractor.md`. The skill picks feature type, mel 
 
 Source: [AI Engineering from Scratch, phase 6, 02-spectrograms-mel-features](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/02-spectrograms-mel-features), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why do models learn better from a log-mel spectrogram than from the raw waveform?
+A: Two identical phonemes spoken 100 ms apart have completely different raw samples. A spectrogram keeps which frequencies are energetic over 10-25 ms windows, and the mel scale warps frequency to match logarithmic human pitch perception.
+Q: What do you trade if you increase the FFT window size?
+A: A larger FFT gives better frequency resolution but worse time resolution. That is why ASR uses 25 ms / 10 ms, music uses 50 ms / 12.5 ms, and transient detection like drum hits uses 5 ms / 2 ms.
+Q: Why take the log of the magnitudes instead of using them directly?
+A: Raw magnitudes span 5-6 orders of magnitude, so the log compresses the dynamic range. Every production pipeline uses log-magnitude, and Whisper specifically expects log-mel, not dB-mel.
+Q: A model trained with per-utterance normalization and 80 mels starts doubling its WER in production. What feature mismatches should you look for?
+A: Check for normalization drift (per-utterance in training, global at inference) and mel count mismatch (for example 128 mels at inference). Both fail silently, so log the feature shape and settings at both ends.
+Q: When would you still pick MFCCs over log-mels?
+A: MFCCs apply a DCT to log-mels and keep about 13 decorrelated coefficients. They were overtaken around 2015 by CNNs and Transformers on log-mels, but are still used in speaker recognition and as 40 MFCCs for keyword spotting on tiny devices.
+```
+
 ===DEEPER===
 ## Exercises
 

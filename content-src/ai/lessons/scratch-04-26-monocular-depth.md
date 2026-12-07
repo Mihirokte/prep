@@ -33,18 +33,13 @@ Depth is also the bridge between 2D detection and 3D understanding: multiply a d
 MiDaS and Depth Anything V3 produce relative depth. Marigold produces relative depth. ZoeDepth, UniDepth, and Metric3D produce metric depth. Metric models are sensitive to camera intrinsics; relative models are not.
 
 ### The encoder-decoder pattern
-```flow
-dir: LR
-IMG: Image (H x W x 3) | step
-ENC: Frozen ViT encoder (DINOv2 / DINOv3) | model
-FEATS: Dense features (H/14, W/14, d) | step
-DEC: Depth decoder (conv upsampler, DPT-st... | model
-DEPTH: Depth map (H, W, 1) | step
-IMG -> ENC
-ENC -> FEATS
-FEATS -> DEC
-DEC -> DEPTH
-```
+
+1. **Image** (H x W x 3).
+2. **Frozen ViT encoder** (DINOv2 / DINOv3).
+3. **Dense features** (H/14, W/14, d).
+4. **Depth decoder** (conv upsampler, DPT-style).
+5. **Depth map** (H, W, 1).
+
 Depth Anything V3 freezes the encoder and trains only the DPT-style decoder. The encoder provides rich features; the decoder interpolates them back to image resolution and regresses depth.
 
 ### Why a single image produces depth at all

@@ -115,6 +115,19 @@ This lesson produces `outputs/skill-vlm-recipe-picker.md`. Given a target task m
 
 Source: [AI Engineering from Scratch, phase 12, 07-open-weight-vlm-recipes](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/07-open-weight-vlm-recipes), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Your VLM underperforms. Should you first swap the encoder or the connector, and why?
+A: The encoder. MM1 found that moving from CLIP ViT-L/14 to SigLIP SO400m/14 added 3+ MMMU points while changing the connector from MLP to Perceiver Resampler added less than 1. At a fixed visual-token count, connector architecture barely matters.
+Q: If connector design is a wash, what decides between a Q-Former and an MLP?
+A: Cost, not quality. A Q-Former caps tokens at 32-64 whatever the resolution, while an MLP emits every patch token, so the Q-Former saves LLM context on high-res inputs and makes no real difference on low-res ones.
+Q: Why can't clever connector design make a 7B VLM match a 70B one?
+A: The VLM's multimodal reasoning ceiling is the LLM's text reasoning ceiling; the encoder can only feed it. Doubling the LLM from 7B to 13B reliably adds 2-4 MMMU points across papers.
+Q: Why did Molmo beat Llama-3.2-90B-Vision, and what does it say about data?
+A: Molmo trained on 712K images with dense human speech-to-text captions and no GPT-4V distillation, and the gap came from caption quality, not architecture. Dense human captions carry 5-10x more information per image than short web captions and stay grounded where distillation hallucinates.
+Q: According to Prismatic's controlled comparison, which knob should you ablate first?
+A: Per-image visual-token count, which explained about 60% of the variance. Encoder choice explained about 20% and connector architecture only about 5%.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -107,6 +107,19 @@ This lesson produces `outputs/skill-decoupled-encoder-picker.md`. Given a produc
 
 Source: [AI Engineering from Scratch, phase 12, 15-janus-pro-decoupled-encoders](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/15-janus-pro-decoupled-encoders), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why can't one visual tokenizer serve both understanding and generation well?
+A: Understanding wants semantic features like SigLIP's, which group concepts but do not permit good reconstruction. Generation wants VQ codes tuned for reconstruction, which capture pixel detail but have weak semantic coherence, so one shared tokenizer taxes one direction.
+Q: How does Janus-Pro route images for understanding versus generation?
+A: Understanding sends the image through SigLIP-SO400m and a 2-layer MLP into the shared transformer body. Generation uses VQ tokens on the input and output side, decoded back to pixels by the VQ decoder; a task tag or the task itself picks the path.
+Q: Janus introduced decoupled encoders, so why did Janus-Pro succeed where Janus did not?
+A: Scale: Janus-Pro went from 1.3B to 7B parameters, raised stage 1 data from 72M to 90M pairs and stage 2 from 26M to 72M, and added 200k image-gen instruction samples. It then matched LLaVA on MMMU and beat DALL-E 3 on GenEval.
+Q: Why does it matter that Janus-Pro's shared body has no modality-specific weights?
+A: It is a plain text-style transformer, so it can start from a pretrained LLM, and Janus-Pro initializes from DeepSeek-MoE-7B. That LLM brings reasoning ability that from-scratch unified models struggle to reach.
+Q: When is Janus-Pro the wrong choice?
+A: When the product needs only understanding (pick a LLaVA-family model) or only generation (pick Stable Diffusion 3 or Flux). Decoupling means two tokenizers, two input paths and two sets of failure modes, which only pays off when you need both.
+```
+
 ===DEEPER===
 ## Exercises
 

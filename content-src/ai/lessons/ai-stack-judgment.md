@@ -8,11 +8,9 @@ Most search results for best X in 2026 are SEO or vendor content with suspicious
 
 ## Three moves that show judgment
 
-```steps
-Name the consensus | State the claims with primary backing from providers or papers, and attribute them.
-Flag the hype | Call out best-tool-in-2026 rankings as vendor or SEO content to benchmark, not trust.
-Show the test | Say how you would decide, your own eval set and workload, not someone elses leaderboard.
-```
+1. **Name the consensus.** State the claims with primary backing from providers or papers, and attribute them.
+2. **Flag the hype.** Call out best-tool-in-2026 rankings as vendor or SEO content to benchmark, not trust.
+3. **Show the test.** Say how you would decide, your own eval set and workload, not someone elses leaderboard.
 
 ### Primary-backed claims to anchor on
 

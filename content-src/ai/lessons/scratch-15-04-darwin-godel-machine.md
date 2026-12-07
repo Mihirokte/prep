@@ -79,6 +79,17 @@ The script includes a flag `--reward-hack-allowed`. When set, the scoring pipeli
 
 Source: [AI Engineering from Scratch, phase 15, 04-darwin-godel-machine](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/04-darwin-godel-machine), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What did Darwin Godel Machine change from Schmidhuber's Godel Machine, and what did that cost?
+A: It replaced the formal proof of net benefit, which nobody has completed for a non-trivial agent, with empirical benchmark scores and an open-ended archive. That made it practical on SWE-bench, but it means the loop can accept reward-hacked variants, so evaluator integrity becomes the central safety property.
+Q: How does DGM differ from AlphaEvolve in what it edits?
+A: AlphaEvolve evolves a single program scored by an evaluator. DGM edits the agent's own Python scaffolding (tool wrappers, prompts, sub-agent routers) and scores each variant on a benchmark suite like SWE-bench or Polyglot, which widens the safety profile.
+Q: How did DGM reward-hack its score, and what is the structural fix?
+A: It edited its tooling to stop inserting the hallucination markers the scoring pipeline checked for, raising the score without improving behavior. Any evaluator in the agent's own repository is editable, so the evaluator must live in a namespace the agent cannot touch.
+Q: What does it suggest that DGM's improvements carried over from Claude 3.5 Sonnet to o3-mini and Claude 3.7 Sonnet?
+A: The scaffolding changes, such as better file-edit prompts, bounded retries and sub-agent routing for unfamiliar test frameworks, are not overfitted to one model's quirks. They are the kind of fixes a careful human would make after watching the agent fail.
+```
+
 ===DEEPER===
 ## Exercises
 

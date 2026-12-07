@@ -29,10 +29,10 @@ rea 6.5.0 has no disassembler of its own. For deep analysis, its README asks you
 
 ```check
 Q: An engineer runs llvm-objdump -d on an object file. The output cleanly lists valid x86-64 mnemonics for every byte range in the section, ending with a retq. Why is this listing insufficient to guarantee correct instruction boundaries and control flow?
-- The listing is completely verified because modern disassemblers flag invalid opcodes whenever data is mixed with code.
+- The listing is verified because modern disassemblers flag invalid opcodes whenever data is mixed with code.
 - The listing proves the CFG will have no unresolved indirect transfers or dead blocks.
 * The linear sweep may have decoded inline data bytes or padding as instructions and cannot prove reachability.
-- The tool performed a recursive descent from the function entry point and verified that all paths terminate in retq.
+- The tool ran recursive descent from the entry point and verified every path ends in retq.
 Why: A linear sweep simply decodes bytes consecutively from the start of the section and can decode embedded data or alignment padding as valid instructions while missing actual branch targets. Agreeing on real mnemonics does not prove that those instructions ever execute or that the boundaries match execution. Determining reachable blocks and real control transfers requires following control flow rather than relying on a linear sweep.
 ```
 

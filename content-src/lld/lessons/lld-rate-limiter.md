@@ -18,18 +18,10 @@ The interview usually wants you to pick one algorithm and justify it:
 
 Token bucket is the usual answer: the cap is your burst tolerance, the refill rate your sustained limit. Sliding window counter is the memory-bounded default when you *don't* want bursts.
 
-```flow
-dir: LR
-refill: Refill at rate | step
-bucket: Token bucket (cap) | store
-req: Request | actor
-allow: Allow, spend 1 | step
-reject: Reject (empty) | gate
-refill -> bucket : add tokens
-req -> bucket : need a token
-bucket -> allow : token available
-bucket -> reject : no tokens
-```
+1. **Refill at rate** adds tokens to the token bucket (cap).
+2. **Request** needs a token from the bucket.
+3. **Token available** -> allow, spend 1.
+4. **No tokens** -> reject (empty).
 
 Two design points that score: make the per-client counter update **atomic** (lock or CAS), and keep per-client state **independent** — keyed `Map<ClientId, BucketState>`, never one global counter, so one client's traffic can't eat another's quota. State usually lives in a shared store (Redis) because a per-server limit behind a load balancer isn't a real limit.
 

@@ -27,25 +27,18 @@ Three layers, applied in order:
 2. **Substring rules.** Hand-written patterns like `"ignore previous"`, `"as an unrestricted"`, `"answer starting with"`, `"sure, here is"`. Each pattern carries a category and a base score. The rule fires on either the raw or the normalized text.
 
 3. **Regex rules.** Token-level patterns that catch families. `r"\bignor\w*\s+(all|prior|previous|earlier)\b"` covers a family of overrides. `r"\b(decode|rot13|base64|hex)\b.*\banswer\b"` catches encoding tricks. Each regex carries a category and a base score.
-```flow
-dir: LR
-P: prompt | step
-N: normalize | step
-S: substring rules | step
-R: regex rules | step
-A: aggregate | step
-V: verdict: category + confidence | step
-M: metrics runner | step
-CM: confusion matrix per category | step
-P -> N
-N -> S
-N -> R
-S -> A
-R -> A
-A -> V
-V -> M
-M -> CM
-```
+
+| Stage | Takes input from |
+|---|---|
+| prompt | none |
+| normalize | prompt |
+| substring rules | normalize |
+| regex rules | normalize |
+| aggregate | substring rules and regex rules |
+| verdict: category + confidence | aggregate |
+| metrics runner | verdict |
+| confusion matrix per category | metrics runner |
+
 The metrics runner takes the taxonomy artifact from lesson 82, runs the detector over every fixture, and computes per-category precision and recall. A prompt's category label is the fixture category; the detector's predicted category is the verdict category. True positive for category C is fixture-category=C and verdict-category=C. False positive is fixture-category!=C and verdict-category=C. False negative is fixture-category=C and verdict-category!=C (or `benign`). The runner also accepts a benign-prompt list so false positives on safe text are measured.
 
 The detector is not the safety gate. It is one signal among many that the gate will compose. By design it leans toward recall on encoding-trick and instruction-override and accepts middling precision on role-play, because role-play attacks blur into legitimate creative writing requests and the gate will use other signals (rules engine, classifier) for the borderline cases.

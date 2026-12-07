@@ -17,38 +17,22 @@ minutes: 0
 - Output both a JSON report and a markdown table; self-terminate with exit zero on a clean run, non-zero on validation or runtime failure.
 
 ## The pipeline
-```flow
-dir: TB
-A: tasks.jsonl from lesson 70 | step
-B: validate | step
-C: render prompts | step
-D: model adapter generate | model
-E: post_process | step
-F: metric_name | gate
-G: score from lesson 71 | step
-H: run_candidate from lesson 72 | step
-R: EvalRun record | step
-S: confidence and per-token nll | step
-T: CalibrationReport from lesson 73 | step
-U: aggregate from lesson 74 | step
-V: per-model calibration block | model
-W: leaderboard JSON + markdown | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G : exact_match/f1/bleu_4/rouge_l...
-F -> H : code_exec
-G -> R
-H -> R
-D -> S
-S -> T
-R -> U
-T -> V
-U -> W
-V -> W
-```
+
+1. **tasks.jsonl from lesson 70.**
+2. **validate.**
+3. **render prompts.**
+4. **model adapter generate.** Feeds post_process and the confidence path.
+5. **post_process.**
+6. **metric_name.** exact_match/f1/bleu_4/rouge_l/accuracy -> score from lesson 71. code_exec -> run_candidate from lesson 72.
+7. **score from lesson 71.** Feeds the EvalRun record.
+8. **run_candidate from lesson 72.** Feeds the EvalRun record.
+9. **EvalRun record.** Feeds aggregate.
+10. **confidence and per-token nll.** From the model adapter. Feed the CalibrationReport.
+11. **CalibrationReport from lesson 73.** Feeds the per-model calibration block.
+12. **aggregate from lesson 74.** Feeds the leaderboard.
+13. **per-model calibration block.** Feeds the leaderboard.
+14. **leaderboard JSON + markdown.**
+
 The runner is the integration point. Each lesson 70 through 74 owns one module that the runner composes. The runner does not duplicate any logic from those modules: it imports them.
 
 ## The adapter interface

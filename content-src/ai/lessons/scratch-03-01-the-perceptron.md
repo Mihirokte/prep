@@ -28,22 +28,13 @@ Understanding the perceptron means understanding what "learning" actually means 
 ### One Neuron, One Decision
 
 A perceptron takes $n$ inputs, multiplies each by a weight, sums them up, adds a bias, and passes the result through an activation function.
-```flow
-dir: LR
-x1: x1 | step
-sum: Σ(wi*xi) + b | step
-x2: x2 | step
-x3: x3 | step
-bias: bias | step
-step: step(z) | step
-out: output (0 or 1) | step
-x1 -> sum : w1
-x2 -> sum : w2
-x3 -> sum : w3
-bias -> sum
-sum -> step
-step -> out
-```
+
+1. **Inputs x1, x2, x3.** Each is multiplied by its weight (w1, w2, w3) and fed to the sum.
+2. **bias.** Added into the sum.
+3. **`Σ(wi*xi) + b`.** The weighted sum plus bias, passed to the step function.
+4. **step(z).** Produces the output.
+5. **output (0 or 1).**
+
 The step function is brutal: if the weighted sum plus bias is $\ge 0$, output 1. Otherwise, output 0.
 ```math
 \text{step}(z) = \begin{cases} 1 & \text{if } z \ge 0 \\ 0 & \text{if } z < 0 \end{cases}
@@ -199,22 +190,12 @@ It will never converge. This is the hard proof that a single perceptron cannot l
 ### Step 4: Solve XOR with two layers
 
 The trick: $\text{XOR} = (x_1 \text{ OR } x_2) \text{ AND NOT } (x_1 \text{ AND } x_2)$. Combine three perceptrons:
-```flow
-dir: LR
-x1: x1 | step
-OR: OR neuron | step
-NAND: NAND neuron | step
-x2: x2 | step
-AND: AND neuron | step
-out: output | step
-x1 -> OR
-x1 -> NAND
-x2 -> OR
-x2 -> NAND
-OR -> AND
-NAND -> AND
-AND -> out
-```
+
+1. **x1 and x2.** Each feeds both the OR neuron and the NAND neuron.
+2. **OR neuron.** Feeds the AND neuron.
+3. **NAND neuron.** Feeds the AND neuron.
+4. **AND neuron.** Produces the output.
+5. **output.**
 
 ```python
 def xor_network(x1, x2):

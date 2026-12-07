@@ -28,23 +28,10 @@ This shift from "programming rules" to "learning from data" is the core of machi
 ### Learning From Data, Not Rules
 
 Traditional programming and machine learning solve problems in opposite directions.
-```flow
-dir: LR
-R: Rules | step
-P1: Program | step
-D1: Data | step
-O1: Output | step
-D2: Data | step
-P2: Learning Algorithm | step
-O2: Expected Output | step
-M: Model / Rules | model
-R -> P1
-D1 -> P1
-P1 -> O1
-D2 -> P2
-O2 -> P2
-P2 -> M
-```
+
+1. **Traditional programming.** Rules and data go into a program, which produces output.
+2. **Machine learning.** Data and expected output go into a learning algorithm, which produces a model (the rules).
+
 Traditional programming: you write the rules. The program applies them to data to produce output.
 
 Machine learning: you provide data and expected outputs. The algorithm discovers the rules.
@@ -52,28 +39,13 @@ Machine learning: you provide data and expected outputs. The algorithm discovers
 The "model" that comes out of training IS the rules, encoded as numbers (weights, parameters). It generalizes from examples it has seen to make predictions on data it has never seen.
 
 ### The Three Types of Machine Learning
-```flow
-dir: TB
-ML: Machine Learning | step
-SL: Supervised Learning | step
-UL: Unsupervised Learning | step
-RL: Reinforcement Learning | step
-C: Classification | step
-R: Regression | step
-CL: Clustering | step
-DR: Dimensionality Reduction | step
-PO: Policy Optimization | step
-VL: Value Learning | step
-ML -> SL
-ML -> UL
-ML -> RL
-SL -> C
-SL -> R
-UL -> CL
-UL -> DR
-RL -> PO
-RL -> VL
-```
+
+| Type of machine learning | Subtypes |
+|---|---|
+| Supervised Learning | Classification, Regression |
+| Unsupervised Learning | Clustering, Dimensionality Reduction |
+| Reinforcement Learning | Policy Optimization, Value Learning |
+
 **Supervised Learning**: You have input-output pairs. The model learns to map inputs to outputs.
 - "Here are 10,000 photos labeled cat or dog. Learn to tell them apart."
 - "Here are house features and prices. Learn to predict the price."
@@ -125,26 +97,16 @@ Some problems can be framed either way. Predicting if a stock goes up or down is
 ### The ML Workflow
 
 Every machine learning project follows the same pipeline, regardless of the algorithm.
-```flow
-dir: LR
-A: Collect Data | step
-B: Clean & Explore | step
-C: Feature Engineering | step
-D: Split Data | step
-E: Train Model | model
-F: Evaluate | step
-G: Deploy | step
-H: Monitor | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> C : Not good enough
-F -> G : Good enough
-G -> H
-H -> A : Performance drops
-```
+
+1. **Collect Data.**
+2. **Clean & Explore.**
+3. **Feature Engineering.**
+4. **Split Data.**
+5. **Train Model.**
+6. **Evaluate.** Not good enough -> back to step 3. Good enough -> step 7.
+7. **Deploy.**
+8. **Monitor.** Performance drops -> back to step 1.
+
 **Collect Data**: Gather raw data. More data is almost always better, but quality matters more than quantity.
 
 **Clean & Explore**: Handle missing values, remove duplicates, visualize distributions, spot anomalies. This step often takes 60-80% of total project time.
@@ -164,16 +126,12 @@ H -> A : Performance drops
 ### Training, Validation, and Test Splits
 
 This is the most important concept beginners get wrong. You must evaluate your model on data it has never seen during training. Otherwise you are measuring memorization, not learning.
-```flow
-dir: LR
-TR: Training Set (70%) | step
-VA: Validation Set (15%) | step
-TE: Test Set (15%) | step
-M: Model | model
-TR -> M : Train model
-M -> VA : Tune hyperparameters
-VA -> TE : Final evaluation
-```
+
+1. **Training Set (70%).** Train the model on it.
+2. **Model.** Tune its hyperparameters on the validation set.
+3. **Validation Set (15%).** After tuning, move on to the final evaluation.
+4. **Test Set (15%).** Final evaluation.
+
 | Split | Purpose | When used | Typical size |
 |-------|---------|-----------|-------------|
 | Training | Model learns from this data | During training | 60-80% |
@@ -185,14 +143,11 @@ The test set is sacred. You look at it exactly once. If you keep adjusting your 
 For small datasets, use k-fold cross-validation: split data into $k$ parts, train on $k-1$ parts, validate on the remaining part, rotate, and average results.
 
 ### Overfitting vs Underfitting
-```flow
-dir: LR
-UF: UF | step
-GF: GF | step
-OF: OF | step
-UF -> GF : Increase complexity
-GF -> OF : Too much complexity
-```
+
+1. **UF (underfitting).** Increase complexity to reach a good fit.
+2. **GF (good fit).** Too much complexity tips it into overfitting.
+3. **OF (overfitting).**
+
 **Underfitting**: The model is too simple to capture the patterns in the data. A straight line trying to fit a curved relationship. Training error is high. Test error is high.
 
 **Overfitting**: The model is too complex and memorizes the training data, including its noise. A wiggly curve that passes through every training point but fails on new data. Training error is low. Test error is high.
@@ -259,35 +214,21 @@ ML is powerful but not always the right tool. Before reaching for a model, ask w
 - **You cannot explain the decision and explainability is required.** Regulated industries (lending, insurance, criminal justice) sometimes require that every decision be fully explainable. Some ML models are interpretable (linear regression, small decision trees). Most are not.
 - **The problem changes faster than you can retrain.** If the rules change daily and retraining takes a week, the model is always stale.
 
-Use this decision flowchart:
-```flow
-dir: TB
-A: Do you have data? | step
-B: Collect data first or use rules | step
-C: Can you write the rules explicitly? | step
-D: Use rules. Skip ML. | step
-E: Is the cost of errors acceptable? | step
-F: Use deterministic methods | step
-G: Do you need explainability? | step
-H: Use interpretable models only | step
-I: Use ML | step
-J: Do you have enough labeled data? | step
-K: Supervised learning | step
-L: Semi-supervised learning | step
-M: Unsupervised or self-supervised | step
-A -> B : No
-A -> C : Yes
-C -> D : Yes, and they are simple
-C -> E : No, or they are too complex
-E -> F : No, need guaranteed correctness
-E -> G : Yes
-G -> H : Yes, strictly
-G -> I : No, or partially
-I -> J
-J -> K : Yes
-J -> L : Some labels
-J -> M : No labels
-```
+Use this decision table:
+
+| Step | Question | Answer | Then |
+|---|---|---|---|
+| 1 | Do you have data? | No | Collect data first or use rules |
+| 1 | Do you have data? | Yes | Go to step 2 |
+| 2 | Can you write the rules explicitly? | Yes, and they are simple | Use rules. Skip ML. |
+| 2 | Can you write the rules explicitly? | No, or they are too complex | Go to step 3 |
+| 3 | Is the cost of errors acceptable? | No, need guaranteed correctness | Use deterministic methods |
+| 3 | Is the cost of errors acceptable? | Yes | Go to step 4 |
+| 4 | Do you need explainability? | Yes, strictly | Use interpretable models only |
+| 4 | Do you need explainability? | No, or partially | Use ML, go to step 5 |
+| 5 | Do you have enough labeled data? | Yes | Supervised learning |
+| 5 | Do you have enough labeled data? | Some labels | Semi-supervised learning |
+| 5 | Do you have enough labeled data? | No labels | Unsupervised or self-supervised |
 
 ## Build It
 

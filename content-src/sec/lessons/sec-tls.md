@@ -27,19 +27,17 @@ The two ideas worth understanding:
 
 Interview-relevant points: TLS 1.3 dropped the older, slower, less safe options and cut the handshake to one round trip; and TLS protects data *in transit only* — it says nothing about how data is stored once it arrives.
 
-```steps
-Present certificate | Server sends its certificate signed by a Certificate Authority
-Check signature | Client verifies each signature up the chain to a trusted root CA
-Validate identity | Confirm the cert matches the hostname and has not expired
-Agree session key | Use the authenticated public key material to derive a shared symmetric key
-Switch to symmetric | Encrypt all application data with the fast session key
-```
+1. **Present certificate.** Server sends its certificate signed by a Certificate Authority.
+2. **Check signature.** Client verifies each signature up the chain to a trusted root CA.
+3. **Validate identity.** Confirm the cert matches the hostname and has not expired.
+4. **Agree session key.** Use the authenticated public key material to derive a shared symmetric key.
+5. **Switch to symmetric.** Encrypt all application data with the fast session key.
 
 ```check
 Q: A medical platform uses HTTPS (TLS 1.3) for all web traffic between patients and its backend API. Once the payload reaches the API server, it is stored in plaintext in an unencrypted database. What protection did TLS provide in this architecture?
 - TLS encrypts the payload so that it remains protected at rest inside the database.
-* TLS guarantees confidentiality, integrity, and server authentication while the data is in transit across the network.
-- TLS eliminates the need for database access controls and secrets managers.
+* TLS guarantees confidentiality, integrity, and server authentication while data is in transit across the network.
+- TLS eliminates the need for database access controls and secrets managers on the server.
 - TLS uses asymmetric cryptography to encrypt the entire transmission of user records end to end.
 Why: TLS secures communications in transit by providing confidentiality, integrity, and server authentication between client and server, but provides no protection for data at rest once received. A common misconception is assuming TLS end-to-end encryption extends to the database or protects stored records.
 ```

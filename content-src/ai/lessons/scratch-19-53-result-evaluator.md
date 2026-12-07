@@ -44,25 +44,15 @@ Improvement is signed. A negative improvement on a higher is better metric means
 A flat threshold (`improvement_threshold=0.02`, two percent) decides whether the change is large enough to call. Below that the verdict is "noise" regardless of the p value; the loop is not interested in changes the user could not measure.
 
 ## Architecture
-```flow
-dir: TB
-A: ExperimentResult candidate | step
-N: normalise metrics | step
-B: ExperimentResult baseline | step
-I: direction aware improvement | step
-T: paired t test | step
-V: verdict path | step
-O: Verdict record | step
-Q: attach to hypothesis queue | store
-A -> N
-B -> N
-N -> I
-N -> T
-I -> V
-T -> V
-V -> O
-O -> Q
-```
+
+1. **ExperimentResult candidate** and **ExperimentResult baseline** both go into normalise metrics.
+2. **Normalise metrics.** Feeds the next two steps.
+3. **Direction aware improvement.**
+4. **Paired t test.**
+5. **Verdict path.** Takes both the improvement and the t test.
+6. **Verdict record.**
+7. **Attach to hypothesis queue.**
+
 The evaluator runs three independent computations and joins them in the verdict path. Each computation is a pure function with no shared state.
 
 ## Log normalisation

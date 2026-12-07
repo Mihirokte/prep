@@ -134,6 +134,19 @@ Production bargaining checklist:
 
 Source: [AI Engineering from Scratch, phase 16, 16-negotiation-bargaining](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/16-negotiation-bargaining), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why did OG-Narrator raise the deal rate from 26.67% to 88.88%?
+A: It stops the LLM from doing two jobs. A deterministic offer generator computes the price so offers stay in the bargaining zone and anchors are strategic, and the LLM only narrates, which is what it is good at.
+Q: Why does a bigger model not fix bargaining failures?
+A: Larger models produce more plausible bargaining language but make similar strategic errors, such as offers outside the ZOPA and poor anchoring. The fix is structural, not scale.
+Q: What did the ~180k-negotiation competition show about chain-of-thought, and what is the engineering rule?
+A: Winners concealed their reasoning, because an agent that writes its reservation price in a visible scratchpad hands it to the opponent. Keep private-scratchpad context strictly separate from public-message context.
+Q: Why does Contract Net scale past 100 workers for LLM task allocation?
+A: Coordination is broadcast-and-respond: the manager sends a cfp, workers return offers like (price, eta, confidence), and the manager awards winners. There is no synchronous chat among all participants.
+Q: An offer must be a number, and another must be a task decomposition. How should each be produced?
+A: Generate numbers such as price, ETA or quantity deterministically from the negotiation state and let the LLM write the framing. For a proposal structure, let the LLM draft it, then validate it against a schema and constraint-check it before sending.
+```
+
 ===DEEPER===
 ## Exercises
 

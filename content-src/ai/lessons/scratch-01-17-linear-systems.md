@@ -34,14 +34,10 @@ A system of linear equations has a geometric interpretation. Each equation defin
 x - y  = 1          They intersect at x=2, y=1.
 ```
 
-```flow
-dir: LR
-A: 2x + y = 5 | step
-S: Solution: (2, 1) | step
-B: x - y = 1 | step
-A -> S
-B -> S
-```
+1. 2x + y = 5
+2. x - y = 1
+3. Solution: (2, 1), reached from both equations.
+
 Three things can happen:
 ```text
 graph TD

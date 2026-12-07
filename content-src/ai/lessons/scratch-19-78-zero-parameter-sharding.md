@@ -22,24 +22,16 @@ Vanilla DDP replicates everything: parameters, gradients, and optimiser state ar
 ZeRO stage 1 shards the optimiser state. Each rank holds 1/N of the Adam moments. After backward, instead of allreducing the full gradient and stepping locally, ZeRO reduce_scatters so each rank receives only its shard's summed gradient. The rank applies the optimiser step to its shard of the master parameters. The updated parameter shards then allgather back so every rank has the full model for the next forward. The optimiser memory drops by N. The wire traffic per step is the same as DDP: one reduce_scatter plus one allgather equals one allreduce by bandwidth. Memory wins, throughput holds.
 
 ## The Concept
-```flow
-dir: TB
-A: forward + backward on full model | model
-B: grads complete on every rank | step
-C: reduce_scatter grads | step
-D: rank r holds summed grad shard r | step
-E: Adam step on shard r using local opti... | step
-F: updated param shard r | step
-G: allgather param shards | step
-H: next forward sees full model again | model
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-G -> H
-```
+
+1. **Forward + backward** on full model.
+2. **Grads complete** on every rank.
+3. **reduce_scatter grads.**
+4. **Rank r holds** summed grad shard r.
+5. **Adam step** on shard r using local optimiser state.
+6. **Updated param shard r.**
+7. **allgather param shards.**
+8. **Next forward** sees full model again.
+
 ### Stages of ZeRO
 
 | Stage | What is sharded | Memory per rank | Comm per step |

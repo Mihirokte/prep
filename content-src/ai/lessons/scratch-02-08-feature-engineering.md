@@ -28,26 +28,16 @@ Feature engineering is the process of transforming raw data into representations
 ## The Concept
 
 ### The Feature Pipeline
-```flow
-dir: LR
-A: Raw Data | step
-B: Handle Missing Values | step
-C: Numerical Transforms | step
-D: Categorical Encoding | step
-E: Text Features | step
-F: Feature Interactions | step
-G: Feature Selection | step
-H: Model-Ready Data | model
-A -> B
-B -> C
-B -> D
-B -> E
-C -> F
-D -> F
-E -> F
-F -> G
-G -> H
-```
+
+1. **Raw Data.** Goes to missing-value handling.
+2. **Handle Missing Values.** Feeds three parallel branches: steps 3, 4 and 5.
+3. **Numerical Transforms.** Feed feature interactions.
+4. **Categorical Encoding.** Feeds feature interactions.
+5. **Text Features.** Feed feature interactions.
+6. **Feature Interactions.** Combine the three branches and pass them to feature selection.
+7. **Feature Selection.** Produces the model-ready data.
+8. **Model-Ready Data.** The input to the model.
+
 ### Numerical Features
 
 Raw numbers are rarely model-ready. Common transforms:

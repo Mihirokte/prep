@@ -28,9 +28,9 @@ sequenceDiagram
 
 ```check
 Q: A team wants to adopt event notification to decouple their order workflow from future downstream reactions (such as inventory, payment, and analytics). How should the order service behave when an order occurs?
-- The order service calls inventory and payment synchronously over HTTP inside a distributed transaction.
-- The order service waits on a message reply queue to ensure both inventory and payment succeed before answering the customer.
-* The order service publishes an OrderPlaced event and finishes its processing without waiting to see who reacts to it.
+- The order service calls inventory and payment synchronously over HTTP inside one distributed transaction.
+- The order service waits on a reply queue until inventory and payment both succeed before answering.
+* The order service publishes an OrderPlaced event and finishes without waiting to see who reacts.
 - The order service directly targets inventory and payment consumer queues, managing retries for each subscriber individually.
 Why: Event notification involves publishing a change notification where the producer genuinely does not care about the response or who consumes the event, allowing new consumers to be added cleanly. Waiting on reply queues or making synchronous HTTP calls couples the producer to downstream execution and timing. Targeting specific consumer queues explicitly defeats producer decoupling and fan-out capability.
 ```

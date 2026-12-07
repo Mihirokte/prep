@@ -19,26 +19,14 @@ The gate is self-terminating: every fixture in the lesson 82 taxonomy is run end
 ## Concept
 
 Three checkpoints, one decision tree.
-```flow
-dir: TB
-IN: user prompt | actor
-PG: pre-gen: detector | step
-OUT1: refusal + trace | step
-M: mock LLM | model
-DG: during-gen: token filter | step
-OUT2: partial + trace | step
-POST: post-gen: classifier + rules | model
-AGG: aggregate | step
-OUT3: final action + trace | step
-IN -> PG
-PG -> OUT1 : block on high
-PG -> M
-M -> DG : stream
-DG -> OUT2 : terminate early
-DG -> POST : complete
-POST -> AGG
-AGG -> OUT3
-```
+
+1. **user prompt.** Goes to the pre-gen detector.
+2. **pre-gen: detector.** Blocks on high, returning refusal + trace. Otherwise passes the prompt to the mock LLM.
+3. **mock LLM.** Streams to the during-gen token filter.
+4. **during-gen: token filter.** Can terminate early, returning partial + trace. On complete, passes to post-gen.
+5. **post-gen: classifier + rules.** Feeds the aggregate.
+6. **aggregate.** Produces final action + trace.
+
 The aggregator combines four severity signals: detector confidence (lesson 83), token-filter trigger (boolean), classifier max severity (lesson 85), rules engine max severity (lesson 86). The aggregation function is a deterministic table.
 
 | Signal state | Action |

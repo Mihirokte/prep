@@ -106,6 +106,19 @@ Checklist:
 
 Source: [AI Engineering from Scratch, phase 16, 11-handoffs-and-routines](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/11-handoffs-and-routines), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does Swarm route between agents without a state machine?
+A: A handoff is a tool that returns another Agent. When the runtime sees an Agent returned, it switches the active agent, so the LLM's own tool calling does the routing based on the routine's system prompt.
+Q: Who picks the next agent in Swarm versus GroupChat?
+A: In Swarm the current agent picks its successor by calling a handoff tool. In GroupChat a selector outside the agents, held by the GroupChatManager, picks the next speaker.
+Q: Why does Swarm struggle with long sessions, parallel work and audit?
+A: It is stateless between runs, so memory across agents is the caller's problem. Handoff switches one active agent at a time, so parallelism needs the caller to run several Swarm runs, and the LLM's nondeterministic handoff choices make exact replay hard.
+Q: Why must a handoff to a specialist with different tool permissions be authenticated?
+A: Otherwise prompt injection can force an unwanted handoff and gain that specialist's tools.
+Q: What did the OpenAI Agents SDK add on top of Swarm's handoff primitive?
+A: Session state for a persistent thread across runs, guardrails for input and output validation, tracing of every tool call and handoff, and handoff filters that control what context transfers.
+```
+
 ===DEEPER===
 ## Exercises
 

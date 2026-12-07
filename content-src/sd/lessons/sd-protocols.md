@@ -12,15 +12,15 @@ minutes: 5
 
 **Webhooks** — the inverse of polling. Instead of you repeatedly asking "any updates?", the other system **calls you** at a URL you registered when an event happens (payment succeeded, PR merged). Cheaper and near-real-time. The catches: you must verify the caller (signatures), and delivery is at-least-once, so your handler must be **idempotent** and you should return quickly (do heavy work async).
 
-```flow
-dir: LR
-provider: Event source | tool
-hook: Your webhook URL | gate
-work: Async worker | step
-provider -> hook : POST event
-hook -> hook : verify signature
-hook -> provider : 200 fast
-hook -> work : enqueue heavy work
+```mermaid
+sequenceDiagram
+    participant Prov as Event source
+    participant Hook as Your webhook URL
+    participant Work as Async worker
+    Prov->>Hook: POST event
+    Hook->>Hook: verify signature
+    Hook->>Prov: 200 fast
+    Hook->>Work: enqueue heavy work
 ```
 
 ```check

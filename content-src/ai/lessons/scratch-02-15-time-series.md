@@ -38,37 +38,24 @@ Standard ML assumes i.i.d. -- independent and identically distributed. Each samp
 - **Not identically distributed.** The distribution shifts over time. Sales in December look different from sales in March.
 
 These violations are not minor. They change how you build features, how you evaluate models, and which algorithms work.
-```flow
-dir: LR
-T1: t=1 | step
-T2: t=2 | step
-T3: t=3 | step
-T4: t=4 | step
-T1 -> T2
-T2 -> T3
-T3 -> T4
-```
+
+1. t=1
+2. t=2
+3. t=3
+4. t=4
+
 In standard ML, samples are interchangeable. Shuffling them changes nothing. In time series, order is everything. Shuffling destroys the signal.
 
 ### Components of a Time Series
 
 Every time series is a combination of:
-```flow
-dir: TB
-A: Observed Time Series | step
-B: Trend | step
-C: Seasonality | step
-D: Residual/Noise | step
-E: Long-term direction: up, down, flat | step
-F: Repeating patterns: daily, weekly, ye... | step
-G: Random variation after removing trend... | step
-A -> B
-A -> C
-A -> D
-B -> E
-C -> F
-D -> G
-```
+
+| Component of the observed series | What it is |
+|---|---|
+| Trend | Long-term direction: up, down, flat |
+| Seasonality | Repeating patterns: daily, weekly, yearly |
+| Residual/Noise | Random variation after removing trend and seasonality |
+
 - **Trend**: The long-term direction. Revenue growing 10% per year. Global temperature rising.
 - **Seasonality**: Repeating patterns at fixed intervals. Retail sales spike in December. Air conditioning usage peaks in July.
 - **Residual**: Whatever is left after removing trend and seasonality. If the residual looks like white noise, the decomposition captured the signal.
@@ -137,27 +124,12 @@ Additional features you can engineer:
 ### Walk-Forward Validation
 
 This is the most important concept in this lesson. Standard k-fold cross-validation randomly assigns samples to train and test. For time series, this leaks future information.
-```flow
-dir: TB
-W1: Jan | step
-W2: Mar | step
-W3: Feb | step
-W4: May | step
-W5: Apr | step
-R1: Train: Jan-Mar | step
-R2: Test: Apr | step
-R3: Train: Jan-Apr | step
-R4: Test: May | step
-R5: Train: Jan-May | step
-R6: Test: Jun | step
-W1 -> W2
-W2 -> W3
-W3 -> W4
-W4 -> W5
-R1 -> R2
-R3 -> R4
-R5 -> R6
-```
+
+1. **Random k-fold order.** Jan -> Mar -> Feb -> May -> Apr.
+2. **Walk-forward round 1.** Train: Jan-Mar -> Test: Apr.
+3. **Walk-forward round 2.** Train: Jan-Apr -> Test: May.
+4. **Walk-forward round 3.** Train: Jan-May -> Test: Jun.
+
 Walk-forward validation:
 1. Train on data up to time $t$
 2. Predict at time $t+1$ (or $t+1$ to $t+k$ for multi-step)

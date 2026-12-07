@@ -30,11 +30,9 @@ sequenceDiagram
 
 Simon Willison's framing (The lethal trifecta for AI agents, June 2025) names when injection stops being a nuisance and becomes theft. An agent is dangerous when it holds all three capabilities at once:
 
-```steps
-Private data | Access to the user's secrets, files, or tools that read them
-Untrusted content | Exposure to text an attacker can control, like a web page or email
-External communication | A way to send data out, which an attacker can use to exfiltrate
-```
+1. **Private data.** Access to the user's secrets, files, or tools that read them
+2. **Untrusted content.** Exposure to text an attacker can control, like a web page or email
+3. **External communication.** A way to send data out, which an attacker can use to exfiltrate
 
 Any two are survivable. All three together mean one successful injection can read the victim's secrets and mail them out, and the victim finds out afterward. The defensive move that follows is direct: break the trifecta by removing one capability. An agent that reads untrusted content and holds secrets but has no outbound channel cannot exfiltrate, so the stolen data has nowhere to go.
 

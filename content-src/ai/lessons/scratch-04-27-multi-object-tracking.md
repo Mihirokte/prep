@@ -26,32 +26,19 @@ Tracking is essential to every video-facing product: sports analytics, surveilla
 ## The Concept
 
 ### Tracking-by-detection
-```flow
-dir: LR
-F1: Frame t | step
-DET: Detector | step
-D1: Detections at t | step
-PREV: Tracks up to t-1 | step
-PREDICT: Motion predict (Kalman) | step
-PRED: Predicted tracks at t | step
-ASSOC: Hungarian assignment (IoU / cosine /... | step
-UPDATE: Update matched tracks | step
-NEW: Birth new tracks | step
-DEAD: DEAD | step
-NEXT: Tracks at t | step
-F1 -> DET
-DET -> D1
-PREV -> PREDICT
-PREDICT -> PRED
-D1 -> ASSOC
-PRED -> ASSOC
-ASSOC -> UPDATE
-ASSOC -> NEW
-ASSOC -> DEAD
-UPDATE -> NEXT
-NEW -> NEXT
-DEAD -> NEXT
-```
+
+1. **Frame t.** Goes to the detector.
+2. **Detector.** Produces the detections at t.
+3. **Detections at t.** Go to the Hungarian assignment.
+4. **Tracks up to t-1.** Go to the motion predict.
+5. **Motion predict (Kalman).** Produces the predicted tracks at t.
+6. **Predicted tracks at t.** Go to the Hungarian assignment.
+7. **Hungarian assignment (IoU / cosine /...** Leads to steps 8, 9 and 10.
+8. **Update matched tracks.** Goes to tracks at t.
+9. **Birth new tracks.** Goes to tracks at t.
+10. **DEAD.** Goes to tracks at t.
+11. **Tracks at t.**
+
 Every tracker you will encounter in 2026 is a variation on this loop. The differences:
 
 - **SORT** (2016): Kalman filter + IoU Hungarian. Simple, fast, no appearance model.

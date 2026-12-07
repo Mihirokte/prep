@@ -22,43 +22,32 @@ The barrier to entry is low (anyone can call an API) but the barrier to doing it
 
 ## The skill stack
 
-```steps
-Prompting | Write prompts that hold up under varied input, with structure and examples
-Context and retrieval | Get the right information into the window: RAG, chunking, reranking
-Tools and agents | Let the model act: tool schemas, the agent loop, stop conditions
-Evaluation | Build eval sets and judges so you can measure quality and catch regressions
-Cost and latency | Size models, cache prompts, route and batch to hit budgets
-Safety | Guardrails, prompt-injection defense, human-in-the-loop for risky actions
-```
+1. **Prompting.** Write prompts that hold up under varied input, with structure and examples
+2. **Context and retrieval.** Get the right information into the window: RAG, chunking, reranking
+3. **Tools and agents.** Let the model act: tool schemas, the agent loop, stop conditions
+4. **Evaluation.** Build eval sets and judges so you can measure quality and catch regressions
+5. **Cost and latency.** Size models, cache prompts, route and batch to hit budgets
+6. **Safety.** Guardrails, prompt-injection defense, human-in-the-loop for risky actions
 
 Notice what is not on it: training loops, feature engineering, and gradient-level model internals. Those belong to ML engineering. An AI engineer needs enough mechanism (tokens, attention, sampling) to reason about cost and failure, not to train.
 
-```flow
-dir: LR
-model: Foundation model | model
-ctx: Context + retrieval | store
-tools: Tools | tool
-app: Your product | step
-eval: Evals | gate
-model -> app : capability
-ctx -> app : grounding
-tools -> app : actions
-app -> eval : measured
-eval -> app : regression gate
-```
+| Part | Relation to your product |
+|---|---|
+| Foundation model | Gives it capability |
+| Context + retrieval | Gives it grounding |
+| Tools | Give it actions |
+| Evals | Measure it and act as its regression gate |
 
 ## The eval-first build loop
 
 The defining practice of the role is building the measurement before and alongside the feature, not after. The loop:
 
-```steps
-Define success | Write representative inputs and known-good outputs or a grading rubric
-Build the thinnest version | Simplest prompt or pipeline that could work
-Measure | Score it on the eval set, record quality, latency, cost
-Find the worst failure | Read the failures, not just the aggregate score
-Change one thing | Prompt, retrieval, model, or tool, then re-measure
-Gate | Keep the eval in CI so changes cannot silently regress
-```
+1. **Define success.** Write representative inputs and known-good outputs or a grading rubric
+2. **Build the thinnest version.** Simplest prompt or pipeline that could work
+3. **Measure.** Score it on the eval set, record quality, latency, cost
+4. **Find the worst failure.** Read the failures, not just the aggregate score
+5. **Change one thing.** Prompt, retrieval, model, or tool, then re-measure
+6. **Gate.** Keep the eval in CI so changes cannot silently regress
 
 > **Key idea.** Evaluation is the skill that separates a demo from a product. A model will produce something plausible for any input; only an eval tells you whether it is right often enough to ship.
 

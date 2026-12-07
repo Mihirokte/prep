@@ -165,6 +165,19 @@ See `outputs/skill-attention-variant-picker.md`. The skill picks an attention to
 
 Source: [AI Engineering from Scratch, phase 7, 15-attention-variants](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/15-attention-variants), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Flash Attention already exists. Why do you still need attention variants for long context?
+A: Flash Attention hides the O(N^2) activation memory but does not change the arithmetic cost, since every token still attends to every other. Variants like SWA, sparse and differential attention change the topology of the attention matrix itself.
+Q: What do you lose with a pure sliding-window stack, and how is it fixed?
+A: SWA-only transformers struggle with long-range retrieval. Interleave full-attention layers, as in Gemma 3's 5:1 SWA-to-global ratio; stacked windows also extend reach to about L x W tokens after L layers.
+Q: How much does SWA shrink the KV cache, and why?
+A: Only the last W tokens of K and V need to be kept per layer, so a window of 1024 at 128K context cuts the cache 128x.
+Q: What is the attention sink, and how does differential attention remove it?
+A: Softmax forces every row to sum to 1, so queries with nothing to attend to dump weight on the first tokens. Differential attention computes two maps and outputs (A1 - lambda * A2) V, cancelling the sink and giving 5-10% lower perplexity.
+Q: What does differential attention cost compared with full attention?
+A: It runs two attention passes, so compute is about 2 x N^2 and the KV cache doubles. Use it where sink contamination hurts, such as long-context RAG or needle-in-haystack retrieval.
+```
+
 ===DEEPER===
 ## Exercises
 

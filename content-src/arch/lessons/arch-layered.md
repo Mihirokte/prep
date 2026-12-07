@@ -6,16 +6,10 @@ minutes: 3
 ---
 The oldest, most familiar shape: organise code into horizontal layers — presentation on top, then business/domain, then data access — where each layer only calls the one below it. Most CRUD apps start here, and that is fine.
 
-```flow
-dir: TB
-pres: Presentation | step
-biz: Business logic | step
-data: Data access | step
-db: Database | store
-pres -> biz : calls down
-biz -> data : calls down
-data -> db : queries
-```
+1. **Presentation** calls down to business logic.
+2. **Business logic** calls down to data access.
+3. **Data access** queries the database.
+4. **Database**.
 
 **When it wins:** simple domains, small teams, CRUD-heavy apps where the data model closely matches the business model. It is fast to build and easy to onboard onto, because everyone recognises the shape.
 
@@ -25,9 +19,9 @@ The tell that you have outgrown it: you are afraid to change the database schema
 
 ```check
 Q: A development team is maintaining an e-commerce platform built using a traditional 3-layer architecture. Which situation indicates they are suffering from the architecture's primary architectural failure mode?
-- The UI layer begins importing third-party charting libraries directly.
+- The UI layer begins importing third-party charting libraries directly into its components.
 - The business logic requires a caching proxy in front of the application server.
-* A database column modification requires coordinated updates to domain models, service classes, and API controllers.
+* A database column change forces coordinated edits to domain models, services, and API controllers.
 - Engineers are forced to mock external HTTP APIs when writing automated integration tests.
 Why: In a layered architecture, the data layer frequently leaks upward such that database entities also serve as domain objects and API DTOs, causing any database schema change to ripple across all layers. Third-party UI libraries or external HTTP mocking relate to frontend tooling or test isolation rather than layered leakage. Caching is a general infrastructure concern and not a tell that layered architecture boundaries have failed.
 ```

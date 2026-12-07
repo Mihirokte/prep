@@ -8,21 +8,11 @@ A RAG system fails in two completely different ways: retrieval can miss the docu
 
 ## Split the pipeline, then measure each half
 
-```flow
-dir: LR
-q: Query | actor
-ret: Retriever | model
-chunks: Top-k chunks | store
-gen: Generator | model
-ans: Answer | step
-q -> ret : question
-ret -> chunks : ranked list
-chunks -> gen : context
-q -> gen : question
-gen -> ans : grounded answer
-ret --> chunks : retrieval metrics
-gen --> ans : generation metrics
-```
+1. **Query.** The question goes to the retriever, and the same question also goes to the generator.
+2. **Retriever.** Returns a ranked list as the top-k chunks. Retrieval metrics measure this step.
+3. **Top-k chunks.** Passed to the generator as context.
+4. **Generator.** Produces a grounded answer from the question and the context. Generation metrics measure this step.
+5. **Answer.** The grounded answer.
 
 Measure retrieval first. If the answer text never entered the context, no prompt or model change on the generation side can produce a correct answer, so retrieval is the first suspect and generation is tuned only once retrieval is good enough. Most teams get this backwards and spend weeks on the prompt against a retrieval defect.
 

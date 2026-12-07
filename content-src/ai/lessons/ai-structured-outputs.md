@@ -8,11 +8,9 @@ Structured output means getting the model to return data in an exact shape your 
 
 ## Three ways to get structured output
 
-```steps
-JSON mode | Ask for JSON and the model returns syntactically valid JSON, but the fields and types are not guaranteed
-Schema-constrained decoding | Pass a JSON Schema with strict mode; the shape is enforced at generation, so output always matches
-Tool call as schema | Define a tool with a typed input schema; the model emits a call whose arguments match that schema
-```
+1. **JSON mode.** Ask for JSON and the model returns syntactically valid JSON, but the fields and types are not guaranteed
+2. **Schema-constrained decoding.** Pass a JSON Schema with strict mode; the shape is enforced at generation, so output always matches
+3. **Tool call as schema.** Define a tool with a typed input schema; the model emits a call whose arguments match that schema
 
 The second and third have converged on the same mechanism: a constrained decoder that only lets the model emit tokens consistent with the schema. "Call this tool with this exact shape" and "return this exact JSON shape" are now the same underlying feature.
 
@@ -22,19 +20,11 @@ OpenAI shipped Structured Outputs in August 2024: set `strict: true` on a `json_
 
 Strict mode guarantees the shape, not the content. The output parses and typechecks, yet a field value can be hallucinated, an amount that was never on the invoice, a category not supported by the text, a date the model inferred. Strict mode removes parse-error handling; it does not validate values.
 
-```flow
-dir: LR
-model: Model | model
-dec: Schema decoder | gate
-parse: Parse (always valid) | step
-val: Validate values | gate
-ok: Accept | store
-model -> dec : tokens
-dec -> parse : schema-valid JSON
-parse -> val : typed object
-val -> ok : passes checks
-val --> model : fails, repair or re-ask
-```
+1. **Model.** Emits tokens to the schema decoder.
+2. **Schema decoder.** Passes schema-valid JSON to the parser.
+3. **Parse (always valid).** Passes a typed object to value validation.
+4. **Validate values.** Sends the object to Accept if it passes checks; if it fails, goes back to the model to repair or re-ask.
+5. **Accept.** The end point for values that pass.
 
 > **Key idea.** Shape conformance and content correctness are different guarantees. Strict mode gives you the first for free and shifts all your effort to the second.
 

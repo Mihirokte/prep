@@ -9,9 +9,9 @@ Threat modeling turns a design into a prioritized security argument. It asks wha
 ```check
 Q: A development team is designing a new multi-tenant file sharing service and wants to ensure security investments target the highest risks effectively. How should they begin threat modeling before implementing controls?
 - Purchase and deploy a comprehensive catalog of vendor security products prior to analyzing application architecture.
-* Map assets, trust boundaries, and data flows first, then formulate concrete attack stories to evaluate where controls and tests are needed.
+* Map assets, trust boundaries, and data flows, then write concrete attack stories that drive controls and tests.
 - Focus exclusively on theoretical administrator privilege escalation paths, as public-facing authorization bypasses pose lower organizational risk.
-- Catalog threats strictly by generic categories without specifying actors, preconditions, or impacted assets.
+- Catalog threats strictly by generic categories without naming actors, preconditions, or the impacted assets.
 Why: Effective threat modeling starts by mapping assets, entry points, and trust boundaries to construct specific attack stories that drive targeted controls and tests. Beginning with an expensive catalog of security controls or prioritizing exotic admin attacks over accessible public entry points results in misplaced defenses that may not address actual risk.
 ```
 
@@ -19,19 +19,19 @@ Why: Effective threat modeling starts by mapping assets, entry points, and trust
 
 List assets such as credentials, private data, money, availability, and administrative authority. Identify actors, entry points, data stores, external dependencies, and trust boundaries. A boundary is where identity, privilege, or control changes: browser to API, API to worker, tenant to shared database, or service to third party.
 
-```flow
-dir: LR
-user: User device | actor
-edge: Public API | gate
-service: Application | step
-queue: Job queue | store
-worker: File worker | step
-objects: Object store | store
-user -> edge : untrusted input
-edge -> service : authenticated call
-service -> queue : job
-queue -> worker : work item
-worker -> objects : read and write
+```mermaid
+sequenceDiagram
+    participant U as User device
+    participant API as Public API
+    participant App as Application
+    participant Q as Job queue
+    participant W as File worker
+    participant OS as Object store
+    U->>API: untrusted input
+    API->>App: authenticated call
+    App->>Q: job
+    Q->>W: work item
+    W->>OS: read and write
 ```
 
 Annotate each boundary with the identity used, data accepted, and authority granted. This makes missing authorization and over-privileged workers visible.
@@ -40,14 +40,12 @@ Annotate each boundary with the identity used, data accepted, and authority gran
 
 Use categories as prompts, not as the answer. Ask how identity can be spoofed, data tampered with, actions denied, secrets disclosed, service exhausted, or privileges raised. Then write an attack story: an authenticated tenant changes an object id and reads another tenant's file. Specific stories lead to testable controls.
 
-```steps
-Choose an asset | Name what loss would hurt the business or user
-Cross a boundary | Find where untrusted data or identity changes domain
-Write an attack | Describe actor precondition action and impact
-Rank it | Estimate likelihood impact and detectability
-Select controls | Prevent detect and recover at the narrowest point
-Create a test | Turn the story into an abuse or authorization test
-```
+1. **Choose an asset.** Name what loss would hurt the business or user.
+2. **Cross a boundary.** Find where untrusted data or identity changes domain.
+3. **Write an attack.** Describe actor precondition action and impact.
+4. **Rank it.** Estimate likelihood impact and detectability.
+5. **Select controls.** Prevent detect and recover at the narrowest point.
+6. **Create a test.** Turn the story into an abuse or authorization test.
 
 ## Prioritize and close
 

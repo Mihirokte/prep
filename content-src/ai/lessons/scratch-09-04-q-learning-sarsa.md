@@ -151,6 +151,19 @@ Refuse to apply tabular TD to state spaces > 10⁶. Refuse to ship a Q-learning 
 
 Source: [AI Engineering from Scratch, phase 9, 04-q-learning-sarsa](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/04-q-learning-sarsa), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What does TD learning trade against Monte Carlo, and why does that make it the base of modern RL?
+A: TD bootstraps a one-step target r + gamma * V(s'), which adds bias from the approximate V on the right-hand side. In exchange it has much lower variance, needs no model and no complete episodes, and updates online from the first step.
+Q: The Q-learning and SARSA updates differ in one term. What is it, and what does it change?
+A: Q-learning bootstraps from max over a' of Q(s', a'), assuming greedy behavior from s', so it learns Q* while exploring (off-policy). SARSA uses the action a' actually taken next, so it learns Q^pi for the running epsilon-greedy policy (on-policy).
+Q: On cliff-walking, why does SARSA learn a path one step away from the cliff while Q-learning hugs the edge?
+A: SARSA folds exploration noise into its Q-values, so a path next to the cliff looks costly when random moves can fall off. Q-learning learns the optimal edge path but sometimes takes the -100 penalty while exploring, which matters when exploration still happens at deployment.
+Q: Why does Q-learning overestimate values, and how is that fixed?
+A: The max over noisy Q estimates is biased upward. Double Q-learning uses two Q tables to remove this bias, and DDQN carries the fix into deep RL.
+Q: How does n-step TD connect TD(0) and Monte Carlo?
+A: It waits n steps before bootstrapping, so n = 1 is TD(0) and n = infinity is MC. TD(lambda) averages all n with geometric weights, and most deep RL uses n between 3 and 20.
+```
+
 ===DEEPER===
 ## Exercises
 

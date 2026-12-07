@@ -140,57 +140,33 @@ Not used in hidden layers. Softmax converts a vector of raw scores (logits) into
 Every output is between 0 and 1. All outputs sum to 1. This makes it the standard final activation for multi-class classification. The largest logit gets the highest probability, but unlike argmax, softmax is differentiable and preserves information about relative confidence.
 
 ### Comparison of Shapes
-```flow
-dir: LR
-S: Sigmoid Range: (0,1) Saturates both ends | step
-T: Tanh Range: (-1,1) Zero-centered | step
-R: ReLU Range: [0,inf) Dead neurons | step
-G: GELU Range: ~(-0.17,inf) Smooth gating | step
-Problem: Deep networks don't train | step
-Solution: Deep networks train fast | step
-S -> Problem : Vanishing gradient
-T -> Problem : Less severe but still vanishes
-R -> Solution : Gradient = 1 for x > 0
-G -> Solution : Smooth gradient everywhere
-```
+
+| Activation | Range | Trait | Gradient | Result |
+|---|---|---|---|---|
+| Sigmoid | (0,1) | Saturates both ends | Vanishing gradient | Deep networks don't train |
+| Tanh | (-1,1) | Zero-centered | Less severe but still vanishes | Deep networks don't train |
+| ReLU | [0,inf) | Dead neurons | Gradient = 1 for x > 0 | Deep networks train fast |
+| GELU | ~(-0.17,inf) | Smooth gating | Smooth gradient everywhere | Deep networks train fast |
+
 ### Gradient Flow Comparison
-```flow
-dir: TB
-Input: Input Signal | step
-L1: Layer 1 | step
-L5: Layer 5 | step
-L10: Layer 10 | step
-Output: Output | step
-Input -> L1
-L1 -> L5
-L5 -> L10
-L10 -> Output
-```
+
+1. **Input Signal.**
+2. **Layer 1.**
+3. **Layer 5.**
+4. **Layer 10.**
+5. **Output.**
+
 ### Which Activation When
-```flow
-dir: TB
-Start: What are you building? | step
-Hidden: Hidden layers or output? | gate
-Arch: Architecture? | gate
-Task: Task type? | gate
-GELU: Use GELU | step
-ReLU: Use ReLU or Swish | step
-Tanh: Use Tanh | step
-ReLU2: Use ReLU | step
-Sigmoid: Use Sigmoid | step
-Softmax: Use Softmax | step
-Linear: Use Linear (no activation) | step
-Start -> Hidden
-Hidden -> Arch : Hidden layers
-Hidden -> Task : Output layer
-Arch -> GELU : Transformer / NLP
-Arch -> ReLU : CNN / Vision
-Arch -> Tanh : RNN / LSTM
-Arch -> ReLU2 : Simple MLP
-Task -> Sigmoid : Binary classification
-Task -> Softmax : Multi-class classification
-Task -> Linear : Regression
-```
+
+| What are you building: hidden layers or output? | Architecture or task type | Choice |
+|---|---|---|
+| Hidden layers | Transformer / NLP | Use GELU |
+| Hidden layers | CNN / Vision | Use ReLU or Swish |
+| Hidden layers | RNN / LSTM | Use Tanh |
+| Hidden layers | Simple MLP | Use ReLU |
+| Output layer | Binary classification | Use Sigmoid |
+| Output layer | Multi-class classification | Use Softmax |
+| Output layer | Regression | Use Linear (no activation) |
 
 ## Build It
 

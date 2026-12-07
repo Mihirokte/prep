@@ -37,25 +37,18 @@ Given a dataset of labeled points and a new query point:
 3. Take the K closest points
 4. For classification: majority vote among the K neighbors
 5. For regression: average (or weighted average) of the K neighbors' values
-```flow
-dir: TB
-Q: Query point ? | step
-D: Compute distances to all training points | step
-S: Sort by distance | step
-K: Select K nearest | step
-C: Classification or Regression? | gate
-V: Majority vote | step
-A: Average values | step
-P: Prediction | step
-Q -> D
-D -> S
-S -> K
-K -> C
-C -> V : Classification
-C -> A : Regression
-V -> P
-A -> P
-```
+
+In order:
+
+1. **Query point ?**
+2. **Compute distances to all training points.**
+3. **Sort by distance.**
+4. **Select K nearest.**
+5. **Classification or Regression?** Classification -> majority vote. Regression -> average values.
+6. **Majority vote** (classification) -> prediction.
+7. **Average values** (regression) -> prediction.
+8. **Prediction.**
+
 That is the entire algorithm. No fitting. No gradient descent. No epochs.
 
 ### Choosing K
@@ -70,14 +63,11 @@ K is the single hyperparameter. It controls the bias-variance trade-off:
 | $K = N$ | Predicts the majority class for every point. Maximum bias |
 
 A common starting point is $K = \sqrt{N}$ for a dataset of $N$ points. Use odd K for binary classification to avoid ties.
-```flow
-dir: LR
-A: Jagged boundary follows every point | step
-B: Smooth boundary captures true pattern | step
-C: Flat boundary predicts majority class | step
-A -> B : increase K
-B -> C : increase K
-```
+
+1. **Jagged boundary** follows every point. Increase K:
+2. **Smooth boundary** captures true pattern. Increase K:
+3. **Flat boundary** predicts majority class.
+
 ### Distance metrics
 
 The distance function defines what "near" means. Different metrics produce different neighbors, different predictions.
@@ -156,22 +146,14 @@ Practical consequence: KNN works well up to about 20-50 features. Beyond that, y
 Brute-force KNN computes the distance from the query to every training point. That is $O(n \cdot d)$ per query. For large datasets, this is too slow.
 
 A KD-tree recursively partitions the space along feature axes. At each level, it splits along one dimension at the median value.
-```flow
-dir: TB
-R: Split on x1 at 5.0 | step
-L: Split on x2 at 3.0 | step
-RR: Split on x2 at 7.0 | step
-LL: Leaf: 3 points | step
-LR: Leaf: 4 points | step
-RL: Leaf: 2 points | step
-RRR: Leaf: 5 points | step
-R -> L : x1 <= 5.0
-R -> RR : x1 > 5.0
-L -> LL : x2 <= 3.0
-L -> LR : x2 > 3.0
-RR -> RL : x2 <= 7.0
-RR -> RRR : x2 > 7.0
-```
+
+| Split on x1 at 5.0 | Then split | Leaf |
+|---|---|---|
+| x1 <= 5.0 | on x2 at 3.0: x2 <= 3.0 | 3 points |
+| x1 <= 5.0 | on x2 at 3.0: x2 > 3.0 | 4 points |
+| x1 > 5.0 | on x2 at 7.0: x2 <= 7.0 | 2 points |
+| x1 > 5.0 | on x2 at 7.0: x2 > 7.0 | 5 points |
+
 To find the nearest neighbor, traverse the tree to the leaf containing the query, then backtrack and check neighboring partitions only if they could contain closer points.
 
 Average query time: $O(\log n)$ for low dimensions. But KD-trees degrade to $O(n)$ in high dimensions ($d > 20$) because the backtracking eliminates fewer and fewer branches.

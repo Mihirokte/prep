@@ -116,6 +116,19 @@ This lesson produces `outputs/skill-two-loss-trainer-designer.md`. Given a new m
 
 Source: [AI Engineering from Scratch, phase 12, 13-transfusion-autoregressive-diffusion](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/13-transfusion-autoregressive-diffusion), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does Transfusion train text and images in one transformer without a VQ tokenizer?
+A: It keeps image patches continuous via a linear embedding and runs two losses on the same backbone: cross-entropy for text tokens and a flow-matching diffusion MSE for image patches. Both gradients update the shared weights in the same step.
+Q: Why is Transfusion's attention mask causal for text but bidirectional within an image?
+A: Text must be causal or teacher forcing breaks, since a token could see the future. An image's patches represent one snapshot, so they attend to each other freely within the same image block.
+Q: Why does Transfusion beat a same-size Chameleon-style model on image generation?
+A: Continuous patches avoid the quantization loss that caps discrete tokens, and the paper reports 3-5 FID points better at 7B. It also needs no tokenizer training, and image patches can be denoised in parallel instead of generated token by token.
+Q: What makes two-loss training harder than single-loss training?
+A: The loss weights need tuning, and a mismatch between the NTP and diffusion schedules can let one head dominate. Training dynamics are trickier than with a single next-token loss.
+Q: How does MMDiT in Stable Diffusion 3 differ from Transfusion's fully shared transformer?
+A: MMDiT gives each block separate Q, K, V and MLP weights for text and for image patches, with only attention joint across modalities. It trains with rectified flow, and both designs share the core idea of NTP on text plus diffusion on continuous images.
+```
+
 ===DEEPER===
 ## Exercises
 

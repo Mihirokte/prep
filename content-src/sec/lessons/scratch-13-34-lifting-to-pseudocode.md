@@ -196,9 +196,9 @@ On the zero path, `xorl %eax, %eax` writes only `%eax`. Ghidra read `%rdx` there
 ```check
 Q: A decompiler analyzes a 16-byte compiled C function that originally took two int parameters and returned an int, but outputs pseudocode with three parameters and a 16-byte struct return value. Assuming all machine instructions were decoded accurately, what explains this difference?
 - The decompiler identified a vulnerability or compiler bug where extra memory is allocated on the stack.
-* The instructions are correct, but the decompiler guessed the signature because idivl writes %rdx with no caller information to constrain the return width.
+* The decompiler guessed the signature because idivl writes %rdx and no caller constrains it.
 - The decompiler encountered corrupted bytecode or an invalid opcode in the relocatable object file.
-- The compiler emitted code adhering to a 128-bit integer calling convention where all arithmetic functions require three arguments.
+- The compiler used a 128-bit calling convention where all arithmetic functions take three arguments.
 Why: Machine code lacks explicit type signatures; because idivl writes both %rax (quotient) and %rdx (remainder), the decompiler guessed a 16-byte return across %rax:%rdx and inferred a third parameter on paths where %rdx was uninitialized. Assuming the decompiler found a compiler bug or stack corruption fails to recognize that pseudocode signatures are unconstrained inferences when analyzing isolated object files without callers.
 ```
 

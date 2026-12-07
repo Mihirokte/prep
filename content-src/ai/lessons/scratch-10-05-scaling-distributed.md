@@ -55,27 +55,13 @@ The simplest distributed strategy. Copy the entire model to N GPUs. Split each t
 **The bad:** Every GPU holds a complete copy of the model, optimizer states, and gradients. For a 70B model, each GPU needs 840GB. Data parallelism does nothing to reduce per-GPU memory. It only reduces training time.
 
 **The math:** Effective batch size = per_gpu_batch_size x N. For N=64 GPUs with per-GPU batch of 16, the effective batch is 1,024. Llama 3 used an effective batch size of 16 million tokens per step.
-```flow
-dir: TB
-B: Full Batch (1024 samples) | step
-S: Split | step
-G1: GPU 1 Full Model Copy 256 samples | model
-G2: GPU 2 Full Model Copy 256 samples | model
-G3: GPU 3 Full Model Copy 256 samples | model
-G4: GPU 4 Full Model Copy 256 samples | model
-AR: AllReduce Average Gradients | step
-U: Update (identical on all GPUs) | step
-B -> S
-S -> G1
-S -> G2
-S -> G3
-S -> G4
-G1 -> AR
-G2 -> AR
-G3 -> AR
-G4 -> AR
-AR -> U
-```
+
+1. **Full Batch (1024 samples).**
+2. **Split** across GPU 1, GPU 2, GPU 3 and GPU 4.
+3. **GPU 1 to GPU 4.** Each holds a full model copy and gets 256 samples.
+4. **AllReduce.** Averages the gradients from all four GPUs.
+5. **Update** (identical on all GPUs).
+
 ### Tensor Parallelism
 
 Split individual layers across GPUs. A single matrix multiplication is divided among GPUs, each computing part of the result.
@@ -116,27 +102,13 @@ Before a layer's forward pass, FSDP runs an **all-gather** to collect the full p
 Without FSDP, you cannot fit a 70B model on a single 80GB GPU. With FSDP on 8 GPUs, each GPU uses 105GB -- wait, that still does not fit. You need at least 16 GPUs to get under 80GB per GPU, or you combine FSDP with activation checkpointing (recompute activations during backward instead of storing them).
 
 The communication cost is higher than vanilla data parallelism because of the all-gather before each layer. But the memory savings make previously impossible training runs possible.
-```flow
-dir: TB
-S: Model: 4 layers, sharded | model
-AG: All-Gather (reconstruct full params b... | step
-FW: Forward Pass (full params temporarily) | step
-RS: Reduce-Scatter (distribute gradient s... | step
-GPU1: GPU1 | step
-GPU2: GPU2 | step
-GPU3: GPU3 | step
-GPU4: GPU4 | step
-S -> GPU1
-S -> GPU2
-S -> GPU3
-S -> GPU4
-GPU1 -> AG
-GPU2 -> AG
-GPU3 -> AG
-GPU4 -> AG
-AG -> FW
-FW -> RS
-```
+
+1. **Model: 4 layers, sharded** across GPU1, GPU2, GPU3 and GPU4.
+2. **GPU1 to GPU4.** Each feeds its shard into the all-gather.
+3. **All-Gather** (reconstruct full params before the forward pass).
+4. **Forward Pass** (full params temporarily).
+5. **Reduce-Scatter** (distribute gradient shards).
+
 ### DeepSpeed ZeRO
 
 DeepSpeed's ZeRO (Zero Redundancy Optimizer) is conceptually identical to FSDP but was developed independently by Microsoft. It defines three stages, each sharding more aggressively:

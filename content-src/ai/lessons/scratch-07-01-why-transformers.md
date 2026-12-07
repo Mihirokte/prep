@@ -80,6 +80,19 @@ See `outputs/skill-architecture-picker.md`. The skill picks an architecture for 
 
 Source: [AI Engineering from Scratch, phase 7, 01-why-transformers](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/01-why-transformers), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a 1,024-token sequence train slowly on an RNN even on a GPU with thousands of cores?
+A: Each hidden state h_t depends on h_{t-1}, so the RNN needs 1,024 serial steps and most of the GPU sits idle. Self-attention fills the whole N x N matrix in one batched matmul because no step depends on another.
+Q: Both an RNN scan and an attention-style reduction do N adds. Why is one faster on a GPU?
+A: Dependency depth, not op count, decides GPU time. RNN depth is N, while a tree reduction has depth log(N) or 1 with a parallel scan.
+Q: What do transformers pay for their parallelism, and when does it hurt?
+A: Attention memory scales as O(N^2) in sequence length. At 2K context it is fine, but at 128K you need sliding windows, Flash Attention tiling, linear attention or similar tricks.
+Q: Why do transformers need more data than RNNs but scale further?
+A: RNNs build in an inductive bias toward locality and recency, while transformers assume nothing and treat every pair of positions as a candidate. With enough data the weaker prior lets them scale further.
+Q: When would you still pick an RNN or state-space model in 2026?
+A: For streaming one token at a time with constant memory, for sequences over 1M tokens where attention memory explodes, or on edge devices with no matmul accelerator. For training and batched inference up to 128K context, pick a transformer.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -26,27 +26,16 @@ Model evaluation is where most ML projects go wrong. The wrong metric makes a ba
 ## The Concept
 
 ### Train, Validation, Test
-```flow
-dir: LR
-A: Full Dataset | step
-B: Train Set 60-70% | step
-C: Validation Set 15-20% | step
-D: Test Set 15-20% | step
-E: Fit Model | model
-F: Tune Hyperparameters | step
-G: Final Model | model
-H: Report Performance | step
-A -> B
-A -> C
-A -> D
-B -> E
-E -> C
-C -> F
-F -> E
-F -> G
-G -> D
-D -> H
-```
+
+1. **Full Dataset.** Splits into the train, validation and test sets.
+2. **Train Set 60-70%.** Feeds Fit Model.
+3. **Fit Model.** Passes the model to the validation set.
+4. **Validation Set 15-20%.** Feeds Tune Hyperparameters.
+5. **Tune Hyperparameters.** Loops back to Fit Model, and finally produces the Final Model.
+6. **Final Model.** Goes to the test set.
+7. **Test Set 15-20%.** Feeds Report Performance.
+8. **Report Performance.** The last step.
+
 Three splits, three purposes:
 
 - **Training set**: the model learns from this data. It sees these examples during training.

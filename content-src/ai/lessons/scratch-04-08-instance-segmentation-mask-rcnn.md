@@ -26,28 +26,17 @@ The hard engineering problem is sampling: how do you crop a fixed-size feature r
 ## The Concept
 
 ### The architecture
-```flow
-dir: LR
-IMG: Input | step
-BB: ResNet backbone | step
-FPN: Feature Pyramid Network | step
-RPN: Region Proposal Network | step
-RA: RoIAlign | step
-BH: Box head (class + refine) | step
-MH: Mask head (14x14 conv) | step
-NMS: NMS | step
-OUT: boxes + classes + masks | step
-IMG -> BB
-BB -> FPN
-FPN -> RPN
-FPN -> RA
-RPN -> RA : top-K proposals
-RA -> BH
-RA -> MH
-BH -> NMS
-MH -> NMS
-NMS -> OUT
-```
+
+1. **Input.** Goes to the ResNet backbone.
+2. **ResNet backbone.** Feeds the Feature Pyramid Network.
+3. **Feature Pyramid Network.** Feeds both the Region Proposal Network and RoIAlign.
+4. **Region Proposal Network.** Passes the top-K proposals to RoIAlign.
+5. **RoIAlign.** Feeds both the box head and the mask head.
+6. **Box head (class + refine).** Goes to NMS.
+7. **Mask head (14x14 conv).** Goes to NMS.
+8. **NMS.**
+9. **boxes + classes + masks.**
+
 Five pieces to understand:
 
 1. **Backbone** — ResNet-50 or ResNet-101 trained on ImageNet. Produces a hierarchy of feature maps at strides 4, 8, 16, 32.

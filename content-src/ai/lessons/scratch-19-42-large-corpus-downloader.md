@@ -24,35 +24,18 @@ Resume is an HTTP problem. The server has to honour `Range`, the client has to t
 Deduplication is a signature problem. Exact-hash dedup misses near-duplicates: the same Wikipedia article shows up with three different boilerplate footers, the same code file with a different license header, the same blog post with a tracking parameter on every link. MinHash plus LSH catches these at sub-linear cost. The cost is one signature per document and one bucket lookup per signature.
 
 ## The Concept
-```flow
-dir: TB
-Source: Remote shard URLs | step
-Plan: Plan manifest entries | step
-Download: Streaming GET with Range | step
-Verify: Hash partial bytes | step
-Resume: Issue Range request | step
-Decompress: Stream through zstd | step
-Iterate: Iterate JSONL documents | step
-Sig: MinHash signature | step
-Bucket: LSH bucket lookup | store
-Keep: Append to shard | step
-Drop: Drop with verdict | step
-Manifest: Update manifest entry | step
-Done: Shard manifest emitted | step
-Source -> Plan
-Plan -> Download
-Download -> Verify
-Verify -> Resume : mismatch
-Verify -> Decompress : match
-Decompress -> Iterate
-Iterate -> Sig
-Sig -> Bucket
-Bucket -> Keep : new
-Bucket -> Drop : near-duplicate
-Keep -> Manifest
-Drop -> Manifest
-Manifest -> Done
-```
+
+1. **Remote shard URLs.**
+2. **Plan manifest entries.**
+3. **Streaming GET with Range.**
+4. **Hash partial bytes.** On a mismatch, issue a Range request. On a match, go to the next step.
+5. **Stream through zstd.**
+6. **Iterate JSONL documents.**
+7. **MinHash signature.**
+8. **LSH bucket lookup.** A new document is appended to the shard. A near-duplicate is dropped with a verdict.
+9. **Update manifest entry.** Both kept and dropped documents reach this step.
+10. **Shard manifest emitted.**
+
 ### Streaming with `urllib`
 
 The standard-library `urllib.request.urlopen` returns a file-like object. Wrap it in a `zstandard.ZstdDecompressor().stream_reader` and the bytes flow from the network through the decompressor into the document iterator without ever materialising the compressed shard or the decompressed shard in memory. The only memory cost is the line buffer, the MinHash signature for the current document, and the LSH index.

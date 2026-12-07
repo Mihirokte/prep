@@ -22,19 +22,13 @@ A demo on a toy task convinces no one. The case for the workbench is made when a
 This lesson ships that real-feeling repo and runs the same task through both pipelines. The result is a before/after report you can hand to a skeptic.
 
 ## The Concept
-```flow
-dir: TB
-Task: Task: validate /signup and add tests | step
-A: Prompt-only run | step
-B: Workbench-guided run | step
-M: Measure: 5 outcomes | step
-Report: before-after-report.md | step
-Task -> A
-Task -> B
-A -> M
-B -> M
-M -> Report
-```
+
+1. **Task: validate /signup and add tests.** Goes to both runs.
+2. **Prompt-only run.** Feeds the measurement.
+3. **Workbench-guided run.** Feeds the measurement.
+4. **Measure: 5 outcomes.** Compares the two runs.
+5. **before-after-report.md.** The output.
+
 ### The sample app
 
 A minimal FastAPI-style handler in `sample_app/`:

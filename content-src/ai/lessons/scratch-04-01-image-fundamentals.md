@@ -28,29 +28,19 @@ This lesson fixes the foundation so the rest of the phase can build on it. By th
 ### The full preprocessing pipeline at a glance
 
 Every production vision system is the same sequence of reversible transforms. Get one step wrong and the model sees a different input than it was trained on.
-```flow
-dir: LR
-A: Image file (JPEG/PNG) | step
-B: Decode uint8 HWC | step
-C: Convert colorspace (RGB/BGR/YCbCr) | step
-D: Resize shorter side | step
-E: Center crop model size | model
-F: Divide by 255 float32 [0,1 | step
-G: Subtract mean Divide by std | step
-H: Transpose HWC → CHW | step
-I: Batch CHW → NCHW | step
-J: Model | model
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> G
-G -> H
-H -> I
-I -> J
-```
-The two red and blue boxes are where 80% of silent failures live: missing standardization and wrong layout.
+
+1. **Image file** (JPEG/PNG).
+2. **Decode** to uint8 HWC.
+3. **Convert colorspace** (RGB/BGR/YCbCr).
+4. **Resize** the shorter side.
+5. **Center crop** to the model size.
+6. **Divide by 255** to float32 [0,1].
+7. **Subtract mean, divide by std.**
+8. **Transpose** HWC -> CHW.
+9. **Batch** CHW -> NCHW.
+10. **Model.**
+
+Steps 7 and 8 are where 80% of silent failures live: missing standardization and wrong layout.
 
 ### A pixel is a sample, not a square
 
@@ -112,14 +102,11 @@ The one-line conversion you will type a thousand times:
 img_chw = img_hwc.transpose(2, 0, 1)      # NumPy
 img_chw = img_hwc.permute(2, 0, 1)        # PyTorch tensor
 ```
-Memory layout, visualised:
-```flow
-dir: TB
-HWC: HWC | step
-CHW: CHW | step
-HWC -> CHW : transpose(2, 0, 1)
-CHW -> HWC : transpose(1, 2, 0)
-```
+Memory layout, both directions:
+
+1. **HWC -> CHW:** `transpose(2, 0, 1)`
+2. **CHW -> HWC:** `transpose(1, 2, 0)`
+
 ### Byte ranges and dtype
 
 Three conventions dominate:

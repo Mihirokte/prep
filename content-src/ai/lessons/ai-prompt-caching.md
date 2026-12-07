@@ -15,18 +15,10 @@ Two provider styles, verified against vendor docs (as of 2026, re-check):
 - OpenAI caches automatically on prompts over 1024 tokens, matching the longest previously computed prefix in 128-token increments, with no code change and no extra fee. It advertises up to 80 percent time-to-first-token reduction and up to 90 percent input-token cost reduction on hits (OpenAI, Prompt Caching in the API).
 - Anthropic is explicit opt-in: you mark a `cache_control` breakpoint at the end of a cacheable prefix. A 5-minute cache write costs 1.25x the base input price, a 1-hour write costs 2x, and a read costs 0.1x on most models (Anthropic pricing docs). Some of the newest models price reads lower still, so check the current pricing page before you quote a number. This lesson uses 0.1x for the arithmetic.
 
-```flow
-dir: LR
-req: Request | actor
-prefix: Stable prefix | step
-cache: KV cache | store
-llm: LLM decode | model
-req -> prefix : tokens
-prefix -> cache : lookup
-cache -> llm : reuse state
-llm -> req : output
-prefix --> llm : miss recompute
-```
+1. **Request.** Its tokens begin with the stable prefix.
+2. **Stable prefix.** Looked up in the KV cache.
+3. **KV cache.** On a hit, LLM decode reuses the cached state. On a miss, the prefix is recomputed.
+4. **LLM decode.** Returns the output to the request.
 
 ```check
 Q: Each call sends a timestamp line, then the system text, then the tool schemas, then the user message. Cache hits stay near zero. Why?

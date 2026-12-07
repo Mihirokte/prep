@@ -26,26 +26,16 @@ That shaping is metric learning. It is a small but high-leverage discipline.
 ## The Concept
 
 ### Retrieval at a glance
-```flow
-dir: LR
-Q: Query image or text | step
-ENC: Encoder | model
-EMB: Query embedding | model
-IDX: FAISS index | store
-CAT: Catalogue images | step
-ENC2: Encoder (same) | model
-IDX_BUILD: Build index | store
-RANK: Top-k nearest by cosine / L2 | step
-OUT: Ranked results | step
-Q -> ENC
-ENC -> EMB
-EMB -> IDX
-CAT -> ENC2
-ENC2 -> IDX_BUILD
-IDX_BUILD -> IDX
-IDX -> RANK
-RANK -> OUT
-```
+
+1. **Catalogue images.** Go through the same encoder to build the index.
+2. **Build index.** Fills the FAISS index.
+3. **Query image or text.** Goes through the encoder.
+4. **Encoder.** Produces the query embedding.
+5. **Query embedding.** Looked up in the FAISS index.
+6. **FAISS index.** Returns the top-k nearest by cosine / L2.
+7. **Top-k nearest by cosine / L2.** Become the ranked results.
+8. **Ranked results.**
+
 ### The four loss families
 
 | Loss | Requires | Pros | Cons |

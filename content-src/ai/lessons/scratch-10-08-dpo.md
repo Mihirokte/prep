@@ -72,34 +72,20 @@ Let's unpack each piece:
 The ratio `log pi(y|x) / pi_ref(y|x)` is the log-probability ratio. When this ratio is positive, the current model assigns higher probability to response $y$ than the reference does. When negative, the current model assigns lower probability.
 
 The DPO loss pushes the model to increase the log-probability ratio for preferred responses and decrease it for rejected responses. The beta parameter controls how aggressively the model can deviate from the reference -- small beta means large deviations are allowed, large beta keeps the model close to the reference.
-```flow
-dir: TB
-D: Preference Dataset (prompt, winner, l... | step
-P1: Compute log P(winner) under current m... | model
-P2: Compute log P(loser) under current model | model
-R1: Compute log P(winner) under reference... | model
-R2: Compute log P(loser) under reference... | model
-RATIO_W: Log ratio (winner) log pi/pi_ref | store
-RATIO_L: Log ratio (loser) log pi/pi_ref | store
-DIFF: beta * (ratio_w - ratio_l) | step
-LOSS: -log sigmoid(diff) | store
-UPDATE: Gradient update on current model | model
-Models: Models | step
-DPO: DPO | step
-D -> P1
-D -> P2
-D -> R1
-D -> R2
-P1 -> RATIO_W
-R1 -> RATIO_W
-P2 -> RATIO_L
-R2 -> RATIO_L
-RATIO_W -> DIFF
-RATIO_L -> DIFF
-DIFF -> LOSS
-LOSS -> UPDATE
-Models -> DPO
-```
+
+The models feed the DPO training steps, in order:
+
+1. **Preference Dataset (prompt, winner, loser).** Feeds the four log-probability computations.
+2. **Compute log P(winner) under current model.**
+3. **Compute log P(loser) under current model.**
+4. **Compute log P(winner) under reference model.**
+5. **Compute log P(loser) under reference model.**
+6. **Log ratio (winner) log pi/pi_ref.** From steps 2 and 4.
+7. **Log ratio (loser) log pi/pi_ref.** From steps 3 and 5.
+8. **beta * (ratio_w - ratio_l).** Combines the two log ratios.
+9. **-log sigmoid(diff).** The loss.
+10. **Gradient update on current model.** Driven by the loss.
+
 ### Why DPO is Simpler
 
 | Aspect | RLHF (PPO) | DPO |

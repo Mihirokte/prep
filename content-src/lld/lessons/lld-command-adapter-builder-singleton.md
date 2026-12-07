@@ -8,17 +8,18 @@ The rest of the recurring set, each in one line of "when it earns its place":
 
 - **Command** — encapsulate a request as an object with everything needed to run (and undo) it. Signal: **undo/redo, an action history, deferred/queued execution**. A text editor's undo stack, an elevator's queued floor requests as command objects, a job scheduler with rollback. Pairs a `Command.execute()`/`undo()` interface with a `CommandHistory` stack.
 
-```flow
-dir: LR
-client: Client | actor
-cmd: Command | step
-recv: Receiver | step
-hist: History stack | store
-client -> cmd : execute()
-cmd -> recv : acts on
-cmd -> hist : push for undo
-hist -> cmd : pop -> undo()
+```mermaid
+sequenceDiagram
+    participant Client
+    participant Cmd as Command
+    participant Recv as Receiver
+    participant Hist as History stack
+    Client->>Cmd: execute()
+    Cmd->>Recv: acts on
+    Cmd->>Hist: push for undo
+    Hist->>Cmd: pop -> undo()
 ```
+
 - **Adapter** — convert a third-party/legacy interface into the one your system expects, when you can't modify it. Wrapping a legacy `XMLPaymentGateway` behind your `PaymentProcessor` interface; wrapping several vendors' SDKs behind one common interface.
 - **Builder** — separate construction of a complex object from its representation. Earns its place with *many optional fields* and validation order that matters: HTTP request builders, config objects, query builders. Not for a 2–4-required-field domain object.
 - **Singleton** — exactly one instance system-wide. The honest take: mostly *don't*. It hides dependencies and makes testing harder (you can't substitute a double for `getInstance()`). Prefer injecting the shared object. When it genuinely earns its place — a parking-lot registry, a global ID generator, a connection pool — thread-safe lazy init is a detail interviewers do *not* expect you to code live.
@@ -26,8 +27,8 @@ hist -> cmd : pop -> undo()
 
 ```check
 Q: You are designing software for a robotic drawing arm that needs to support stepping backward to undo previous strokes and queuing up a sequence of movements. Which design pattern best addresses this requirement?
-- Adapter pattern, by translating the robot's hardware interface into standard editor method calls.
-* Command pattern, by encapsulating each drawing motion into an object with execute() and undo() methods pushed onto a history stack.
+- Adapter pattern, by translating the robot's hardware interface into the standard editor method calls it expects.
+* Command pattern, by wrapping each motion in an object with execute() and undo() on a history stack.
 - Builder pattern, by assembling drawing instructions in a multi-step configuration sequence before sending them to the arm.
 - Singleton pattern, by ensuring only one global instance of the robotic arm exists across all software threads.
 Why: Encapsulating drawing actions into Command objects carrying both execute() and undo() methods naturally enables undo/redo and deferred execution via a history stack. While Builder configures objects with many optional fields, it does not manage action history, execution queues, or reversibility. Adapter bridges incompatible interfaces but provides no mechanism for rolling back state transitions.

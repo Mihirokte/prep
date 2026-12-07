@@ -25,17 +25,17 @@ Two flavours:
 - **Task queue** (SQS, RabbitMQ) — a job is consumed once and removed. Good for work distribution: send email, resize image, process payment.
 - **Log/stream** (Kafka, Kinesis) — an append-only log many consumers read independently at their own offset. Good for event pipelines, analytics, and fan-out to multiple systems.
 
-```flow
-dir: LR
-prod: Producer | step
-log: Append-only log | store
-c1: Analytics | step
-c2: Search indexer | step
-c3: Audit | step
-prod -> log : append event
-log -> c1 : offset A
-log -> c2 : offset B
-log -> c3 : offset C
+```mermaid
+sequenceDiagram
+    participant Prod as Producer
+    participant Log as Append-only log
+    participant C1 as Analytics
+    participant C2 as Search indexer
+    participant C3 as Audit
+    Prod->>Log: append event
+    Log->>C1: offset A
+    Log->>C2: offset B
+    Log->>C3: offset C
 ```
 
 The properties to reason about: **delivery** (at-least-once is normal → your consumer must be **idempotent**), **ordering** (global ordering is expensive; per-key ordering via partitions is usually enough), and **backpressure** (what happens when producers outpace consumers — the queue absorbs the burst, which is the point).

@@ -173,6 +173,19 @@ Document these five questions for any new protocol before you ship it into produ
 
 Source: [AI Engineering from Scratch, phase 16, 02-fipa-acl-heritage](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/02-fipa-acl-heritage), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why did FIPA-ACL fade from industry even though its design was sound?
+A: Parsing content required a shared ontology, and agreeing on ontologies is a years-long standards process while the web just used HTTP and JSON. The formal SL semantics went mostly unused, and JADE being Java-only and JACK commercial pushed polyglot teams around both.
+Q: How is an MCP tools/call the same as a FIPA request, and what does it give up?
+A: Both carry who, whom, intent, payload and a correlation id, so the envelope is the same with different syntax. MCP drops the formal semantics and the ontology in exchange for JSON-native, web-transport messages that are easier to implement.
+Q: What is semantic drift, and why would FIPA have caught it when a modern JSON protocol does not?
+A: Two agents use the same word, such as "customer", for subtly different concepts, and the receiver acts on the wrong meaning with no validator noticing. FIPA's required ontology would have rejected the message at parse time.
+Q: Without going back to full ontologies, how can you reduce semantic drift?
+A: Put JSON Schema on the content to reject structural errors at the wire, use typed artifacts as in A2A to reject the wrong modality, and keep an explicit performative in the envelope so intent stays unambiguous even when content is natural language.
+Q: How does the Contract Net Protocol work, and what modern pattern does it correspond to?
+A: A manager issues a cfp, bidders respond with propose, and the manager sends accept-proposal or reject-proposal. It is the canonical task-market pattern, and A2A's task lifecycle maps to contract-net plus request-when.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -26,26 +26,13 @@ This lesson is the "big picture" lesson for the Computer Vision chapter. It conn
 ## The Concept
 
 ### Three families of world-modelling
-```flow
-dir: LR
-G1: Text / image prompt | step
-G2: Video DiT | step
-G3: Video frames | step
-A1: Past frames + action | step
-A2: Latent-action video DiT | step
-A3: Next frames | step
-R1: State + action | step
-R2: Latent transition model | model
-R3: Next latent + reward | step
-G1 -> G2
-G2 -> G3
-A1 -> A2
-A2 -> A3
-A3 -> A1
-R1 -> R2
-R2 -> R3
-R3 -> R1
-```
+
+| Family | Input | Model | Output | Loop |
+|---|---|---|---|---|
+| Video generation | Text / image prompt | Video DiT | Video frames | none |
+| Action-conditioned | Past frames + action | Latent-action video DiT | Next frames | next frames feed back as input |
+| Latent RL world model | State + action | Latent transition model | Next latent + reward | output feeds back as input |
+
 - **Sora 2** is pure video generation conditioned on prompts. No action interface. You cannot "steer" it mid-rollout.
 - **Genie 3**, **GWM-1 Worlds**, **Mirage / Magica** are action-conditioned world models. Infer latent actions from observed video, then condition future frame predictions on actions. Interactive — you press keys or move a camera and the scene responds.
 - **DreamerV3** and the classic RL world-model family predict in a latent space with explicit action conditioning, trained on a reward signal. Less visual; more useful for sample-efficient RL.

@@ -149,6 +149,19 @@ This lesson produces `outputs/skill-hybrid-picker.md`. Given a workload specific
 
 Source: [AI Engineering from Scratch, phase 10, 21-jamba-hybrid-ssm-transformer](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/21-jamba-hybrid-ssm-transformer), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why can an SSM layer run with constant memory per token while attention cannot?
+A: The recurrence h_t = A h_{t-1} + B x_t, y_t = C h_t needs only the previous state and the current input, so per-layer state is fixed-size. Attention must keep a KV cache that grows with sequence length.
+Q: If SSMs are linear-time, why does Jamba keep any attention layers at all?
+A: Pure SSMs compress history into a fixed state, so information leaks over long contexts and they lag on state tracking and some in-context retrieval. A few attention layers handle exact recall, while Mamba layers do the cheap bulk of processing.
+Q: What happens to Jamba if the attention-to-Mamba ratio moves to 1:1 or to 1:15?
+A: At 1:1 quality rises but memory and speed degrade. At 1:15 memory is great but in-context retrieval fails; AI21's ablations put the sweet spot at 1:7 or 1:8.
+Q: How does Jamba fit 256k context on a single 80GB GPU?
+A: Only the 4 attention layers in a 32-layer model keep a KV cache, about 4 GB at 256k with 8 KV heads, while the 28 Mamba layers hold a few MB of fixed state. A full-MHA 32-layer Transformer would need about 128 GB of KV cache, which does not fit.
+Q: When does a hybrid lose to a pure Transformer?
+A: Under about 16k context, where SSM overhead is wasted. Also on tasks that need everywhere-to-everywhere attention, such as multi-document cross-reference, and at trillion-parameter frontier scale, where pure-Transformer plus MLA plus MoE is currently winning.
+```
+
 ===DEEPER===
 ## Exercises
 

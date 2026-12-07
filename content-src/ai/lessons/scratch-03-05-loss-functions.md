@@ -70,15 +70,10 @@ For multi-class classification with one-hot encoded targets.
 Only the true class contributes to the loss (because all other $y_i$ are zero). If there are 10 classes and the correct class gets probability 0.1 (random guessing), the loss is $-\log(0.1) = 2.3$. If the correct class gets probability 0.9, the loss is $-\log(0.9) = 0.105$. The model learns to concentrate probability mass on the right answer.
 
 ### Why MSE Fails for Classification
-```flow
-dir: TB
-P3: Predict 0.1 for class 1 MSE = 0.81 | step
-C3: Predict 0.1 for class 1 CE = 2.303 | step
-Slow: Slow correction | step
-Fast: Fast correction | step
-P3 -> Slow : MSE gradient flattens near sa...
-C3 -> Fast : CE gradient explodes near wro...
-```
+
+1. **MSE.** Predict 0.1 for class 1: MSE = 0.81. The MSE gradient flattens near saturation, so the result is slow correction.
+2. **Cross-entropy.** Predict 0.1 for class 1: CE = 2.303. The CE gradient explodes near wrong answer, so the result is fast correction.
+
 MSE gradients flatten when predictions are near 0 or 1 (due to sigmoid saturation). Cross-entropy gradients compensate for this -- the $-\log$ cancels the sigmoid's flat regions, giving strong gradients exactly where they are needed most.
 
 ### Label Smoothing
@@ -127,49 +122,26 @@ Where $p_t$ is the predicted probability of the true class and $\gamma$ controls
 Focal loss was introduced by Lin et al. for object detection, where 99% of candidate regions are background (easy negatives). Without focal loss, the model drowns in easy background examples and never learns to detect objects. With it, the model focuses its capacity on the hard, ambiguous cases that matter.
 
 ### Loss Function Decision Tree
-```flow
-dir: TB
-Start: What is your task? | step
-Reg: Regression? | gate
-Cls: Classification? | gate
-Emb: Learning embeddings? | gate
-Outliers: Outlier sensitive? | gate
-MSE: Use MSE | step
-MAE: Use MAE / Huber | step
-BCE: Use Binary CE | step
-CCE: Use Categorical CE | step
-FL: Use Focal Loss | step
-LS: Add Label Smoothing | step
-CL: Use Contrastive Loss | step
-TL: Use Triplet Loss | step
-NCE: Use InfoNCE | step
-Start -> Reg
-Start -> Cls
-Start -> Emb
-Reg -> Outliers : Yes
-Outliers -> MSE : Yes, penalize outliers
-Outliers -> MAE : No, robust to outliers
-Cls -> BCE : Binary
-Cls -> CCE : Multi-class
-Cls -> FL : Imbalanced
-CCE -> LS : Overconfident?
-Emb -> CL : Paired data
-Emb -> TL : Triplets available
-Emb -> NCE : Large batch self-supervised
-```
+
+| What is your task? | Condition | Loss |
+|---|---|---|
+| Regression | Outlier sensitive? Yes, penalize outliers | Use MSE |
+| Regression | Outlier sensitive? No, robust to outliers | Use MAE / Huber |
+| Classification | Binary | Use Binary CE |
+| Classification | Multi-class | Use Categorical CE |
+| Classification | Multi-class and overconfident? | Add Label Smoothing |
+| Classification | Imbalanced | Use Focal Loss |
+| Learning embeddings | Paired data | Use Contrastive Loss |
+| Learning embeddings | Triplets available | Use Triplet Loss |
+| Learning embeddings | Large batch self-supervised | Use InfoNCE |
+
 ### Loss Landscape
-```flow
-dir: LR
-MSE_S: MSE Smooth parabola Single minimum Ea... | step
-CE_S: Cross-Entropy Steep near wrong answer... | step
-CL_S: Contrastive Many local minima Depends... | step
-Reg2: Regression | step
-Cls2: Classification | step
-Emb2: Representation learning | step
-MSE_S -> Reg2 : Best for
-CE_S -> Cls2 : Best for
-CL_S -> Emb2 : Best for
-```
+
+| Loss | Landscape | Best for |
+|---|---|---|
+| MSE | Smooth parabola, single minimum, easy to optimize | Regression |
+| Cross-Entropy | Steep near wrong answers, flat near correct answers, strong gradients where needed | Classification |
+| Contrastive | Many local minima, depends on batch composition, temperature controls sharpness | Representation learning |
 
 ## Build It
 

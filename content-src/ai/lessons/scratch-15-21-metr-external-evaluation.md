@@ -84,6 +84,19 @@ External evaluation matters because internal labs have incentives to optimize me
 
 Source: [AI Engineering from Scratch, phase 15, 21-metr-external-evaluation](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/21-metr-external-evaluation), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How is a METR time horizon computed from raw task results?
+A: Run the model on tasks spanning minute-scale to hour-scale expert completion times, record success or failure, and fit a logistic curve of P(success) against log(expert completion time). The horizon is the expert time where P(success) = 0.5.
+Q: A vendor slide says "14 hour horizon". Why should you not read that as deployment reliability?
+A: The horizon is measured with idealized tooling, no real consequences, structured prompts and possible eval-context gaming, so it is a ceiling under favorable conditions. Deployment reliability is lower, and you have to measure it on your own task distribution.
+Q: What happens to the reported horizon if you pick the 90% success point instead of 50%?
+A: The 50% point is a choice made because it is the most intuitive. A 10% threshold gives a longer, optimistic horizon and a 90% threshold gives a shorter, conservative one, which is why METR reports several thresholds in the detailed paper.
+Q: Why does METR's independence matter, and why is it still not sufficient?
+A: Internal labs have incentives to optimize the metrics they report, and an independent 501(c)(3) with declared methodology and peer-reviewed papers mitigates that. Labs still control what METR sees, so it is better than no external evaluation but not a complete fix.
+Q: Give two ways a team should use horizon numbers in practice.
+A: As a capability filter: if the horizon is well below the expert time of a proposed task, do not ship it autonomous. As a trend indicator: the doubling time tells you how long current practice stays safe without new mitigations.
+```
+
 ===DEEPER===
 ## Exercises
 

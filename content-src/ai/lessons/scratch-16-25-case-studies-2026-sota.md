@@ -137,6 +137,19 @@ Starter rules for production multi-agent in 2026:
 
 Source: [AI Engineering from Scratch, phase 16, 25-case-studies-2026-sota](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/25-case-studies-2026-sota), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: You are building a production research assistant. Which case study do you start from, and what is its main mechanism?
+A: Anthropic's Research system. Fresh-context subagents researching in parallel are the main mechanism, since 80% of BrowseComp variance is explained by token usage alone, at a cost of about 15x tokens per query.
+Q: How could MacNet scale ChatDev-style role agents past 1000 agents?
+A: It encodes roles as DAG nodes with handoff contracts on the edges, so routing is explicit and offline-computable. When the flow is knowable, a DAG scales further than chat.
+Q: Why does the OpenClaw / Moltbook case say prompt injection is the new XSS?
+A: At population scale, one malicious prompt in a viral agent profile can spread to thousands of agent-to-agent interactions within hours. Agent profiles and cross-agent messages have to be treated as untrusted input by default.
+Q: If every major framework ships MCP and most ship A2A, what is left to differentiate them?
+A: Protocol compatibility is table stakes, so the remaining design choice is handoff semantics. Adopting MCP and A2A still buys portability across frameworks.
+Q: What is the verification tax, and why pay it?
+A: An independent verifier costs about 20-30% of the token budget and buys measurable correctness. Anthropic's system was observed to hallucinate without explicit verifier roles.
+```
+
 ===DEEPER===
 ## Exercises
 

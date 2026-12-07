@@ -26,28 +26,15 @@ The temptation is to declare a multimodal model finished when the training loss 
 Each metric is a thin function. The lesson builds them all in code so the math is concrete and the surface stays under your control. Real benchmark suites (MS-COCO, VQA v2, GQA, OK-VQA) plug into the same function shapes.
 
 ## The Concept
-```flow
-dir: TB
-Model: trained multimodal model | model
-Embed: joint embeddings on eval set | model
-Sim: similarity matrix | step
-R1: R at 1 | step
-R5: R at 5 | step
-R10: R at 10 | step
-VQA: predict answer token per question | step
-EM: exact match accuracy | step
-Caps: generated captions | step
-BLEU: BLEU-4 vs references | step
-Model -> Embed
-Embed -> Sim
-Sim -> R1
-Sim -> R5
-Sim -> R10
-Model -> VQA
-VQA -> EM
-Model -> Caps
-Caps -> BLEU
-```
+
+From the trained multimodal model:
+
+| Task | Model produces | Metric |
+|---|---|---|
+| Retrieval | joint embeddings on eval set -> similarity matrix | R at 1, R at 5, R at 10 |
+| VQA | predict answer token per question | exact match accuracy |
+| Captioning | generated captions | BLEU-4 vs references |
+
 ### Recall@K from a similarity matrix
 
 Build the `(N, N)` cosine similarity matrix between image and caption embeddings. For each row, sort the columns by descending similarity. Recall@K is the fraction of rows where the diagonal column index lies within the top K positions. Symmetric Recall@K (caption-to-image) is computed on the transposed matrix. Both numbers are reported. For an N=100 eval, R@1 = 0.6 means 60 of the 100 captions retrieved their correct image as the top match.

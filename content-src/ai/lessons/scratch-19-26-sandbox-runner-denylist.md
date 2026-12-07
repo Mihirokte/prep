@@ -31,39 +31,33 @@ The third is path escape. The model is told to read `./src/main.py` and instead 
 The sandbox is not a security boundary in the operating system sense. A determined attacker with code execution can still break out. The sandbox is a development-time guardrail: it makes the common failure modes loud and stops the agent from doing damage out of sheer ineptitude.
 
 ## The Concept
-```flow
-dir: TB
-Call: ToolCall already passed gate chain | step
-Run: Sandbox.run() | tool
-S1: 1. resolve executable against denylis... | step
-S2: 2. inspect argv interpreter -c, shell... | tool
-S3: 3. resolve path-like arguments agains... | step
-S4: 4. spawn subprocess capture, wall-clo... | step
-S5: 5. truncate stdout/stderr to max_outp... | step
-Result: SandboxResult exit_code, stdout, stde... | step
-Call -> Run
-Run -> S1
-S1 -> S2
-S2 -> S3
-S3 -> S4
-S4 -> S5
-S5 -> Result
-```
+
+1. **ToolCall.** Has already passed the gate chain, and goes to Sandbox.run().
+2. **Sandbox.run().** Runs the five checks below in order.
+3. **Resolve executable** against the denylist.
+4. **Inspect argv** for interpreter -c and shell metacharacters.
+5. **Resolve path-like arguments** against the project root.
+6. **Spawn subprocess,** capture output, wall-clock timeout.
+7. **Truncate stdout/stderr** to the max output limit.
+8. **SandboxResult** with exit_code, stdout, stderr and the other result fields.
+
 The sandbox has four refusal axes: name, argv, path, structure. Each axis is a pure function of the call, no subprocess yet. The subprocess only spawns after every axis has passed.
 
 The `SandboxResult` exit codes are the conventional ones: 0 success, non-zero failure, plus three sentinel codes for denied (-100), timed_out (-101), and truncated (the exit code is the real one, with a flag set). Downstream lessons read this structured result rather than parsing stderr.
 
 ## Architecture
-```flow
-dir: LR
-Harness: AgentHarness lesson 20-25 | step
-Sandbox: Sandbox denylist path jail argv inspe... | tool
-Popen: subprocess.Popen | step
-Result: SandboxResult | step
-Harness -> Sandbox : call
-Sandbox -> Popen : exec
-Sandbox -> Result
+
+```mermaid
+sequenceDiagram
+    participant H as AgentHarness lesson 20-25
+    participant S as Sandbox (denylist, path jail, argv inspector)
+    participant P as subprocess.Popen
+    participant R as SandboxResult
+    H->>S: call
+    S->>P: exec
+    S->>R: SandboxResult
 ```
+
 The denylist is a frozenset of executable basenames. Aliases (`/bin/rm`, `/usr/bin/rm`) all resolve to the same basename. The argv inspector knows the interpreter shape: any argv where argv[0] is an interpreter and any later arg starts with `-c` or `-e` is denied. Shell metacharacters (`;`, `|`, `&`, `>`, `<`, backticks, `$()`) cause refusal when the call did not explicitly request a shell.
 
 The path jail is the most subtle piece. The sandbox accepts a `project_root` at construction. Any argument that looks like a path (contains `/` or matches an existing file) is normalized through `os.path.realpath`, then checked against the realpath of the project root. If the resolved target is not under the root, refusal. Symlink escape attempts (a symlink in the project root that points outside) are blocked by checking realpath, not the literal path.

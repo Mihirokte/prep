@@ -16,12 +16,10 @@ Overlap softens the boundary problem. If chunks share ten to fifteen percent of 
 
 ## The chunking strategies, floor to ceiling
 
-```steps
-Fixed | Cut every N tokens regardless of content. The naive floor, fast, splits mid-sentence and mid-table.
-Recursive | Split on a priority of separators, paragraph then line then sentence, so cuts land at natural breaks.
-Structural | Respect the document structure, headings, list items, code blocks, table rows, so a unit stays intact.
-Semantic | Start a new chunk when the embedding of the next sentence drifts far from the running topic.
-```
+1. **Fixed.** Cut every N tokens regardless of content. The naive floor, fast, splits mid-sentence and mid-table.
+2. **Recursive.** Split on a priority of separators, paragraph then line then sentence, so cuts land at natural breaks.
+3. **Structural.** Respect the document structure, headings, list items, code blocks, table rows, so a unit stays intact.
+4. **Semantic.** Start a new chunk when the embedding of the next sentence drifts far from the running topic.
 
 Recursive splitting is the sensible default for mixed prose. Structural splitting wins on Markdown, HTML, and code, where the format already marks the right boundaries. Semantic chunking sounds principled but costs an embedding call per sentence and rarely beats a well-tuned recursive splitter enough to justify that, so reach for it only when you have measured a gap.
 
@@ -29,17 +27,17 @@ Recursive splitting is the sensible default for mixed prose. Structural splittin
 
 A strong pattern decouples the two jobs the chunk was overloading. Index small, precise child chunks so similarity is sharp. Attach each child to a larger parent (its section, or a window of neighbouring chunks). Retrieve on the children, then hand the model the parents. You get the retrieval precision of small chunks and the reading context of large ones.
 
-```flow
-dir: LR
-q: Query | actor
-idx: Child chunk index | store
-par: Parent lookup | store
-llm: LLM | model
-q -> idx : embed and search
-idx -> par : child ids
-par -> llm : full parent sections
-q -> llm : question
-llm -> q : grounded answer
+```mermaid
+sequenceDiagram
+    participant Q as Query
+    participant Idx as Child chunk index
+    participant PL as Parent lookup
+    participant L as LLM
+    Q->>Idx: embed and search
+    Idx->>PL: child ids
+    PL->>L: full parent sections
+    Q->>L: question
+    L-->>Q: grounded answer
 ```
 
 ## Contextual retrieval: give each chunk its context before embedding

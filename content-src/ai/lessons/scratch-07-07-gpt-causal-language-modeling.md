@@ -153,6 +153,19 @@ See `outputs/skill-sampling-tuner.md`. The skill picks sampling parameters for a
 
 Source: [AI Engineering from Scratch, phase 7, 07-gpt-causal-language-modeling](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/07-gpt-causal-language-modeling), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does the causal mask let GPT train on a whole sequence in parallel without cheating?
+A: An upper-triangular matrix of -inf is added to attention scores, and exp(-inf) = 0, so each position attends only to itself and earlier ones. One forward pass then yields N next-token predictions, one per position.
+Q: Training is parallel, so why is decoding the latency bottleneck?
+A: At inference, tokens are generated one at a time and each new token is fed back as input, so serial depth equals output length. The KV cache avoids recomputing past states but does not remove this autoregressive tax.
+Q: How does the causal mask follow from a simple prefix average?
+A: A prefix average is a lower-triangular row-normalized matrix times X; its zeros above the diagonal are the causality. With learned scores and softmax, the zeros must be entered as -inf, and making scores Q K^T / sqrt(d_k) gives attention with the same triangle.
+Q: Why is min-p often better than top-p for sampling?
+A: Min-p keeps tokens with p > min_p * max_p, so the cutoff adapts to how sharp the distribution is. It is better at rejecting long tails; min-p plus temperature 0.7 is a reasonable default for open-weights models.
+Q: GPT and BERT can share architecture pieces. What single difference decides whether a model can generate?
+A: The loss. GPT predicts P(x_t | x_<t), while BERT predicts masked tokens from unmasked ones, and only the next-token objective trains generation.
+```
+
 ===DEEPER===
 ## Exercises
 

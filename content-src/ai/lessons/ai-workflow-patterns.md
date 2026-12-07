@@ -14,19 +14,10 @@ Every pattern composes the same unit: a single LLM call augmented with retrieval
 
 Decompose the task into a fixed sequence of steps, each call consuming the previous output. Add a programmatic gate between steps to catch a bad intermediate result before it propagates.
 
-```flow
-dir: LR
-in: Input | actor
-s1: Step 1 call | model
-gate: Check output | gate
-s2: Step 2 call | model
-out: Result | step
-in -> s1 : task
-s1 -> gate : draft
-gate -> s2 : passed
-gate --> in : failed, retry
-s2 -> out : final
-```
+1. **Input.** Sends the task to the step 1 call.
+2. **Step 1 call.** Sends its draft to the output check.
+3. **Check output.** Passed: the draft goes to the step 2 call. Failed: back to the input to retry.
+4. **Step 2 call.** Produces the final result.
 
 Use it when the task decomposes cleanly into fixed subtasks and you want to trade latency for accuracy by making each call easier. Example: write a document outline, check it meets criteria, then write the document from the outline.
 
@@ -34,19 +25,9 @@ Use it when the task decomposes cleanly into fixed subtasks and you want to trad
 
 Classify the input, then dispatch to a specialised prompt or model. A cheap model handles easy inputs, a capable model handles hard ones, and each downstream prompt stays focused instead of trying to cover every case at once.
 
-```flow
-dir: LR
-in: Query | actor
-cls: Classify | model
-easy: Cheap model | model
-hard: Capable model | model
-out: Answer | step
-in -> cls : input
-cls -> easy : simple
-cls -> hard : complex
-easy -> out : response
-hard -> out : response
-```
+1. **Query.** Goes to the classifier as input.
+2. **Classify.** A simple input goes to the cheap model, a complex one to the capable model.
+3. **Answer.** The chosen model's response.
 
 Use it when inputs fall into distinct categories that are better handled separately and classification is reliable. Example: route general questions, refund requests, and technical support into different pipelines.
 
@@ -54,24 +35,13 @@ Use it when inputs fall into distinct categories that are better handled separat
 
 Run several LLM calls at once and aggregate their outputs. It has two variations. Sectioning splits a task into independent subtasks run in parallel. Voting runs the same task several times and combines the results for confidence.
 
-```flow
-dir: TB
-in: Task | actor
-split: Fan out | step
-a: Call A | model
-b: Call B | model
-c: Call C | model
-agg: Aggregate | step
-out: Result | step
-in -> split : task
-split -> a : section or vote
-split -> b : section or vote
-split -> c : section or vote
-a -> agg : output
-b -> agg : output
-c -> agg : output
-agg -> out : combined
-```
+1. **Task.** Goes to the fan-out step.
+2. **Fan out.** Sends a section or a vote to each of Call A, Call B and Call C.
+3. **Call A.** Returns its output to Aggregate.
+4. **Call B.** Returns its output to Aggregate.
+5. **Call C.** Returns its output to Aggregate.
+6. **Aggregate.** Combines the three outputs.
+7. **Result.** The combined output.
 
 Use sectioning for speed on independent parts, and voting when multiple attempts raise confidence. Example of sectioning: one model answers the user while a second screens the query for policy violations, which works better than asking one call to do both.
 
@@ -79,20 +49,20 @@ Use sectioning for speed on independent parts, and voting when multiple attempts
 
 A central LLM breaks the task into subtasks at runtime and delegates each to a worker call, then synthesises the results. The difference from parallelization is that the subtasks are not predefined, the orchestrator decides them from the input.
 
-```flow
-dir: TB
-in: Task | actor
-orch: Orchestrator | model
-w1: Worker | model
-w2: Worker | model
-syn: Synthesize | model
-out: Result | step
-in -> orch : task
-orch -> w1 : subtask decided at runtime
-orch -> w2 : subtask decided at runtime
-w1 -> syn : partial
-w2 -> syn : partial
-syn -> out : final
+```mermaid
+sequenceDiagram
+    participant T as Task
+    participant O as Orchestrator
+    participant W1 as Worker 1
+    participant W2 as Worker 2
+    participant S as Synthesize
+    participant R as Result
+    T->>O: task
+    O->>W1: subtask decided at runtime
+    O->>W2: subtask decided at runtime
+    W1->>S: partial
+    W2->>S: partial
+    S->>R: final
 ```
 
 Use it when you cannot predict the subtasks in advance. A coding change does not know how many files it will touch until it reads them, so the orchestrator spawns a worker per file it discovers.
@@ -101,14 +71,15 @@ Use it when you cannot predict the subtasks in advance. A coding change does not
 
 One LLM call generates a candidate, a second evaluates it against explicit criteria, and the generator revises using that feedback, in a loop until the evaluator passes it or a cap is hit.
 
-```flow
-dir: LR
-gen: Generator | model
-ev: Evaluator | gate
-out: Result | step
-gen -> ev : candidate
-ev --> gen : feedback, revise
-ev -> out : accepted
+```mermaid
+sequenceDiagram
+    participant G as Generator
+    participant E as Evaluator
+    participant R as Result
+    G->>E: candidate
+    E-->>G: feedback, revise
+    Note over G,E: repeats until it passes or a cap is hit
+    E->>R: accepted
 ```
 
 Use it when you have clear evaluation criteria and iteration measurably improves the output, for example literary translation or complex search where a first draft rarely lands.

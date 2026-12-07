@@ -82,6 +82,17 @@ Both use a stub "model" (deterministic rules) so the comparison isolates the sca
 
 Source: [AI Engineering from Scratch, phase 15, 09-coding-agent-landscape](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/09-coding-agent-landscape), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What does the Sonnet 4.5 result on SWE-agent v1 versus Cline tell you about choosing a coding agent?
+A: The same weights scored 43.2% on SWE-agent v1 and 59.8% in Cline, a 16.6 point gap from scaffolding alone. The base model is a component and the loop is the product, so you evaluate model plus scaffold together.
+Q: Why can a high SWE-bench Verified score overstate how an agent will do on your backlog?
+A: 161 of 500 Verified tasks need only a 1-2 line change, and that easy tail pulls top scores up. On SWE-bench Pro (10+ line changes) the same frontier systems sit at 23-59%, and production work is usually closer to Pro.
+Q: When would you prefer JSON tool calls over CodeAct, and what does CodeAct demand in return for its power?
+A: JSON tool calls make each action one turn, easy to audit and validated before execution, which suits managed services where the provider controls the executor. CodeAct lets one action be a whole program, but it needs a hardened sandbox such as Docker because failures include anything the runtime allows.
+Q: Name the three places where scaffolding buys reliability points on a long coding run.
+A: Retrieval (finding the right files, attacked by ACI, file indexes and repo maps), the verifier loop (run tests, read traces, retry, worth 10+ points), and failure containment (a sandbox that rolls back on error so damage does not compound).
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -127,6 +127,19 @@ This lesson produces `outputs/skill-multimodal-rag-designer.md`. Given a product
 
 Source: [AI Engineering from Scratch, phase 12, 24-multimodal-rag-cross-modal](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/24-multimodal-rag-cross-modal), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How do you choose a cross-modal retrieval pattern?
+A: A shared embedding space like CLIP or CLAP works directly with cosine similarity but only for the pairs it was trained on. A per-modality translator is flexible but adds complexity, and VLM hidden states cover any modality the VLM supports at higher quality and cost.
+Q: Why must scores be normalized within each modality before score fusion?
+A: Each modality has its own retriever with its own score scale, so raw scores are not comparable. Normalizing within each modality and then summing is the cheapest fusion and often works.
+Q: When should you move from score fusion to MoE fusion?
+A: When an A/B test shows clear wins on your domain. MoE uses a gating network so different query types weight modalities differently, for example a visual question weighting images higher; the default is score fusion with a slight bias toward the query's dominant modality.
+Q: How does a multimodal RAG answer cite sources, and how is the generator taught to do it?
+A: Citations name the modality and location, such as [1] for text, [img 3] with a caption, or [audio 2 at 0:34]. The generator trains on data where each claim is tagged with its source index, so it emits citations at inference.
+Q: When is agentic multi-hop retrieval worth adding?
+A: When single-shot retrieval does not return high-confidence answers, for example results that are too noisy or an image that reveals a menu worth fetching. The LLM reformulates and re-retrieves, which handles harder queries at the cost of complexity.
+```
+
 ===DEEPER===
 ## Exercises
 

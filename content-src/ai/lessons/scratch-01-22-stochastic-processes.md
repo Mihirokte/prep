@@ -86,18 +86,16 @@ P = [[0.7, 0.1, 0.2],    (if sunny: 70% sunny, 10% rainy, 20% cloudy)
 Start in any state. After many transitions, the distribution of states converges to the stationary distribution $\pi$, where $\pi P = \pi$. This is the left eigenvector of $P$ with eigenvalue 1.
 
 For the weather chain, the stationary distribution is [0.55, 0.18, 0.27] -- over the long run, it is sunny 55% of the time regardless of the starting state.
-```flow
-dir: LR
-S: Sunny | step
-R: Rainy | step
-C: Cloudy | step
-S -> R : 0.1
-S -> C : 0.2
-R -> S : 0.3
-R -> C : 0.3
-C -> S : 0.4
-C -> R : 0.2
-```
+
+| From | To | Probability |
+|---|---|---|
+| Sunny | Rainy | 0.1 |
+| Sunny | Cloudy | 0.2 |
+| Rainy | Sunny | 0.3 |
+| Rainy | Cloudy | 0.3 |
+| Cloudy | Sunny | 0.4 |
+| Cloudy | Rainy | 0.2 |
+
 **Computing the stationary distribution.** There are two approaches:
 
 1. **Power method**: multiply any initial distribution by $P$ repeatedly. After enough iterations, it converges.
@@ -162,23 +160,10 @@ x_t = \sqrt{\alpha_t} \, x_{t-1} + \sqrt{1 - \alpha_t} \cdot \text{noise}
 This is a Markov chain that gradually mixes the data with noise. After enough steps, $x_T$ is pure Gaussian noise.
 
 The reverse process -- going from noise back to data -- is also a Markov chain, but its transition probabilities are learned by a neural network. The network learns to predict the noise that was added at each step, then subtracts it.
-```flow
-dir: LR
-X0: x_0 (data) | step
-X1: x_1 | step
-X2: x_2 | step
-XT: x_T (pure noise) | step
-XT2: x_T (noise) | step
-XR2: x_{T-1} | step
-XR1: x_{T-2} | step
-XR0: x_0 (generated data) | step
-X0 -> X1 : + noise
-X1 -> X2 : + noise
-X2 -> XT : ...
-XT2 -> XR2 : neural net
-XR2 -> XR1 : neural net
-XR1 -> XR0 : ...
-```
+
+1. **Forward process.** x_0 (data) -> + noise -> x_1 -> + noise -> x_2 -> ... -> x_T (pure noise).
+2. **Reverse process.** x_T (noise) -> neural net -> x_{T-1} -> neural net -> x_{T-2} -> ... -> x_0 (generated data).
+
 ### MCMC: Markov Chain Monte Carlo
 
 Sometimes you need to sample from a distribution $p(x)$ that you can evaluate (up to a constant) but cannot sample from directly. Bayesian posteriors are the classic example -- you know the likelihood times the prior, but the normalizing constant is intractable.

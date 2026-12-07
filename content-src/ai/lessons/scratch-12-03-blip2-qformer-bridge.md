@@ -106,6 +106,17 @@ This lesson produces `outputs/skill-modality-bridge-picker.md`. Given a target V
 
 Source: [AI Engineering from Scratch, phase 12, 03-blip2-qformer-bridge](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/03-blip2-qformer-bridge), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does BLIP-2 put a Q-Former between the ViT and the LLM instead of a linear layer over all patch tokens?
+A: A linear layer feeds all 256 patch tokens per image into the LLM context, 8192 tokens for a batch of 32 images. The Q-Former's 32 learnable queries compress each image to 32 tokens, and only the 188M-parameter bridge trains while both backbones stay frozen.
+Q: Why does BLIP-2 stage 1 train ITC, ITM and ITG before any LLM is attached?
+A: Stage 1 teaches the queries to encode the image in a text-aligned way: contrastive alignment, fine-grained match versus hard-negative mismatch, and content that text can be generated from. Stage 2 then attaches a frozen LLM and trains only the projection and the Q-Former on LM loss.
+Q: How do InstructBLIP's queries differ from BLIP-2's?
+A: In BLIP-2 the same 32 queries learn one fixed summary used for every image. InstructBLIP also gives the queries the instruction text at cross-attention time, so they can pull out what that instruction needs, which improved held-out tasks.
+Q: Q-Former or LLaVA-style MLP projector: what question decides it?
+A: Whether you are constrained on token budget or on quality per token. The Q-Former survives where token budget matters, such as long video or many images, while the MLP projector passes every patch (576 tokens per image) and dominates where quality per token is the priority.
+```
+
 ===DEEPER===
 ## Exercises
 

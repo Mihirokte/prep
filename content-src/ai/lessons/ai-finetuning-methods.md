@@ -10,12 +10,10 @@ Once the decision to fine-tune is justified, the next question is which method. 
 
 SFT trains the model on input-output pairs so it learns the mapping you want: given this kind of input, produce this kind of output. It is the workhorse for format, style, and narrow-task behaviour. The data is the product: a few hundred clean, representative, correctly-labelled examples usually beat thousands of noisy ones, because label noise teaches the wrong mapping directly.
 
-```steps
-Collect | Gather clean input-output pairs that represent real traffic
-Split | Hold out an eval set never seen during training
-Train | Minimize next-token loss on the target outputs
-Evaluate | Compare against the prompted baseline on the held-out set
-```
+1. **Collect.** Gather clean input-output pairs that represent real traffic
+2. **Split.** Hold out an eval set never seen during training
+3. **Train.** Minimize next-token loss on the target outputs
+4. **Evaluate.** Compare against the prompted baseline on the held-out set
 
 ## LoRA and QLoRA
 
@@ -39,17 +37,10 @@ SFT teaches what a good answer looks like from examples. Preference optimization
 - RLHF trains a separate reward model on preference pairs, then optimizes the policy against it with reinforcement learning (typically PPO). Powerful, but a multi-stage pipeline that is hard to tune and unstable.
 - DPO (Direct Preference Optimization, Rafailov et al., 2023) skips the separate reward model and the RL loop: it reparameterizes the problem so a simple classification loss on preference pairs recovers the optimal policy in closed form. The paper reports it aligns as well as or better than RLHF while being substantially simpler to implement and train.
 
-```flow
-dir: LR
-pairs: Preference pairs | store
-rlhf: Reward model plus RL | model
-dpo: DPO classify loss | model
-policy: Aligned model | model
-pairs -> rlhf : two stage
-pairs -> dpo : one stage
-rlhf -> policy : PPO
-dpo -> policy : closed form
-```
+1. **Preference pairs.** The shared input; they feed either the two-stage RLHF path or the one-stage DPO path.
+2. **Reward model plus RL.** The two-stage path; it reaches the aligned model through PPO.
+3. **DPO classify loss.** The one-stage path; it reaches the aligned model in closed form.
+4. **Aligned model.** The output of either path.
 
 ## Distillation
 

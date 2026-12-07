@@ -88,6 +88,19 @@ This is the final synthesis for the phase: every previous lesson is one layer in
 
 Source: [AI Engineering from Scratch, phase 15, 22-cais-caisi-societal-risk](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/22-cais-caisi-societal-risk), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How do you tell CAIS and CAISI apart, and why does it matter?
+A: CAIS is a San Francisco non-profit that publishes risk frameworks and coordinates public statements, while CAISI is a US-government center within NIST running voluntary lab agreements and unclassified cyber, bio and chemical-weapons evaluations. The acronyms collide, so check for a nist.gov URL to know which one you are reading.
+Q: Of CAIS's four risk categories, which is most under a practitioner's control, and what are its levers?
+A: Organizational risk. Its levers are safety culture, rigorous internal and external audits, multi-layered defenses and information security, which decide whether controls actually ship or stay unverified checklist items.
+Q: Why are the four risk categories not mutually exclusive?
+A: One failure can involve several at once: a rogue AI produced by an organization that traded audit for speed in a race touches rogue AIs, organizational risk and AI races together.
+Q: How do CAISI reports complement METR's work?
+A: CAISI reports are unclassified and public, while METR's lab engagements are often NDA-gated. Reading both gives a fuller picture of frontier capability.
+Q: Why does the lesson say societal-scale risk is not a single-layer problem?
+A: No single organization, regulation or framework closes catastrophic risk. It takes lab scaling policies, external evaluators, civil-society tracking, government programs and practitioner controls together, and the completeness of the stack matters more than any one layer's strength.
+```
+
 ===DEEPER===
 ## Exercises
 

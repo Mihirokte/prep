@@ -6,20 +6,13 @@ minutes: 4
 ---
 In the cloud, architecture decisions are spending decisions — every running resource has a meter. Cost optimization is treating money as a first-class operational metric, alongside latency and reliability, rather than a surprise on the monthly bill.
 
-```flow
-dir: LR
-idle: Idle, over-provisioned | store
-model: Wrong purchasing model | store
-storage: Hot data on fast tier | store
-egress: Cross-region egress | store
-visible: Tag and dashboard spend | gate
-cut: Lower bill | step
-idle -> cut : right-size, autoscale
-model -> cut : reserved, spot
-storage -> cut : tier cold data
-egress -> cut : cut transfer
-visible -> cut : attribute spend
-```
+| Area | Lever toward a lower bill |
+|---|---|
+| Idle, over-provisioned | Right-size, autoscale |
+| Wrong purchasing model | Reserved, spot |
+| Hot data on fast tier | Tier cold data |
+| Cross-region egress | Cut transfer |
+| Tag and dashboard spend | Attribute spend |
 
 Where the waste usually hides:
 
@@ -34,7 +27,7 @@ The discipline that makes it stick is **visibility**: tag resources by team/serv
 Q: A media platform runs an asynchronous video transcoding pipeline where jobs are queued and can easily be restarted if interrupted. The workload varies heavily throughout the day. Which purchasing model best optimizes costs for this workload?
 - Run the queue workers exclusively on on-demand instances to prevent worker terminations.
 - Purchase three-year reserved instances sized to handle the absolute peak backlog volume.
-* Utilize spot or preemptible instances that autoscale with the queue length, falling back to on-demand if needed.
+* Use spot or preemptible instances that autoscale with queue length, falling back to on-demand.
 - Deploy all workers into high-performance, multi-region configurations to accelerate video chunk rendering.
 Why: Spot or preemptible instances provide deep discounts and are ideal for interruptible, fault-tolerant batch work like restartable queue processing. A tempting mistake is buying reserved instances for peak capacity, which leads to massive waste during idle troughs since reserved instances are intended for steady baseline load.
 ```

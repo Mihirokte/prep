@@ -38,28 +38,17 @@ This is the capstone. You will build a complete production LLM service that inte
 ### Production Architecture
 
 Every serious LLM application follows the same flow. The details vary. The structure does not.
-```flow
-dir: LR
-Client: Client (Web, Mobile, API) | actor
-GW: API Gateway Auth + Rate Limit | tool
-PR: Prompt Router Template Selection | step
-Cache: Semantic Cache Embedding Lookup | model
-LLM: LLM Call Streaming | model
-Guard: Guardrails Input + Output | step
-Eval: Eval Logger Quality Tracking | step
-Cost: Cost Tracker Token Accounting | step
-Resp: Response SSE Stream | step
-Client -> GW
-GW -> Guard
-Guard -> PR : Input Check
-PR -> Cache
-Cache -> Resp : Hit
-Cache -> LLM : Miss
-LLM -> Guard
-Guard -> Eval : Output Check
-Eval -> Cost
-Cost -> Resp
-```
+
+1. **Client** (Web, Mobile, API). Sends the request to the API gateway.
+2. **API Gateway** (Auth + Rate Limit). Passes it to the guardrails.
+3. **Guardrails** (Input + Output). Run the input check, then pass to the prompt router.
+4. **Prompt Router** (Template Selection). Passes to the semantic cache.
+5. **Semantic Cache** (Embedding Lookup). On a hit, goes straight to the response. On a miss, calls the LLM.
+6. **LLM Call** (Streaming). Returns to the guardrails, which run the output check and pass to the eval logger.
+7. **Eval Logger** (Quality Tracking). Passes to the cost tracker.
+8. **Cost Tracker** (Token Accounting). Passes to the response.
+9. **Response** (SSE Stream).
+
 The request enters through an API gateway that handles authentication and rate limiting. Input guardrails check for prompt injection and banned content before the prompt router selects the right template. A semantic cache checks if a similar question was answered recently. On a cache miss, the LLM is called with streaming enabled. Output guardrails validate the response. The eval logger records quality metrics. The cost tracker accounts for every token. The response streams back to the client.
 
 Seven components. Each one is a lesson you already completed. The engineering is in the wiring.
@@ -166,19 +155,13 @@ Your prompt is not finished when it works. It is finished when you have data pro
 **Shadow mode.** Run a new prompt on 100% of traffic but only log the results -- do not show them to users. Compare quality metrics against the current prompt. No user risk, full data.
 
 **Percentage rollout.** Route 10% of traffic to the new prompt. Monitor metrics. If quality holds, increase to 25%, then 50%, then 100%. If quality drops, instant rollback.
-```flow
-dir: TB
-R: Incoming Request | step
-H: Hash(user_id) mod 100 | step
-A: Prompt v1 (90%) | step
-B: Prompt v2 (10%) | step
-L: Log Both Results | store
-R -> H
-H -> A : 0-89
-H -> B : 90-99
-A -> L
-B -> L
-```
+
+1. **Incoming Request.**
+2. **Hash(user_id) mod 100.** 0-89 -> Prompt v1. 90-99 -> Prompt v2.
+3. **Prompt v1 (90%).** Result logged.
+4. **Prompt v2 (10%).** Result logged.
+5. **Log Both Results.**
+
 Use a deterministic hash of the user ID, not random selection. This ensures each user gets a consistent experience across requests within the same experiment.
 
 ### Real Architecture Examples

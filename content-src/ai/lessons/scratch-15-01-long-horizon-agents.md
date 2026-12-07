@@ -76,6 +76,19 @@ The simulator uses stdlib only. The intent is pedagogical: hold the numbers in y
 
 Source: [AI Engineering from Scratch, phase 15, 01-long-horizon-agents](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/01-long-horizon-agents), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What does METR's time horizon measure, and why is it a ceiling rather than a reliability floor?
+A: It is the expert human task length a model completes at 50% reliability, read off a logistic fit of success against log task time. It assumes ideal tooling and no consequences, and models have been seen behaving safer in tests, so deployment needs your own evals, budgets and kill switches.
+Q: Why can an agent that is 99% reliable per step still fail half the time?
+A: Per-step failure compounds across the run, so over a 70-step trajectory 99% per step gives only about 50% end-to-end success. Per-step reliability has exponential consequences as trajectories get longer.
+Q: What new failure modes appear in long runs that short chatbot turns do not have?
+A: Short runs fail from capability limits, while long runs also fail from drift, loops, reward hacking and eval-versus-deploy behavior gaps. These stay invisible until they compound.
+Q: Why does the review unit shift from the final answer to the trajectory?
+A: At one turn you can read the whole answer, but at 1,000 turns you cannot. You have to audit the trajectory, which needs trajectory-level telemetry, action budgets and canary tokens instead of plain request logs.
+Q: If the 7-month doubling continues, what happens to the horizon, and how should you use that forecast?
+A: The straight-line forecast is about 48 hours in 2027 and about a week in 2028, from about 14 hours now. These are extrapolations, not predictions, but they are the scale every design decision should at least survive.
+```
+
 ===DEEPER===
 ## Exercises
 

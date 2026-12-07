@@ -154,6 +154,19 @@ Refuse independent Q-learning on tightly-coupled cooperative tasks. Refuse to re
 
 Source: [AI Engineering from Scratch, phase 9, 10-multi-agent-rl](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/10-multi-agent-rl), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why do Q-learning's convergence guarantees break when several agents learn at once?
+A: From each agent's view the other agents are part of the environment, and their policies keep changing. The environment becomes non-stationary and the Markov property fails, while Q-learning's guarantee assumes a stationary environment.
+Q: How does centralized training, decentralized execution (CTDE) get around non-stationarity?
+A: During training a centralized critic conditions on the global state and the joint action, so it sees what the other agents did. At deployment each agent's policy uses only its own local observation.
+Q: With a shared team reward, how does COMA work out which agent deserves credit?
+A: It uses a counterfactual baseline: it asks what the reward would have been if this agent had taken a different action, by subtracting the expected Q marginalized over its own action. That isolates the agent's own contribution.
+Q: When is independent Q-learning acceptable, and when does it fail?
+A: It works on loosely coupled tasks with dense, aligned rewards, like the two-agent gridworld where both must reach the goal. It fails on tightly coupled tasks, such as when one agent has to wait for the other, and it has no convergence theory.
+Q: When do you need league play instead of plain self-play?
+A: When the game admits rock-paper-scissors strategy cycles, because pure self-play can get stuck in a dominance cycle. A league keeps a population of past and current policies plus exploiters and samples diverse opponents, as in AlphaStar.
+```
+
 ===DEEPER===
 ## Exercises
 

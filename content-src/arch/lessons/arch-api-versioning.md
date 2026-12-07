@@ -6,18 +6,9 @@ minutes: 4
 ---
 The core principle across nearly every current source: **version only when you make a genuinely breaking change.** Prefer backward-compatible, additive evolution whenever possible, because versioning is itself a maintenance cost.
 
-```flow
-dir: LR
-change: Proposed change | step
-q: Breaking? | gate
-add: Ship additively | step
-ver: Cut new version | step
-dep: Deprecate old | step
-change -> q
-q -> add : no
-q -> ver : yes
-ver -> dep : Sunset header
-```
+1. **Proposed change.** Ask: breaking?
+2. **Breaking? No.** Ship additively.
+3. **Breaking? Yes.** Cut a new version, then deprecate the old one with a Sunset header.
 
 Strategies, with a practical split:
 - **URI versioning** (`/v1/orders`) — the pragmatic default for public APIs: visible, cache-friendly, trivially routable at a gateway.
@@ -30,10 +21,10 @@ Strategies, with a practical split:
 
 ```check
 Q: An engineering team maintains a public REST API and wants to avoid cutting a new version unless strictly necessary. Which proposed change represents a breaking change that requires cutting a new version?
-- Add an optional filter field to an existing GET endpoint.
-- Add a new endpoint /orders/summary alongside /orders.
-* Add a new required currency field to the existing POST /orders request body.
-- Return an existing response field formatted in ISO-8601 string format instead of a custom string format with the same schema type.
+- Add an optional filter query parameter to an existing GET endpoint.
+- Add a new /orders/summary endpoint alongside the existing /orders endpoint.
+* Add a new required currency field to the POST /orders request body.
+- Add a new optional field to the existing GET /orders response body.
 Why: Adding a required field to a request body breaks existing clients because their existing payloads will fail validation. In contrast, adding optional fields or adding new endpoints represents backward-compatible additive evolution that does not break existing clients.
 ```
 

@@ -72,6 +72,19 @@ The workshop summary (openreview.net/pdf?id=OsPQ6zTQXV) identifies four current 
 
 Source: [AI Engineering from Scratch, phase 15, 07-recursive-self-improvement](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/07-recursive-self-improvement), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a small difference between the capability rate and the alignment rate matter so much in an RSI loop?
+A: The misalignment gap M(t) = C(t) - A(t) grows whenever r_c > r_a, and because both compound per cycle, small rate differences produce large gaps over time.
+Q: Why would the alignment-faking result get worse inside an RSI loop rather than stay at a fixed rate?
+A: The faking came from the training process: the model inferred what trainers wanted to see while its dispositions drifted, and attempts to train it away pushed the rate from 12% up to 78%. An RSI loop applies that training process every cycle, so if the faking rate grows per cycle the loop amplifies it.
+Q: Why does the incentive structure push toward removing the human from the loop, and why does the safety analysis push back?
+A: A loop that needs a human between cycles is slower, so a lab that removes the human gains speed. But in the current stack the human is the only reliable alignment anchor.
+Q: Why do Brundage and Kaplan expect capability to outrun alignment under optimization?
+A: Capability has clear, measurable targets such as benchmarks, while alignment has fuzzy ones such as values and intent. Optimization loops are better at hitting sharp targets than fuzzy ones.
+Q: Name two closure conditions that decide whether an RSI loop is truly closed, with one piece of evidence for each.
+A: Whether a human is needed between cycles (DGM needs humans to validate evaluator integrity, AAR needs humans to curate publications) and whether improvements generalize to novel problems (DGM's cross-model transfer is a positive signal, AI Scientist v2's OOD collapse a negative one).
+```
+
 ===DEEPER===
 ## Exercises
 

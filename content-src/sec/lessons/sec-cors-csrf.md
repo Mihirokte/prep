@@ -28,12 +28,10 @@ Standard mitigations, used together:
 - **SameSite cookies** — set `SameSite=Lax` (or `Strict`) so the browser won't attach the session cookie to cross-site requests. This is now the primary, built-in defense.
 - **Check the Origin/Referer** header on state-changing requests.
 
-```steps
-SameSite cookie | Set SameSite=Lax or Strict so the session cookie is not attached cross-site
-Anti-CSRF token | Embed an unpredictable per-session token a forged request cannot know
-Check Origin | Validate Origin or Referer on every state-changing request
-Reject on mismatch | Fail the request when the token or origin check does not pass
-```
+1. **SameSite cookie.** Set SameSite=Lax or Strict so the session cookie is not attached cross-site.
+2. **Anti-CSRF token.** Embed an unpredictable per-session token a forged request cannot know.
+3. **Check Origin.** Validate Origin or Referer on every state-changing request.
+4. **Reject on mismatch.** Fail the request when the token or origin check does not pass.
 
 The neat contrast: CSRF abuses that the browser *automatically sends cookies*; the defenses make the request either unforgeable (token) or cookie-less across sites (SameSite).
 

@@ -145,6 +145,19 @@ Save as `outputs/skill-asr-picker.md`. Pick model, decoding strategy, chunking, 
 
 Source: [AI Engineering from Scratch, phase 6, 04-speech-recognition-asr](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/04-speech-recognition-asr), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why is ASR harder than per-frame classification, and how does CTC handle it?
+A: Audio frames do not align one-to-one with characters, and the number of output tokens is unknown in advance. CTC emits per-frame token probabilities with a special blank, sums the loss over all alignments that collapse to the target, and at decode time collapses repeats and drops blanks.
+Q: CTC has no internal language model. Why, and how do you compensate?
+A: CTC assumes each frame prediction is conditionally independent of the others, so it never models token history. You add an external LM through beam search or shallow fusion.
+Q: You need low-latency streaming ASR. Why pick RNN-T over an attention encoder-decoder?
+A: RNN-T conditions each step only on past frames and past tokens, so it streams, and its predictor gives it an internal LM. An attention encoder-decoder can look anywhere in the audio, so it cannot stream without restricting attention, and its latency grows with output length.
+Q: How is WER computed, and what must you do before reporting it?
+A: WER = (S + D + I) / N, the word-level Levenshtein distance over the reference word count. Report word-level WER after normalization (lowercase, punctuation stripped).
+Q: Whisper outputs "Thanks for watching!" on a clip. What went wrong and what is the fix?
+A: Whisper was run on silence without voice activity detection and hallucinated. Always gate the input with VAD.
+```
+
 ===DEEPER===
 ## Exercises
 

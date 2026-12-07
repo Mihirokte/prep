@@ -6,22 +6,20 @@ minutes: 5
 ---
 A time-boxed structure that prevents both classic failures — diving into code before the interviewer follows your structure, and over-polishing the setup until time runs out.
 
-```steps
-Requirements (~5 min) | Ask across four themes: primary capabilities, rules and completion conditions, error handling, and scope boundaries (what is explicitly out: UI, persistence, networking, auth). Write an explicit requirements and out-of-scope list.
-Entities and relationships (~3 min) | Pull the nouns out of the requirements into entities and sketch ownership with boxes and arrows. No formal UML: engineers design directly in code now, and interviewers rarely expect it.
-Class design (~10-15 min) | Per entity, derive state and behavior straight from the requirements. Keep rules with the entity that owns the data ("Tell, Don't Ask").
-Implementation (~10 min) | Pseudocode the one or two most interesting methods: happy path first, then edge cases. Trace one concrete scenario end to end.
-Extensibility (~5 min) | The interviewer proposes a twist; show which seam absorbs it without a rewrite.
-```
+1. **Requirements (~5 min).** Ask across four themes: primary capabilities, rules and completion conditions, error handling, and scope boundaries (what is explicitly out: UI, persistence, networking, auth). Write an explicit requirements and out-of-scope list.
+2. **Entities and relationships (~3 min).** Pull the nouns out of the requirements into entities and sketch ownership with boxes and arrows. No formal UML: engineers design directly in code now, and interviewers rarely expect it.
+3. **Class design (~10-15 min).** Per entity, derive state and behavior straight from the requirements. Keep rules with the entity that owns the data ("Tell, Don't Ask").
+4. **Implementation (~10 min).** Pseudocode the one or two most interesting methods: happy path first, then edge cases. Trace one concrete scenario end to end.
+5. **Extensibility (~5 min).** The interviewer proposes a twist; show which seam absorbs it without a rewrite.
 
 Compressed: **scope it → ground it in entities → commit to a class structure → go deep on the interesting method without breaking down.** Write class outlines as `state` + `behavior` lists, not UML diagrams.
 
 ```check
 Q: You are four minutes into an LLD round and have a requirements list. According to the framework, what should come next?
-- Write full method bodies for the most complex class.
+- Write full method bodies for the most complex class before anything else.
 - Draw a formal UML class diagram with every attribute and method.
-* Pull the nouns out of the requirements into entities and sketch who owns what with boxes and arrows.
-- Ask the interviewer for a design twist to test extensibility.
+* Pull out entities from the nouns and sketch ownership with boxes and arrows.
+- Ask the interviewer for a design twist to test extensibility right away.
 Why: Entities and relationships come before class design and take only about three minutes. Formal UML is not expected, and the extensibility twist comes last, after implementation.
 ```
 

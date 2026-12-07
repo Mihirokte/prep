@@ -108,6 +108,19 @@ Two operational consequences:
 
 Source: [AI Engineering from Scratch, phase 8, 05-stylegan](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/05-stylegan), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What problem does the mapping network z -> w solve compared with feeding z straight into the conv stack?
+A: In a DCGAN, z controls pose, lighting, identity and background all at once, so moving one axis changes all of them. Mapping to W and injecting w at every resolution gives roughly separate axes for high-level and fine style, so you can mix one image's coarse style with another's fine style.
+Q: How does AdaIN inject style, and what does "style" mean in that operation?
+A: It normalizes each feature map by its mean and std, then scales and shifts it with affine projections of w. Style here is the first- and second-order statistics of the feature map.
+Q: What does lowering the truncation psi below 1 do, and when would you use psi = 1.0?
+A: w' = mean_w + psi * (w - mean_w), so psi < 1 pulls samples toward the mean and trades diversity for quality; below 0.7 it samples a narrow cone. Use psi = 1.0 when you need diversity.
+Q: Which artifacts did StyleGAN2 and StyleGAN3 each fix, and how?
+A: StyleGAN2's weight demodulation scales the conv weights instead of normalizing activations, which removes the droplet artifacts AdaIN caused. StyleGAN3's alias-free convolutions with windowed sinc filters stop textures from sticking to the pixel grid.
+Q: Why does continuous batching give no benefit when serving StyleGAN?
+A: Every request is one forward pass with the same FLOPs, so a static batch at target occupancy is optimal. That single pass is also why a 1024 face takes under 10 ms on a 4090, against about 3 s for 50-step SDXL.
+```
+
 ===DEEPER===
 ## Exercises
 

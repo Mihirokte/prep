@@ -61,20 +61,11 @@ Production needs more than deployment:
 - rollback and recovery;
 - continuous monitoring;
 - a retirement path.
-```flow
-dir: LR
-U: Unknown | step
-R: Needs real users or data? | gate
-P: Prototype | step
-C: Consequence bounded and operations re... | gate
-L: Pilot | step
-D: Production | step
-U -> R
-R -> P : No
-R -> C : Yes
-C -> L : No
-C -> D : Yes
-```
+
+Starting from an unknown, ask in order:
+
+1. **Needs real users or data?** No -> Prototype. Yes -> next question.
+2. **Consequence bounded and operations ready?** No -> Pilot. Yes -> Production.
 
 ## Stage Drift
 

@@ -33,25 +33,16 @@ The runner in lesson 75 emits one record per `(model, task)` pair. The aggregato
 ## The output
 
 Three tables come out:
-```flow
-dir: LR
-A: list of EvalRun | step
-B: per-task pivot model x task | model
-C: per-model mean | model
-D: per-model win rate | model
-E: bootstrap CI on mean | step
-F: pairwise CI on diff | step
-G: leaderboard rows | step
-H: JSON + markdown table | step
-A -> B
-B -> C
-B -> D
-C -> E
-D -> F
-E -> G
-F -> G
-G -> H
-```
+
+1. **list of EvalRun.** Feeds the per-task pivot.
+2. **per-task pivot model x task.** Feeds the per-model mean and the per-model win rate.
+3. **per-model mean.** Feeds the bootstrap CI on the mean.
+4. **per-model win rate.** Feeds the pairwise CI on the difference.
+5. **bootstrap CI on mean.** Feeds the leaderboard rows.
+6. **pairwise CI on diff.** Feeds the leaderboard rows.
+7. **leaderboard rows.** Rendered as the next item.
+8. **JSON + markdown table.**
+
 The leaderboard row contains: `model_id`, `mean_score`, `mean_ci_lo`, `mean_ci_hi`, `win_rate`, `tasks_completed`, and an optional `categories` map for per-category mean.
 
 ## Normalisation
@@ -83,25 +74,16 @@ The harness reports both. The runner in lesson 75 ranks by mean by default; the 
 ## Bootstrap confidence intervals
 
 Per-model means come with a confidence interval estimated by bootstrap resampling over tasks. We resample task ids with replacement, compute the mean over the resampled set, repeat `B` times, and take the percentile interval at level `alpha`.
-```flow
-dir: TB
-A: per-task scores for model M | model
-B: loop B times | step
-C: sample N tasks with replacement | step
-D: mean of sampled scores | step
-E: record bootstrap mean | step
-F: sort B means | step
-G: take alpha/2 and 1 - alpha/2 percentiles | step
-H: CI lo, CI hi | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> B
-E -> F
-F -> G
-G -> H
-```
+
+1. **per-task scores for model M.**
+2. **loop B times.** Runs steps 3 to 5 each time.
+3. **sample N tasks with replacement.**
+4. **mean of sampled scores.**
+5. **record bootstrap mean.** Back to step 2 until the B loops are done, then on to step 6.
+6. **sort B means.**
+7. **take alpha/2 and 1 - alpha/2 percentiles.**
+8. **CI lo, CI hi.**
+
 For pairwise comparisons we bootstrap the per-task difference `score_A - score_B`, take the percentile interval, and report it. The user reads off whether the interval excludes zero. If it does, the difference is significant at level alpha. If it does not, the leaderboard treats the models as tied.
 
 The low-level helpers (`bootstrap_mean_ci`, `bootstrap_pairwise_diff`) default to `B=1000`; the public aggregators (`aggregate`, `pairwise_diffs`) default to `b=500` so the demo and tests stay quick. The default alpha is 0.05. The lesson keeps the bootstrap pure numpy, no scipy.

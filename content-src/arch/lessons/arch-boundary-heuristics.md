@@ -13,19 +13,17 @@ Synthesising DDD into practical heuristics for "where does this line go":
 
 The mistake to avoid: drawing boundaries around nouns you happen to see in the code, rather than around the things that change independently.
 
-```steps
-Capability | Align the boundary with something the business does as a unit, never a technical layer
-Data ownership | Keep data that is always read and written together on one side of the line
-Team / Conway | Make sure one real coherent team can own the boundary end to end
-Change cadence | Split parts that change for different reasons on different timelines; keep together parts that always change at once
-```
+1. **Capability.** Align the boundary with something the business does as a unit, never a technical layer.
+2. **Data ownership.** Keep data that is always read and written together on one side of the line.
+3. **Team / Conway.** Make sure one real coherent team can own the boundary end to end.
+4. **Change cadence.** Split parts that change for different reasons on different timelines; keep together parts that always change at once.
 
 ```check
 Q: A team is refactoring a monolithic e-commerce application into services. According to boundary heuristics, which approach to drawing service boundaries is recommended?
 - Split orders and inventory into separate services because 'Order' and 'InventoryItem' are different database tables.
-* Keep order capture and order cancellation together in the same service because they are tightly linked and handled by the same team, while separating fulfillment tracking which changes under distinct logistics requirements.
-- Create a shared database service so all application services query their data through a single consistent persistence layer.
-- Divide the service boundary directly down the middle between the frontend team and backend team so each owns half of the business logic.
+* Keep order capture and cancellation together, since one team changes them, and split out fulfillment tracking.
+- Create a shared database service so all services query their data through one persistence layer.
+- Split the boundary down the middle between frontend and backend teams so each owns half the logic.
 Why: Keeping components that share ownership and change cadence together avoids unnecessary cross-service coordination, while separating parts with distinct stakeholders and timelines creates clean capability boundaries. Splitting by database tables or entities falls into the trap of drawing lines around nouns in the code rather than independent capabilities. A shared database service creates an anti-pattern technical layer, and splitting across team halves violates Conway's law.
 ```
 

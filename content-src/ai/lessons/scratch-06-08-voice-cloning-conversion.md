@@ -135,6 +135,19 @@ Save as `outputs/skill-voice-cloner.md`. Design a cloning or conversion pipeline
 
 Source: [AI Engineering from Scratch, phase 6, 08-voice-cloning-conversion](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/08-voice-cloning-conversion), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How do voice cloning and voice conversion differ, and what idea do they share?
+A: Cloning takes text plus a reference voice and produces audio in that voice; conversion takes person A's speech plus person B's reference and produces B saying the same words. Both factor a waveform into content, speaker and prosody, then recombine content from one source with speaker from another.
+Q: When would you choose few-shot fine-tuning over zero-shot cloning?
+A: Zero-shot needs only a 5-second clip mapped to a speaker embedding, but quality is "okay". Recording 5-30 minutes of the target and LoRA-fine-tuning for about an hour moves quality to "indistinguishable".
+Q: Why is recognition-synthesis voice conversion more robust than the disentanglement approach?
+A: Recognition-synthesis extracts a content representation such as phonetic posteriorgrams with an ASR-like model, then resynthesizes with the target speaker embedding, which is robust to language and accent. Disentanglement autoencoders separate content and speaker at a bottleneck and swap the embedding; they are faster but lower quality.
+Q: An F5-TTS clone sounds broken. Which reference-side problems should you check?
+A: The reference transcript must match the audio exactly, punctuation included, or alignment breaks. Echo in the reference also kills the clone, and the reference emotion carries into every output.
+Q: What must a cloning pipeline add before it can ship in the EU from August 2026?
+A: An inaudible watermark, such as SilentCipher's roughly 32-bit payload that survives MP3 re-encoding, and a consent gate that checks a signed consent record before inference. Without a watermark it is legally unshippable.
+```
+
 ===DEEPER===
 ## Exercises
 

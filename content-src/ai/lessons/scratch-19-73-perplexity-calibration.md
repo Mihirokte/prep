@@ -32,20 +32,14 @@ The implementation handles zero-token edge cases and asserts that the negative l
 ## What ECE measures
 
 Expected calibration error groups predictions by their confidence into a fixed number of bins, then measures the average gap between confidence and accuracy across bins, weighted by bin size.
-```flow
-dir: TB
-A: N predictions with confidence p and c... | step
-B: bin by p into M bins | step
-C: for each bin compute avg confidence a... | step
-D: gap = abs avg conf - avg acc | step
-E: weighted by bin size / N | step
-F: ECE = sum of weighted gaps | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-```
+
+1. **N predictions** with confidence p and correctness y.
+2. **Bin by p** into M bins.
+3. **For each bin,** compute avg confidence and avg accuracy.
+4. **Gap** = abs(avg conf - avg acc).
+5. **Weight** each gap by bin size / N.
+6. **ECE** = sum of weighted gaps.
+
 The standard formulation uses ten equal-width bins on `[0, 1]`. The implementation supports any positive integer count. We expose a `bins` parameter so the runner can choose between the publishing convention (10) and the comparison convention (15).
 
 ECE is biased by bin count and sample size. With ten bins and a hundred predictions, you cannot distinguish 0.02 ECE from random noise. The implementation returns the number of populated bins along with the ECE so the runner can refuse to report a single number on too few samples.
@@ -63,22 +57,14 @@ def brier(p, y):
 ## Reliability diagram data
 
 A reliability diagram plots predicted confidence against empirical accuracy in each bin. The diagonal is perfect calibration. The function returns three arrays: per-bin average confidence, per-bin average accuracy, and per-bin count. The plotting code lives downstream; this lesson stops at the data shape.
-```flow
-dir: LR
-A: predictions, confidences | step
-B: bin edges 0 to 1 | step
-C: per-bin mean confidence | step
-D: per-bin mean accuracy | step
-E: per-bin count | step
-R: reliability data triple | step
-A -> B
-B -> C
-B -> D
-B -> E
-C -> R
-D -> R
-E -> R
-```
+
+1. **Predictions, confidences.**
+2. **Bin edges 0 to 1.** Feed steps 3, 4 and 5.
+3. **Per-bin mean confidence.**
+4. **Per-bin mean accuracy.**
+5. **Per-bin count.**
+6. **Reliability data triple,** built from steps 3, 4 and 5.
+
 The returned tuple is what a calling layer needs to draw the plot or compute a custom ECE variant (adaptive ECE, sweep ECE, etc.). We return numpy arrays so downstream code does not have to convert.
 
 ## Confidence sources

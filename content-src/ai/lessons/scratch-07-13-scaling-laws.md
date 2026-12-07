@@ -124,6 +124,19 @@ See `outputs/skill-training-budget-estimator.md`. The skill picks `(N, D, hours,
 
 Source: [AI Engineering from Scratch, phase 7, 13-scaling-laws](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/13-scaling-laws), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Chinchilla says about 20 tokens per parameter is compute-optimal. Why did GPT-3 fall short of it?
+A: GPT-3 used 175B parameters on about 300B tokens, roughly 1.7 tokens per parameter, so it was about 10x undertrained. Chinchilla (70B params, 1.4T tokens) beat it on every benchmark at 2.5x less inference cost.
+Q: Why was Llama 3 8B trained on 15T tokens, far past Chinchilla-optimal?
+A: Chinchilla-optimal minimizes loss per training FLOP, but training is paid once and inference forever. For inference-dominated workloads, a smaller model trained longer is cheaper to serve, and 100-500 tokens per parameter can be the right ratio.
+Q: A capability seems to "emerge" suddenly at some scale. How should you interpret that?
+A: Often it is a scorer artifact: discontinuous metrics like exact match hide smooth improvement in the logits. Continuous loss shows smooth curves, so plan budgets against continuous metrics.
+Q: What does a tool like the Muon optimizer or better data curation change in a scaling law?
+A: It shifts the absolute constants, giving more effective compute per FLOP (Muon about 2x over AdamW), but not the shape or asymptote of the curve.
+Q: Your fine-tuning set is below 20 tokens per parameter of the base model. What should you expect?
+A: Expect the fine-tune to saturate at some loss floor, because the data is too small to use the model's capacity.
+```
+
 ===DEEPER===
 ## Exercises
 

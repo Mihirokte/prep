@@ -21,26 +21,17 @@ Distinguish it from concurrency-safety: idempotency guards against the *same req
 
 **API-design rules of thumb** for the "now design the API" tail: design from the caller's need, not implementation convenience; keep methods small and intention-revealing (`makeMove(player, row, col)` over `execute(command)`); return domain types not primitives (`getWinner() -> Player?`); push validation to the boundary and keep the core clean; and model errors explicitly (a result type or `InvalidMoveException`, never a silent no-op).
 
-```flow
-dir: LR
-req: Request + key | actor
-seen: Key seen? | gate
-replay: Replay stored result | step
-run: Run side effect | step
-store: Store key -> result | store
-req -> seen
-seen -> replay : yes
-seen -> run : no
-run -> store : save result
-store -> replay : return result
-```
+1. **Request + key** arrives. Ask: key seen?
+2. **Key seen? Yes.** Replay the stored result.
+3. **Key seen? No.** Run the side effect.
+4. **Store key -> result.** Save the result, then return it through the replay step.
 
 ```check
 Q: A mobile app client experiences network timeouts when submitting order payments, prompting users to tap Pay again. How should the backend ensure retried payments do not double-charge customers?
-- Add a mutex lock around the billing provider API call to prevent other threads from charging at that moment.
-* Have the mobile client attach a unique UUID to the charge request and return the stored charge response if that UUID was already processed.
+- Add a mutex around the billing provider call so no other thread can charge at that moment.
+* Have the client send a unique UUID key and replay the stored response when that key repeats.
 - Change the HTTP endpoint method from POST to PUT so the framework handles retry deduplication automatically.
-- Re-run the charge logic upon detecting a duplicate key, updating the stored timestamp before returning the new charge receipt.
+- On a duplicate key, re-run the charge and update the stored timestamp before returning a new receipt.
 Why: Using a client-generated UUID idempotency key allows the server to detect duplicate attempts and replay the original result without re-running side effects like charging the card. A lock only prevents concurrent threads from executing simultaneously and cannot prevent a retried request that arrives seconds later. Changing POST to PUT does not automatically make non-idempotent server side effects safe, and re-running the charge defeats the purpose of idempotency.
 ```
 

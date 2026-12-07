@@ -157,6 +157,19 @@ Save as `outputs/skill-spoof-defender.md`. Pick detection model, watermark, prov
 
 Source: [AI Engineering from Scratch, phase 6, 16-anti-spoofing-audio-watermarking](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/16-anti-spoofing-audio-watermarking), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why do you need both a deepfake detector and a watermark instead of just one?
+A: Detection handles adversaries who do not cooperate, while watermarking handles compliance so AI-generated audio can be identified. Pitch shift removes nearly all watermarks (Bit Recovery Accuracy below 0.6), so detection such as AASIST is the fallback.
+Q: Your AASIST model scores well on ASVspoof 2019 LA. What should you expect in production, and what do you do?
+A: SOTA is 0.42% EER on 2019 LA but about 7.23% on the harder ASVspoof 5, and in-the-wild clips run 5-10% EER. A detector trained on LA overfits, so calibrate it on your own domain.
+Q: Why is C2PA alone not enough to prove audio provenance?
+A: C2PA is a signed metadata manifest, and re-encoding the file strips it. Pair the cryptographic manifest with a perceptual watermark.
+Q: What makes AudioSeal more practical than WavMark?
+A: AudioSeal detects per frame at sample resolution, survives MP3/AAC compression, EQ and noise, and its detector runs 485x realtime, 1000x faster than WavMark. WavMark needs slow brute-force synchronization and can be removed by Gaussian noise or MP3 compression.
+Q: Does a liveness challenge stop voice spoofing?
+A: Asking the user to say a random phrase prevents replay attacks but not real-time cloning.
+```
+
 ===DEEPER===
 ## Exercises
 

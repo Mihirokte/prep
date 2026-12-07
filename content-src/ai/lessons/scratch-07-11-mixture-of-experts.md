@@ -131,6 +131,19 @@ See `outputs/skill-moe-configurator.md`. The skill picks E, k, and shared-expert
 
 Source: [AI Engineering from Scratch, phase 7, 11-mixture-of-experts](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/11-mixture-of-experts), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does MoE let a model grow its parameter count without growing per-token compute?
+A: Each FFN is replaced by E experts plus a router that picks k per token. Storage scales with E and compute with k, so DeepSeek-V3 holds 671B total parameters but activates only 37B per token.
+Q: In DeepSeek-V3's auxiliary-loss-free balancing, why does the bias affect expert selection but not the gate weights?
+A: The per-expert bias is nudged by plus or minus gamma outside the training loss to fix over- or under-used experts, and selection uses scores + bias. Gating uses the raw scores, so balance is corrected without steering the model's predictions or adding a penalty to the main objective.
+Q: Why is an auxiliary load-balancing loss or token dropping less attractive than the bias approach?
+A: An auxiliary loss adds a hyperparameter and a second gradient signal. Capacity limits with token dropping make overflow tokens skip the layer, which hurts quality.
+Q: Why is MoE a poor fit for edge deployment even though active FLOPs are low?
+A: All experts must live in memory whichever ones fire, so you pay full storage; a 671B model needs about 1.3 TB of VRAM in fp16. At scale, latency is dominated by all-to-all communication across GPUs, not the matmul.
+Q: What changes when you move from classic MoE to fine-grained experts?
+A: Classic MoE uses a few full-width experts with k of 1-2. Fine-grained MoE uses many narrower experts (256+, about 1/8 FFN size) with k of 8+, so combinations grow much faster and quality goes up while latency stays flat.
+```
+
 ===DEEPER===
 ## Exercises
 

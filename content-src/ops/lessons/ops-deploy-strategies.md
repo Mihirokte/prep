@@ -29,9 +29,9 @@ sequenceDiagram
 
 ```check
 Q: A mission-critical financial application cannot tolerate prolonged rollback times during a release. If an issue is detected immediately after cutover, the team must return to the last known-good state within seconds. The team has sufficient budget for spare infrastructure. Which deployment strategy best satisfies this requirement?
-- Rolling deployment, because both versions run side-by-side with no duplicate infrastructure and rolling back to the previous version takes effect instantaneously.
-* Blue-green deployment, because running the full previous environment side-by-side allows an instantaneous traffic flip if the new release exhibits critical bugs.
-- Canary deployment without automated metric monitoring, because routing 100% of users directly to a single server validates the database schema immediately.
+- Rolling deployment, because it needs no duplicate infrastructure and rolling back to the previous version is instantaneous.
+* Blue-green deployment, because the full previous environment keeps running, so traffic can flip back instantly.
+- Canary deployment without metric monitoring, because routing all users to one server validates the schema immediately.
 - In-place mutating release, because modifying server code directly prevents needing backward-compatible database schemas during a rollback.
 Why: Blue-green deployment provisions a complete standby environment and switches all traffic at once, allowing a near-instant rollback simply by flipping traffic back to the blue environment. The most tempting wrong option is a rolling deployment because it requires no extra fleet, but it fails the scenario's primary requirement since rolling back requires gradually redeploying instances in reverse, making recovery slow.
 ```

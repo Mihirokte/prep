@@ -27,9 +27,9 @@ Single-process monolith | 10
 
 ```check
 Q: A fast-growing startup is experiencing code organization issues in their monolithic application and is debating whether to break it into microservices. According to the 2026 rule of thumb, what is the best approach?
-- Split the monolith into microservices immediately so that distributed tracing can isolate performance bottlenecks.
-- Separate the monolith into independent network-connected services that continue to share the existing single database and release pipeline.
-* Establish and enforce strict module boundaries within the single-process monolith, extracting to a separate service only if a distinct scaling or deployment bottleneck emerges.
+- Split the monolith into microservices immediately so that distributed tracing can isolate each performance bottleneck.
+- Split the monolith into network-connected services that still share the single database and release pipeline.
+* Enforce module boundaries in the monolith, extracting a service only when a scaling or deploy bottleneck emerges.
 - Adopt a serverless microservices framework with cloud orchestration hops to reduce operational hosting costs.
 Why: The default recommendation is to build a modular monolith with strict internal boundaries first, deferring microservice extraction until an actual forcing function like independent deploy cadences or scaling bottlenecks demands it. Splitting into network services while sharing a database creates a distributed monolith with extra HTTP hops, which is strictly worse. Prematurely moving to distributed services or multi-hop serverless architectures often increases latency, orchestration overhead, and operational complexity without solving domain boundary issues.
 ```
@@ -52,19 +52,19 @@ A: Boundaries first; enforce module boundaries in-process, let them harden, then
 
 **The failure mode people get wrong: the distributed monolith.** Teams split by noun (`user-service`, `order-service`, `product-service`), then discover every request fans out to all three and they still share one database. Now they have network hops, distributed transactions, *and* coupled deploys — every downside of microservices with none of the independence. The tell: you can't deploy one service without deploying the others, or a schema change touches three repos.
 
-```flow
-dir: LR
-req: Request | actor
-usr: user-service | step
-ord: order-service | step
-prd: product-service | step
-db: Shared database | store
-req -> usr : fans out
-usr -> ord : network hop
-ord -> prd : network hop
-usr -> db : all share
-ord -> db : one schema
-prd -> db : coupled deploys
+```mermaid
+sequenceDiagram
+    participant Req as Request
+    participant Usr as user-service
+    participant Ord as order-service
+    participant Prd as product-service
+    participant DB as Shared database
+    Req->>Usr: fans out
+    Usr->>DB: all share
+    Usr->>Ord: network hop
+    Ord->>DB: one schema
+    Ord->>Prd: network hop
+    Prd->>DB: coupled deploys
 ```
 
 **Common follow-ups**

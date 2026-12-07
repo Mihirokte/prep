@@ -18,20 +18,12 @@ Two principles the interviewer wants to hear regardless of model:
 
 Cloud IAM (AWS/GCP/Azure) applies exactly this: a *policy* attaches permissions to a *principal* (user, role, service), and the effective decision is the intersection of what every applicable policy allows.
 
-```flow
-dir: LR
-req: Request + identity | actor
-authn: Authenticate | gate
-authz: Authorize | gate
-policy: Policy set | store
-allow: Allow action | step
-deny: Deny by default | gate
-req -> authn : who are you
-authn -> authz : identity proven
-authz -> policy : check permissions
-policy -> allow : explicit allow
-policy -> deny : no matching allow
-```
+1. **Request + identity.** Authenticate: who are you?
+2. **Authenticate.** Once identity is proven, authorize.
+3. **Authorize.** Check permissions against the policy set.
+4. **Policy set.** Explicit allow -> allow action. No matching allow -> deny by default.
+5. **Allow action.** Reached only on an explicit allow.
+6. **Deny by default.** Reached when no allow matches.
 
 ```check
 Q: A service receives an API call from an authenticated user who wants to delete an archived report. The access policies specify what viewers and editors can do, but there is no policy mentioning report deletion. What should the service do?

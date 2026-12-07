@@ -14,13 +14,11 @@ Anthropic's engineering guidance is the anchor because it comes from a model pro
 
 ## The landscape, by what each is for
 
-```steps
-Direct SDK | The provider client plus your own code. Maximum control and visibility, you write the loop.
-Orchestration | LangChain and LlamaIndex wrap chaining, retrieval, and tool glue into reusable components.
-Graph control | LangGraph models an agent as an explicit state graph for complex branching and loops.
-Focused libraries | DSPy (prompt optimisation), Pydantic AI and Instructor (typed structured output).
-Multi-agent | CrewAI, AutoGen, OpenAI Agents SDK, Claude Agent SDK, for coordinating several agents.
-```
+1. **Direct SDK.** The provider client plus your own code. Maximum control and visibility, you write the loop.
+2. **Orchestration.** LangChain and LlamaIndex wrap chaining, retrieval, and tool glue into reusable components.
+3. **Graph control.** LangGraph models an agent as an explicit state graph for complex branching and loops.
+4. **Focused libraries.** DSPy (prompt optimisation), Pydantic AI and Instructor (typed structured output).
+5. **Multi-agent.** CrewAI, AutoGen, OpenAI Agents SDK, Claude Agent SDK, for coordinating several agents.
 
 All of these move fast, so read their own docs rather than comparison blogs, and expect APIs to churn.
 
@@ -30,23 +28,13 @@ A framework earns its keep by hiding detail, but an LLM app's hardest bugs live 
 
 ## The decision rule
 
-```flow
-dir: TB
-start: New LLM project | actor
-simple: Simple chain or retrieval? | gate
-sdk: Direct SDK plus your code | step
-complex: Complex graph control flow? | gate
-graph: LangGraph or similar | step
-eco: Already in an ecosystem? | gate
-fw: Shared framework | step
-start -> simple
-simple -> sdk : yes
-simple -> complex : no
-complex -> graph : yes
-complex -> eco : no
-eco -> fw : yes
-eco -> sdk : no
-```
+For a new LLM project, ask these in order:
+
+| Question | Yes | No |
+|---|---|---|
+| Simple chain or retrieval? | Direct SDK plus your code | Next question |
+| Complex graph control flow? | LangGraph or similar | Next question |
+| Already in an ecosystem? | Shared framework | Direct SDK plus your code |
 
 Apply it to two teams. A three-person startup prototyping with no existing investment, probably not, start with direct API calls and stay close to the metal while the product is still moving. A forty-engineer platform team standardising a dozen product teams, the case for a shared framework (consistency, tracing integration, onboarding) is real, the cost of everyone reinventing the loop differently is higher than the abstraction tax. Hold both, do not treat it as binary.
 

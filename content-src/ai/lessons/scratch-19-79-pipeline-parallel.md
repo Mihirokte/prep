@@ -22,16 +22,12 @@ A 70B-parameter model in fp16 needs 140 GB of parameters alone. No consumer GPU 
 The bubble is the idle time at the start of the pipeline (waiting for the first microbatch to reach the last stage) and at the end (waiting for the last microbatch to drain back through). With M microbatches and N stages the per-stage bubble fraction is (N-1)/(M+N-1). At M=8, N=4 that is 27%. At M=64, N=4 it is 4.5%. The bubble shrinks when you have many microbatches per step, which means small per-microbatch batch sizes, which is the constraint that drives microbatch design.
 
 ## The Concept
-```flow
-dir: LR
-R0: rank 0: stage 0 / layer 0 | step
-R1: rank 1: stage 1 / layer 1 | step
-R2: rank 2: stage 2 / layer 2 | step
-R3: rank 3: stage 3 / loss | step
-R0 -> R1
-R1 -> R2
-R2 -> R3
-```
+
+1. **rank 0: stage 0 / layer 0.** Passes to rank 1.
+2. **rank 1: stage 1 / layer 1.** Passes to rank 2.
+3. **rank 2: stage 2 / layer 2.** Passes to rank 3.
+4. **rank 3: stage 3 / loss.**
+
 ### GPipe schedule
 
 Fill the pipeline forward with all M microbatches before starting any backward; then drain backward in reverse. Activations from every microbatch must be held until its backward, so memory grows linearly with M. Forward takes M+N-1 cycles, backward takes another M+N-1 cycles. Per-stage useful work is 2M cycles; per-stage bubble is 2(N-1) cycles. Bubble fraction is (N-1)/(M+N-1) when each forward and backward takes one unit of time. Picking M much greater than N hides the bubble.

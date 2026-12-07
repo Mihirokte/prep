@@ -102,6 +102,19 @@ Checklist:
 
 Source: [AI Engineering from Scratch, phase 16, 08-role-specialization](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/08-role-specialization), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How do a critic and a verifier differ, and why use both?
+A: A critic is a subjective LLM reviewer that catches taste and design issues but can be fooled by plausible prose. A verifier is a deterministic program such as a test runner that gives pass/fail with evidence and catches bugs that only appear at runtime.
+Q: Every role in your pipeline is an LLM that answers "looks good to me". What is wrong and how do you fix it?
+A: It is the classic MAST all-LLM anti-pattern: nothing objectively checks the artifact, and verification gaps were 21.3% of the 1642 failures Cemri et al. traced. Add at least one verifier whose pass/fail is decided by code.
+Q: What failure does ChatDev's communicative dehallucination prevent?
+A: It prevents the executor from plausibly inventing a detail the plan did not give. The role prompt makes the executor ask the relevant role by name for missing information before producing output.
+Q: Why run the critic before the verifier, and why cap revision rounds?
+A: The critic is cheap and catches design issues first, while the verifier is slower and catches bugs. Capping critic-executor revisions at 2 rounds before escalating to a human stops endless revision loops.
+Q: Why does adding more generic agents not fix mediocre output?
+A: Three generic coders produce three flavors of the same mediocre code. Distinct roles with different tools, such as a verifier with an objective test suite, create grounded correction instead of parallel guessing.
+```
+
 ===DEEPER===
 ## Exercises
 

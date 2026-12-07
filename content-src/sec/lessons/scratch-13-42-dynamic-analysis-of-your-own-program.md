@@ -227,8 +227,8 @@ Be exact about what the refutation says. The claim was that `main` calls the thr
 ```check
 Q: An analyst checks a static claim that 'main calls process_transaction' in a release build. A breakpoint set on process_transaction resolves to an address, but running the program to exit status 0 reports 'hit count = 0'. How should the harness grade this static claim according to the lesson's rules?
 - The static claim is refuted because the address was reached without triggering a breakpoint event.
-* The static claim remains not-observed because the breakpoint never resolved and was never hit.
-- The static claim is refuted because the run finished to completion with exit status 0 and hit count 0.
+- The static claim remains not-observed because the breakpoint never resolved and was never hit.
+* The static claim is refuted because the completed run exited 0 with zero hits.
 - The static claim is confirmed because the binary exited cleanly with status 0.
 Why: A hit count of 0 after a full execution completing with exit status 0 refutes the claim that the call occurred during that run. A tempting mistake is to consider it not-observed or assume it did not resolve, but the breakpoint did resolve and completed execution without being hit, refuting the call edge for this run. Another mistake is claiming the function is dead code or that unresolved breakpoints refute claims.
 ```

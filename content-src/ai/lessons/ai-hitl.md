@@ -10,19 +10,9 @@ An agent is supposed to act on its own, but autonomy and safety are not opposite
 
 Gate on consequences, not on action type. The question for any action is: if this goes wrong, how hard is it to undo and how far does the damage reach? Read-only and easily reversible actions run freely. Destructive, externally visible, or expensive actions require explicit approval.
 
-```flow
-dir: LR
-agent: Agent | model
-gate: Risk check | gate
-run: Run freely | tool
-human: Request approval | gate
-act: Execute | tool
-agent -> gate : proposed action
-gate -> run : read-only or reversible
-gate -> human : destructive or external
-human -> act : approved
-human --> agent : rejected, re-plan
-```
+1. **Agent.** Sends each proposed action to the risk check.
+2. **Risk check.** A read-only or reversible action runs freely. A destructive or external action goes to a request for approval.
+3. **Request approval.** Approved: the action executes. Rejected: it goes back to the agent, which re-plans.
 
 Concretely: searching, reading files, and running a sandboxed query run without asking. Sending an email, deleting data, spending money, or pushing code require a human to approve first. And regardless of action, a max-iteration and cost cap is always on, so a confused loop cannot run away even inside the allowed-freely tier.
 
@@ -41,12 +31,10 @@ Sort every tool into a tier up front, so the policy is a property of the tool, n
 
 A checkpoint is only useful if the agent can pause and later continue without losing its place. That requires durable state: when the agent hits a gated action, it serialises its context (the plan, what it has done, the pending action) to a store, surfaces the approval request, and halts. When the human approves or rejects, the agent rehydrates that state and resumes from the exact point, applying the decision. Without durable state, an approval that arrives minutes later finds the agent's context gone and the task has to restart.
 
-```steps
-Reach gate | Agent proposes a destructive or external action
-Persist | Serialize plan, history, and the pending action to durable state
-Request | Surface the approval to the human with enough context to decide
-Resume | On a decision, rehydrate state and continue from the exact point
-```
+1. **Reach gate.** Agent proposes a destructive or external action
+2. **Persist.** Serialize plan, history, and the pending action to durable state
+3. **Request.** Surface the approval to the human with enough context to decide
+4. **Resume.** On a decision, rehydrate state and continue from the exact point
 
 ## Approval fatigue
 

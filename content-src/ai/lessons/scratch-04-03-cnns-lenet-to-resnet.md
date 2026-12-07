@@ -74,25 +74,12 @@ Cost: 138M parameters, slow to train, expensive at inference.
 ### Inception (2014, same year)
 
 Google's answer to "what kernel size should I use?" was: all of them, in parallel.
-```flow
-dir: LR
-IN: Input feature map | step
-A: 1x1 conv | step
-B: 3x3 conv | step
-C: 5x5 conv | step
-D: 3x3 max pool | step
-CAT: Concatenate along channel axis | step
-OUT: Next block | step
-IN -> A
-IN -> B
-IN -> C
-IN -> D
-A -> CAT
-B -> CAT
-C -> CAT
-D -> CAT
-CAT -> OUT
-```
+
+1. **Input feature map.** Feeds four parallel branches.
+2. **1x1 conv, 3x3 conv, 5x5 conv, 3x3 max pool.** The four branches. Each passes its output to the concatenation.
+3. **Concatenate along channel axis.**
+4. **Next block.**
+
 Each branch specialises — 1x1 for channel mixing, 3x3 for local texture, 5x5 for larger patterns, pooling for shift-invariant features — and the concat lets the next layer pick whichever branch is useful. Inception v1 used 1x1 convolutions inside each branch as a bottleneck to keep parameter counts sane.
 
 ### The degradation problem
@@ -120,19 +107,13 @@ He, Zhang, Ren, Sun proposed one change that fixed everything:
 \end{aligned}
 ```
 The `+ x` means the layer can always choose to do nothing by driving `F(x)` to zero. A 1,000-layer ResNet is now at most as bad as a 1-layer network, because every extra block has a trivial escape hatch. With that guarantee, the optimiser is willing to make every block *slightly* useful — and slightly useful, stacked 100 times, is state-of-the-art.
-```flow
-dir: LR
-X: Input x | step
-F: F(x) conv + BN + ReLU conv + BN | step
-PLUS: + | step
-RELU: ReLU | step
-OUT: y | step
-X -> F
-X --> PLUS : identity skip
-F -> PLUS
-PLUS -> RELU
-RELU -> OUT
-```
+
+1. **Input x.** Goes into F(x), and also straight to the + through the identity skip.
+2. **F(x): conv + BN + ReLU, conv + BN.** Its output goes to the +.
+3. **+.** Adds F(x) and x.
+4. **ReLU.**
+5. **y.**
+
 Two variants of the block show up everywhere:
 
 - **BasicBlock** (ResNet-18, ResNet-34): two 3x3 convs, skip around both.

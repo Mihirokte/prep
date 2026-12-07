@@ -99,6 +99,19 @@ Checklist:
 
 Source: [AI Engineering from Scratch, phase 16, 09-parallel-swarm-networks](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/09-parallel-swarm-networks), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a supervisor stop scaling when you go from a few workers to hundreds?
+A: Every who-does-what decision funnels through one agent, so the supervisor becomes the bottleneck and one slow plan step stalls the system. A swarm has workers pull from a shared queue, so it scales until the queue does.
+Q: Why does a swarm beat fixed assignment on variable-duration work?
+A: With fixed assignment, workers whose assigned task is fast sit idle while a slow one finishes. In a swarm, fast workers simply pull the next job, so load balances without anyone predicting durations.
+Q: When should you not use a swarm?
+A: When steps are ordered, since step 3 may fire before step 2 is done; when the task needs a global plan, since independent researchers produce facts rather than a coherent report; and when debuggability matters, since asynchronous work without a central log is expensive to reproduce.
+Q: What causes starvation in a swarm queue, and how do you prevent it?
+A: If workers always pull the fastest available task, long tasks are not picked until nothing else is left. Use priority queues with aging, dedicate some workers to long tasks, and apply back-pressure on fast tasks entering the queue.
+Q: Why must swarm workers be idempotent?
+A: A task may be pulled more than once if a worker crashes mid-run, so processing it twice has to produce the same result.
+```
+
 ===DEEPER===
 ## Exercises
 

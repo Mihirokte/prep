@@ -34,24 +34,12 @@ In a neural network, the "chain" is the sequence of operations from input to los
 ### Computational Graphs
 
 Every forward pass builds a graph. Each node is an operation (multiply, add, sigmoid). Each edge carries a value forward and a gradient backward.
-```flow
-dir: LR
-x: x | step
-mul: * | step
-w: w | step
-add: + | step
-b: b | step
-sig: sigmoid | step
-loss: Loss | step
-y: target | step
-x -> mul
-w -> mul
-mul -> add : z1 = w*x
-b -> add
-add -> sig : z2 = z1 + b
-sig -> loss : a = sigmoid(z2)
-y -> loss
-```
+
+1. **x and w.** Multiplied (`*`) to give `z1 = w*x`.
+2. **b.** Added (`+`) to z1 to give `z2 = z1 + b`.
+3. **sigmoid.** Gives `a = sigmoid(z2)`.
+4. **Loss.** Compares a with the target y.
+
 Forward pass: values flow left to right. $x$ and $w$ produce $z_1 = w x$. Add $b$ to get $z_2$. Sigmoid gives activation $a$. Compare $a$ to target $y$ using the loss function.
 
 Backward pass: gradients flow right to left. Start with $\partial L/\partial a$ (how loss changes with the activation). Multiply by $\partial a/\partial z_2$ (sigmoid derivative). That gives $\partial L/\partial z_2$. Split into $\partial L/\partial b$ (which equals $\partial L/\partial z_2$, since $z_2 = z_1 + b$) and $\partial L/\partial z_1$. Then $\partial L/\partial w = \partial L/\partial z_1 \cdot x$ and $\partial L/\partial x = \partial L/\partial z_1 \cdot w$.
@@ -59,43 +47,22 @@ Backward pass: gradients flow right to left. Start with $\partial L/\partial a$ 
 Every node in the graph has one job during the backward pass: take the gradient coming from above, multiply by its local derivative, and pass it down.
 
 ### Forward vs Backward
-```flow
-dir: TB
-f1: Input x | step
-f2: z = Wx + b | step
-f3: a = sigmoid(z) | step
-f4: Loss = (a - y)^2 | step
-b4: dL/dL = 1 | step
-b3: dL/da = 2(a-y) | step
-b2: dL/dz = dL/da * a(1-a) | step
-b1: dL/dW = dL/dz * x dL/db = dL/dz | store
-Forward: Forward | step
-Backward: Backward | step
-f1 -> f2
-f2 -> f3
-f3 -> f4
-b4 -> b3
-b3 -> b2
-b2 -> b1
-Forward -> Backward
-```
+
+1. **Forward.** Input x -> `z = Wx + b` -> `a = sigmoid(z)` -> `Loss = (a - y)^2`. Then the backward pass runs.
+2. **Backward.** `dL/dL = 1` -> `dL/da = 2(a-y)` -> `dL/dz = dL/da * a(1-a)` -> `dL/dW = dL/dz * x` and `dL/db = dL/dz`.
+
 The forward pass stores every intermediate value: z, a, the inputs to each layer. The backward pass needs these stored values to compute gradients. This is the memory-computation tradeoff at the heart of backprop. You trade memory (storing activations) for speed (one pass instead of millions).
 
 ### Gradient Flow Through a Network
 
 For a 3-layer network, gradients chain through every layer:
-```flow
-dir: LR
-L: Loss | step
-L3: Layer 3 a3 = sigmoid(z3) | step
-L2: Layer 2 a2 = sigmoid(z2) | step
-L1: Layer 1 a1 = sigmoid(z1) | step
-I: Input | step
-L -> L3 : dL/da3
-L3 -> L2 : dL/dz3 = dL/da3 * sigmoid'(z3)
-L2 -> L1 : dL/dz2 = dL/da2 * sigmoid'(z2)
-L1 -> I : dL/dz1 = dL/da1 * sigmoid'(z1)
-```
+
+1. **Loss.** Sends `dL/da3` to layer 3.
+2. **Layer 3, `a3 = sigmoid(z3)`.** Passes `dL/dz3 = dL/da3 * sigmoid'(z3)` to layer 2.
+3. **Layer 2, `a2 = sigmoid(z2)`.** Passes `dL/dz2 = dL/da2 * sigmoid'(z2)` to layer 1.
+4. **Layer 1, `a1 = sigmoid(z1)`.** Passes `dL/dz1 = dL/da1 * sigmoid'(z1)` to the input.
+5. **Input.**
+
 At each layer, the gradient gets multiplied by the sigmoid derivative. The sigmoid derivative is $a(1 - a)$, which maxes out at 0.25 (when $a = 0.5$). Three layers deep, the gradient has been multiplied by at most $0.25^3 = 0.0156$. Ten layers deep: $0.25^{10} = 0.000001$.
 
 ### Vanishing Gradients

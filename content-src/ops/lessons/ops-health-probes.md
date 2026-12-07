@@ -30,9 +30,9 @@ The classic mistake is using a liveness probe that checks a downstream dependenc
 ```check
 Q: A team is deploying a web service that queries a relational database. If the database experiences a brief network outage, the team wants to stop incoming user traffic without triggering orchestrator restarts across the entire fleet. How should they configure their health probes?
 - Configure both liveness and readiness probes to check downstream database connectivity so unhealthy instances get restarted immediately.
-- Point the readiness probe at a static in-memory flag and point the liveness probe at the downstream database so restarts clear deadlocks.
-* Configure the readiness probe to verify the database connection while keeping the liveness probe scoped strictly to internal process health.
-- Disable readiness checks and rely entirely on liveness probes to take the container out of rotation when the database is unavailable.
+- Point readiness at a static in-memory flag and liveness at the database so restarts clear deadlocks.
+* Have the readiness probe verify the database connection and keep liveness scoped strictly to internal process health.
+- Disable readiness checks and rely on liveness probes to remove the container from rotation when the database is down.
 Why: Readiness probes remove the instance from traffic routing without killing the container when a dependency is temporarily unavailable. If liveness checked the database, every instance would fail liveness during a blip and restart simultaneously, converting a dependency hiccup into a full outage. Static flags or disabling readiness checks would allow traffic to hit instances that cannot serve.
 ```
 

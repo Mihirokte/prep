@@ -28,22 +28,15 @@ The gap between training performance and test performance is the overfitting gap
 ### The Overfitting Spectrum
 
 Every model sits somewhere on a spectrum from underfitting (too simple to capture the pattern) to overfitting (so complex it captures noise). The sweet spot is in between, and regularization pushes models toward it from the overfit side.
-```flow
-dir: LR
-Under: Underfitting Train: 60% Test: 58% Mod... | model
-Good: Good Fit Train: 95% Test: 92% General... | step
-Over: Overfitting Train: 99.9% Test: 65% Me... | step
-Dropout: Dropout | step
-WD: Weight Decay | step
-BN: BatchNorm | step
-Aug: Data Augmentation | step
-Under -> Good
-Good -> Over
-Dropout -> Over : Pushes left
-WD -> Over : Pushes left
-BN -> Over : Pushes left
-Aug -> Over : Pushes left
-```
+
+1. **Underfitting.** Train: 60%, Test: 58%. Model too simple. Left end of the spectrum.
+2. **Good Fit.** Train: 95%, Test: 92%. Generalizes well. The middle.
+3. **Overfitting.** Train: 99.9%, Test: 65%. Memorized noise. Right end of the spectrum.
+4. **Dropout.** Pushes an overfit model left.
+5. **Weight Decay.** Pushes an overfit model left.
+6. **BatchNorm.** Pushes an overfit model left.
+7. **Data Augmentation.** Pushes an overfit model left.
+
 ### Dropout
 
 The simplest regularization technique with the most elegant interpretation. During training, randomly set each neuron's output to zero with probability $p$.
@@ -166,34 +159,12 @@ The effect is identical to regularization: it increases the effective size of th
 The simplest regularizer: stop training when validation loss starts increasing. The model hasn't overfit yet at that point. In practice, you track validation loss every epoch, save the best model, and continue training for a "patience" window (typically 5-20 epochs). If validation loss doesn't improve within the patience window, you stop and load the best saved model.
 
 ### When to Apply What
-```flow
-dir: TB
-Gap: Train-test accuracy gap? | gate
-Heavy: Heavy regularization | step
-Medium: Moderate regularization | step
-Light: Light regularization | step
-D5: Dropout p=0.3-0.5 | step
-WD2: Weight decay 0.01-0.1 | step
-Aug: Aggressive data augmentation | step
-ES: Early stopping | step
-D3: Dropout p=0.1-0.2 | step
-WD1: Weight decay 0.001-0.01 | step
-Norm: BatchNorm or LayerNorm | step
-D1: Dropout p=0.05-0.1 | step
-WD0: Weight decay 1e-4 | step
-Gap -> Heavy : > 10%
-Gap -> Medium : 5-10%
-Gap -> Light : < 5%
-Heavy -> D5
-Heavy -> WD2
-Heavy -> Aug
-Heavy -> ES
-Medium -> D3
-Medium -> WD1
-Medium -> Norm
-Light -> D1
-Light -> WD0
-```
+
+| Train-test accuracy gap | Level | Apply |
+|---|---|---|
+| > 10% | Heavy regularization | Dropout p=0.3-0.5, weight decay 0.01-0.1, aggressive data augmentation, early stopping |
+| 5-10% | Moderate regularization | Dropout p=0.1-0.2, weight decay 0.001-0.01, BatchNorm or LayerNorm |
+| < 5% | Light regularization | Dropout p=0.05-0.1, weight decay 1e-4 |
 
 ## Build It
 

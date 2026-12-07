@@ -185,6 +185,19 @@ Save as `outputs/skill-audio-evaluator.md`. Pick metrics, benchmarks, and report
 
 Source: [AI Engineering from Scratch, phase 6, 17-audio-evaluation-metrics](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/17-audio-evaluation-metrics), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: A voice clone scores high SECS but low MOS. What does that tell you, and what about the reverse?
+A: High SECS with low MOS means the timbre is right but the speech is unnatural. High MOS with low SECS means a natural voice but the wrong speaker, which is why cloning is scored with SECS, MOS and CER together.
+Q: How does WER-on-ASR-round-trip catch TTS regressions?
+A: Run Whisper over the TTS output and compute WER against the input text. A rise flags intelligibility regressions that a naturalness score would miss.
+Q: Your ASR has 5% WER overall. Why is that not enough to ship?
+A: An aggregate can hide 30% WER on accented speech. Report by demographic slice and report distributions, not averages, after normalizing text before scoring.
+Q: When is minDCF more useful than EER for speaker verification?
+A: EER is the single point where FAR equals FRR, but production runs at a chosen operating point, often FAR = 0.01. minDCF is the weighted cost at that point, so it is more production-relevant.
+Q: Why can you not compare FAD scores from two papers directly, and why not trust UTMOS on noisy cloned audio?
+A: FAD depends on the reference set, so models must be compared against the same reference distribution. UTMOS was trained on clean VCTK-style speech and scores noisy, cloned or emotional audio poorly.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -15,18 +15,18 @@ Balancing algorithms worth naming: **round-robin** (simple), **least-connections
 
 The interview point: a load balancer also does **health checks** and stops sending traffic to a server that fails them — that's how it gives you availability, not just distribution.
 
-```flow
-dir: LR
-client: Client | actor
-lb: Load balancer | gate
-s1: Server 1 | step
-s2: Server 2 | step
-s3: Server 3 (dead) | step
-client -> lb : request
-lb -> s1 : least-conn
-lb -> s2 : least-conn
-lb --> s3 : ejected on fail
-lb -> s3 : healthz probe
+```mermaid
+sequenceDiagram
+    participant Client
+    participant LB as Load balancer
+    participant S1 as Server 1
+    participant S2 as Server 2
+    participant S3 as Server 3 (dead)
+    Client->>LB: request
+    LB->>S1: least-conn
+    LB->>S2: least-conn
+    LB->>S3: healthz probe
+    LB-->>S3: ejected on fail
 ```
 
 ```check

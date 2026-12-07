@@ -24,18 +24,12 @@ The right setup takes 20 minutes. Skipping it costs you 20 minutes every day.
 ## The Concept
 
 An AI engineering editor setup needs five things:
-```flow
-dir: TB
-L5: 5. Remote Development SSH into GPU bo... | step
-L4: 4. Terminal Integration Run scripts,... | step
-L3: 3. AI-Specific Settings Auto-format,... | step
-L2: 2. Extensions Python, Jupyter, Pylanc... | step
-L1: 1. Base Editor VS Code — free, extens... | step
-L5 -> L4
-L4 -> L3
-L3 -> L2
-L2 -> L1
-```
+
+1. **Base Editor.** VS Code, free, extensible, universal.
+2. **Extensions.** Python, Jupyter, Pylance, GitLens.
+3. **AI-Specific Settings.** Auto-format, type checking, rulers.
+4. **Terminal Integration.** Run scripts, debug, monitor GPU.
+5. **Remote Development.** SSH into GPU boxes, cloud VMs.
 
 ## Build It
 

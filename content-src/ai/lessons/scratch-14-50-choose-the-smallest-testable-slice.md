@@ -40,26 +40,14 @@ Then compare eligible slices on:
 | Reversibility | More is better |
 
 The lab’s score is intentionally simple. The eligibility gate matters more than the arithmetic.
-```flow
-dir: TB
-R: Required proof | step
-C1: Candidate slice 1 | step
-C2: Candidate slice 2 | step
-C3: Candidate slice 3 | step
-G: Covers all proof? | gate
-X: Reject | step
-S: Compare each candidate slice: evidenc... | step
-B: Build one slice | step
-R -> C1
-R -> C2
-R -> C3
-C1 -> G
-C2 -> G
-C3 -> G
-G -> X : No
-G -> S : Yes
-S -> B
-```
+
+1. **Required proof.** Applies to candidate slices 1, 2 and 3.
+2. **Candidate slice 1, 2, 3.** Each goes to the coverage check.
+3. **Covers all proof?** If no, go to step 4. If yes, go to step 5.
+4. **Reject.**
+5. **Compare each candidate slice: evidence gained per unit of effort and risk.** Then go to step 6.
+6. **Build one slice.**
+
 
 ## Common False Minimums
 

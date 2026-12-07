@@ -124,6 +124,19 @@ This lesson produces `outputs/skill-dualpipe-planner.md`. Given a training clust
 
 Source: [AI Engineering from Scratch, phase 10, 19-dualpipe-parallelism](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/19-dualpipe-parallelism), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does DeepSeek-V3's MoE training leave GPUs idle without something like DualPipe?
+A: Expert parallelism scatters experts across nodes, so every forward pass needs an all-to-all to dispatch tokens and another to combine outputs. At 2k GPUs that reaches a 1:1 compute-to-communication ratio, on top of pipeline bubbles of roughly 12% at 8 stages even with 1F1B.
+Q: How does DualPipe hide all-to-all communication?
+A: It splits each chunk into attention, all-to-all dispatch, MLP and all-to-all combine, and schedules forward and backward chunks so communication runs during another chunk's compute. Injecting micro-batches from both pipeline ends makes one direction's work fill the other's idle slots.
+Q: Why must each DualPipe rank hold two copies of its layers, and why is that affordable?
+A: Rank i serves both early layer i and late layer P - 1 - i so it can process micro-batches flowing in both directions. Expert parallelism already spreads the MoE experts thin, so duplicating the non-expert layers is a small cost at DeepSeek-V3's scale.
+Q: What does "bubble-free" mean for DualPipe in technical terms?
+A: In the stable phase the bubble is zero if the micro-batch count divides evenly by 2 times the pipeline depth. Warmup and cooldown still have some bubble, but it does not grow with micro-batch count, while 1F1B's bubble does.
+Q: When would you pick DualPipeV over DualPipe, and when is neither worth it?
+A: DualPipeV uses a single parameter copy with a slightly larger bubble, so it suits dense or EP-light models where hiding EP communication is not the point. Below about 1k GPUs, or for dense models that rarely hit the all-to-all bottleneck, DualPipe is overkill.
+```
+
 ===DEEPER===
 ## Exercises
 

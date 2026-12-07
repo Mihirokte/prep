@@ -185,6 +185,19 @@ This lesson produces `outputs/skill-a2a-agent-spec.md`. Given a new agent that s
 
 Source: [AI Engineering from Scratch, phase 13, 19-a2a-protocol](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/13-tools-and-protocols/19-a2a-protocol), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: When do you use A2A instead of MCP?
+A: Use MCP to invoke a specific tool and A2A to delegate a whole task to another agent. Many production systems use both: MCP for the agent's tool layer and A2A for its collaboration layer.
+Q: Why does A2A keep the called agent opaque, and what does the caller still see?
+A: Opacity lets agents from different vendors, even competitors, collaborate without revealing their reasoning, tool calls or sub-agents. The caller sees only task state transitions and the returned artifacts, unlike MCP where tool calls are transparent.
+Q: A called agent needs a clarification mid-task. How does the lifecycle handle it?
+A: The task moves from TASK_STATE_WORKING to TASK_STATE_INPUT_REQUIRED. The client sends a message with the same taskId and the task returns to TASK_STATE_WORKING until it reaches a terminal state.
+Q: How does a client know when an A2A stream is finished?
+A: The stream carries statusUpdate and artifactUpdate events and closes when the task reaches a terminal state; there is no final flag. Artifact chunks carry append and lastChunk so the caller can accumulate them.
+Q: How does a signed Agent Card prevent impersonation?
+A: Each entry in signatures is a JWS over the card's RFC 8785 canonical JSON with the signatures field left out. A consumer canonicalizes the card the same way and verifies, so a mutated card fails.
+```
+
 ===DEEPER===
 ## Exercises
 

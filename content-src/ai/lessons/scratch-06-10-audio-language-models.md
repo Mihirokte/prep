@@ -155,6 +155,19 @@ Save as `outputs/skill-alm-picker.md`. Pick LALM + benchmark subset + output-mod
 
 Source: [AI Engineering from Scratch, phase 6, 10-audio-language-models](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/10-audio-language-models), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What makes something an audio-language model rather than an ASR system, and what are its three parts?
+A: An LALM produces free-form natural-language answers about speech, sound and music, not just transcripts. It is an audio encoder, a projector of 1-3 linear layers mapping audio features into the LLM's token embedding space, and an LLM decoder.
+Q: Why is stage 1 of LALM training only the projector, and what data does it use?
+A: The encoder and LLM are frozen, so only the projector learns to bridge the two embedding spaces. It trains on ASR or captioning pairs (audio -> transcript) before stage 2 fine-tunes on instruction-following audio tasks.
+Q: Your task is "which of these clips contains X". How much should you trust an LALM, and why?
+A: Very little. On the MMAU-Pro multi-audio subset most models score about 20-26%, close to the 25% random chance on 4-option multiple choice, so LALMs still struggle to compare clips.
+Q: How should you handle a 90-minute meeting where you need speaker-attributed answers?
+A: Speaker attribution in most models breaks past about 10 minutes. Diarize first, then summarize.
+Q: Why report MMAU-Pro results per category instead of one aggregate number?
+A: Aggregate numbers hide where the model fails, and vendor posts highlight best-case categories. Reporting speech, sound, music and multi-audio separately exposes weak spots like multi-audio.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -71,6 +71,19 @@ The real case in the Microsoft docs: an e-commerce agent whose monthly cost quad
 
 Source: [AI Engineering from Scratch, phase 15, 13-cost-governors](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/13-cost-governors), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why is a single monthly cap a poor defense against a runaway agent loop?
+A: It fires only after the wallet is gone. A financial velocity limit such as cutting access when spend exceeds $50 in 10 minutes catches loop-based burn far earlier.
+Q: Match each failure mode to the cap that catches it: runaway loop, slow leak, bad release.
+A: A runaway loop stuck in fast retries is caught by the velocity limit, a slow leak of about 2x expected work per task by the daily cap, and a bad release using 5x tokens by the weekly or monthly cap.
+Q: In the $1,200 -> $4,800 case, what was missing and what general rule follows?
+A: A new order-status tool let the agent poll every session, with no loop detection, no per-tool cap and no week-over-week growth alert. The fix was a per-tool cap plus a daily-growth alert, and the rule is that every new tool surface is a potential loop needing its own cap and alert.
+Q: Why is an auto mode session without max_budget_usd called ungoverned autonomy?
+A: The Auto Mode classifier is orthogonal to cost: it reviews whether actions escalate beyond the request, not how much they spend. Only budget controls like max_budget_usd and max_turns stop the spending.
+Q: Which items in the stack reduce cost per call rather than capping total spend?
+A: Tiered model routing (a small model by default, escalating only when a classifier warrants it), prompt caching (re-sending stable context costs near zero) and context windowing (compaction keeps the active context below a threshold).
+```
+
 ===DEEPER===
 ## Exercises
 

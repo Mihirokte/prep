@@ -24,33 +24,20 @@ Mixed-precision training pushes throughput by 2-3x by computing the forward pass
 The build problem is wiring the two correctly. Clip before unscale and the threshold is on scaled gradients; clip after unscale and the order of operations on the GradScaler matters. The right order is: `scaler.scale(loss).backward()`, then `scaler.unscale_(optimizer)`, then `clip_grad_norm_`, then `scaler.step(optimizer)`, then `scaler.update()`. Any other order produces a silently broken loop.
 
 ## The Concept
-```flow
-dir: TB
-Forward: Forward in autocast | step
-Loss: Loss in FP32 | step
-Scale: scaler.scale loss | step
-Backward: Backward pass FP16 grads | step
-Unscale: scaler.unscale optimizer | step
-NormCheck: Compute global L2 norm | step
-Detect: NaN or Inf? | gate
-Skip: Skip step + log + scaler.update halves | store
-Clip: Clip grads to max_norm | step
-StepOpt: scaler.step optimizer | step
-Update: scaler.update doubles or halves | step
-NextStep: Next step | step
-Forward -> Loss
-Loss -> Scale
-Scale -> Backward
-Backward -> Unscale
-Unscale -> NormCheck
-NormCheck -> Detect
-Detect -> Skip : yes
-Detect -> Clip : no
-Clip -> StepOpt
-StepOpt -> Update
-Update -> NextStep
-Skip -> NextStep
-```
+
+1. **Forward in autocast.**
+2. **Loss in FP32.**
+3. **`scaler.scale` loss.**
+4. **Backward pass**, FP16 grads.
+5. **`scaler.unscale` optimizer.**
+6. **Compute global L2 norm.**
+7. **NaN or Inf?** Yes -> step 8. No -> step 9.
+8. **Skip step + log + `scaler.update` halves.** Then go to step 12.
+9. **Clip grads to `max_norm`.**
+10. **`scaler.step` optimizer.**
+11. **`scaler.update` doubles or halves.**
+12. **Next step.**
+
 ### Global L2 norm
 
 The global L2 norm is the Euclidean norm of the concatenated gradient vector, not the per-parameter norm. PyTorch implements this as `torch.nn.utils.clip_grad_norm_(parameters, max_norm)`. The function returns the pre-clip norm so the lesson can log both the natural and the clipped value, which is necessary for the "we are clipping at every step" diagnosis.

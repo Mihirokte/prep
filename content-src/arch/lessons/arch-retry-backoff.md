@@ -27,13 +27,11 @@ sequenceDiagram
 
 **Two hard rules.** First, retrying a *non-idempotent* operation (e.g. "charge the card") without an idempotency key can double-charge — so make the operation idempotent before you retry it. Second, retries must always be bounded (max attempts) and paired with a timeout; an unbounded retry loop against a dead dependency never gives up.
 
-```steps
-Attempt | Call the dependency with an explicit timeout
-Classify | Retry only transient failures; fail fast on 4xx and permanent errors
-Backoff | Wait an exponentially growing delay: 1s, 2s, 4s, 8s
-Jitter | Add randomness to the delay so clients do not retry in the same instant
-Bound | Stop after max attempts and surface the failure instead of looping forever
-```
+1. **Attempt.** Call the dependency with an explicit timeout.
+2. **Classify.** Retry only transient failures; fail fast on 4xx and permanent errors.
+3. **Backoff.** Wait an exponentially growing delay: 1s, 2s, 4s, 8s.
+4. **Jitter.** Add randomness to the delay so clients do not retry in the same instant.
+5. **Bound.** Stop after max attempts and surface the failure instead of looping forever.
 
 ```check
 Q: A payment service receives transient 503 Service Unavailable errors from an external gateway when submitting credit card charges. How should the client implement retries safely?

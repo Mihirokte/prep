@@ -181,6 +181,19 @@ Refuse AlphaZero on imperfect-info games (route to CFR). Refuse GRPO without a t
 
 Source: [AI Engineering from Scratch, phase 9, 12-rl-for-games](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/12-rl-for-games), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What three pieces make up the loop that AlphaZero, MuZero and GRPO share?
+A: Self-play to generate trajectories, a search or sampling step that improves on the raw policy, and a policy update toward that improved target. In AlphaZero the MCTS visit distribution becomes the policy training target and the game outcome z the value target.
+Q: What requirement does MuZero remove compared with AlphaZero, and how?
+A: AlphaZero needs the game rules. MuZero learns a latent dynamics model that encodes observations, predicts the next latent state and reward, and predicts policy and value, then runs MCTS inside that learned space, so the same algorithm works on Atari.
+Q: Why does GRPO suit reasoning tasks better than PPO?
+A: It drops the value network, which halves memory. The group-mean baseline handles the sparse end-of-trajectory reward, and per-prompt normalization makes advantages comparable across problems of very different difficulty, which a single PPO critic cannot.
+Q: What goes wrong if the GRPO group size G is below 4?
+A: The group-mean baseline's variance goes like 1/G, so with very few samples the advantage signal is noisy. The standard choice is G = 8 to 64.
+Q: R1-Zero learned to reason with GRPO alone. Why did DeepSeek still build the multi-stage R1 pipeline?
+A: R1-Zero's chains of thought were often unreadable and mixed languages. R1 adds a cold-start SFT on clean long-CoT examples, a language-consistency reward, rejection-sampled SFT and a final GRPO round covering reasoning and general alignment.
+```
+
 ===DEEPER===
 ## Exercises
 

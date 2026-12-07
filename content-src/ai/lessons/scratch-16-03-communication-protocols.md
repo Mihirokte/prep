@@ -154,31 +154,20 @@ Key things to notice:
 
 #### Task Lifecycle
 
-Tasks are the core unit of work in A2A. They move through defined states (the diagram drops the `TASK_STATE_` prefix that every state carries on the wire):
-```flow
-dir: LR
-start: Start | actor
-SUBMITTED: SUBMITTED | step
-WORKING: WORKING | step
-INPUT_REQUIRED: INPUT REQUIRED | step
-COMPLETED: COMPLETED | step
-FAILED: FAILED | step
-CANCELED: CANCELED | step
-REJECTED: REJECTED | step
-done: End | actor
-start -> SUBMITTED
-SUBMITTED -> WORKING
-WORKING -> INPUT_REQUIRED : needs more info
-INPUT_REQUIRED -> WORKING : client sends data
-WORKING -> COMPLETED : success
-WORKING -> FAILED : error
-WORKING -> CANCELED : client cancels
-SUBMITTED -> REJECTED : agent declines
-COMPLETED -> done
-FAILED -> done
-CANCELED -> done
-REJECTED -> done
-```
+Tasks are the core unit of work in A2A. They move through defined states (the table drops the `TASK_STATE_` prefix that every state carries on the wire):
+
+| From | To | When |
+|---|---|---|
+| Start | SUBMITTED | - |
+| SUBMITTED | WORKING | - |
+| WORKING | INPUT REQUIRED | needs more info |
+| INPUT REQUIRED | WORKING | client sends data |
+| WORKING | COMPLETED | success |
+| WORKING | FAILED | error |
+| WORKING | CANCELED | client cancels |
+| SUBMITTED | REJECTED | agent declines |
+| COMPLETED, FAILED, CANCELED, REJECTED | End | - |
+
 All 8 states (the spec also defines `UNSPECIFIED` as a sentinel, omitted here):
 
 | State | Terminal? | Meaning |
@@ -286,18 +275,14 @@ sequenceDiagram
 #### Agent Discovery in ACP
 
 ACP defines four discovery methods:
-```flow
-dir: LR
-A: Agent Discovery | step
-B: Runtime GET /agents | step
-C: Open .well-known/agent.yml | step
-D: Registry Centralized catalog | store
-E: Embedded Container labels | model
-A -> B
-A -> C
-A -> D
-A -> E
-```
+
+| Agent discovery method | Detail |
+|---|---|
+| Runtime | GET /agents |
+| Open | .well-known/agent.yml |
+| Registry | Centralized catalog |
+| Embedded | Container labels |
+
 The **AgentManifest** is simpler than A2A's Agent Card:
 ```json
 {
@@ -329,29 +314,19 @@ ACP uses "Runs" instead of "Tasks". A Run is an agent execution with three modes
 | `sync` | Blocking. Response contains the complete result. |
 | `async` | Returns 202 immediately. Poll `GET /runs/{id}` for status. |
 | `stream` | SSE stream. Events fire as the agent works. |
-```flow
-dir: LR
-start: Start | actor
-created: created | step
-in_progress: in progress | step
-completed: completed | step
-failed: failed | step
-awaiting: awaiting | step
-cancelling: cancelling | step
-cancelled: cancelled | step
-done: End | actor
-start -> created
-created -> in_progress
-in_progress -> completed : success
-in_progress -> failed : error
-in_progress -> awaiting : needs input
-awaiting -> in_progress : client resumes
-in_progress -> cancelling : cancel request
-cancelling -> cancelled
-completed -> done
-failed -> done
-cancelled -> done
-```
+
+| From state | To state | Trigger |
+|---|---|---|
+| Start | created | - |
+| created | in progress | - |
+| in progress | completed | success |
+| in progress | failed | error |
+| in progress | awaiting | needs input |
+| awaiting | in progress | client resumes |
+| in progress | cancelling | cancel request |
+| cancelling | cancelled | - |
+| completed, failed, cancelled | End | - |
+
 #### TrajectoryMetadata (The Audit Trail)
 
 This is ACP's key differentiator. Every message part can include metadata showing exactly what the agent did:
@@ -394,14 +369,11 @@ ACP also supports **CitationMetadata** for source attribution:
 ANP is the **decentralized identity protocol**. It builds trust using W3C Decentralized Identifiers (DIDs) and end-to-end encryption. Unlike A2A where you discover agents through known endpoints, ANP lets agents prove their identity cryptographically.
 
 ANP has three layers:
-```flow
-dir: TB
-Layer3: Layer3 | step
-Layer2: Layer2 | step
-Layer1: Layer1 | step
-Layer3 -> Layer2
-Layer2 -> Layer1
-```
+
+1. **Layer3.** Sits on Layer2.
+2. **Layer2.** Sits on Layer1.
+3. **Layer1.**
+
 #### DID Documents (Real Structure)
 
 ANP uses a custom DID method called `did:wba` (Web-Based Agent). The DID `did:wba:example.com:user:alice` resolves to `https://example.com/user/alice/did.json`:
@@ -524,20 +496,15 @@ This means two agents that have never seen each other before can figure out how 
 ### How They Work Together
 
 These protocols are not mutually exclusive. A realistic enterprise system uses multiple:
-```flow
-dir: TB
-RA: Research Agent | step
-CA: Coding Agent | step
-SS: Search Server | tool
-GS: GitHub Server | tool
-EA: External Agent | step
-PA: Partner Agent | step
-RA -> CA : A2A
-RA -> SS : MCP
-CA -> GS : MCP
-RA -> EA : ANP + A2A
-CA -> PA : ANP + A2A
-```
+
+| From | To | Protocol |
+|---|---|---|
+| Research Agent | Coding Agent | A2A |
+| Research Agent | Search Server | MCP |
+| Coding Agent | GitHub Server | MCP |
+| Research Agent | External Agent | ANP + A2A |
+| Coding Agent | Partner Agent | ANP + A2A |
+
 - **MCP** connects each agent to its tools
 - **A2A** handles collaboration between agents (internal and external)
 - **ACP** wraps responses in trajectory metadata for auditability
@@ -1064,23 +1031,15 @@ This mirrors the real ANP identity model: agents have DID documents with separat
 ### Step 6: Protocol Gateway
 
 Connect all four protocols into a unified system:
-```flow
-dir: LR
-REQ: Incoming Request | step
-ANP_V: ANP: Verify DID | gate
-A2A_D: A2A: Discover Agent | gate
-REJECT: Reject | step
-ACP_A: ACP: Audit Run | step
-A2A_T: A2A: Create Task | step
-RESULT: Task + Audit Entry | step
-REQ -> ANP_V
-ANP_V -> A2A_D : Valid
-ANP_V -> REJECT : Invalid
-A2A_D -> ACP_A : Found
-A2A_D -> REJECT : Not Found
-ACP_A -> A2A_T
-A2A_T -> RESULT
-```
+
+1. **Incoming Request.** Goes to ANP: Verify DID.
+2. **ANP: Verify DID.** If valid, go to step 3. If invalid, go to step 4.
+3. **A2A: Discover Agent.** If found, go to step 5. If not found, go to step 4.
+4. **Reject.**
+5. **ACP: Audit Run.**
+6. **A2A: Create Task.**
+7. **Task + Audit Entry.**
+
 
 ```typescript
 class ProtocolGateway {
@@ -1400,30 +1359,13 @@ Protocols solve the happy path. Here's what breaks in production:
 **MCP** is already covered in the Tools & Protocols chapter. If you want agents to use tools, MCP is the standard.
 
 ### Picking the Right Protocol
-```flow
-dir: TB
-START: Do agents need to use tools? | gate
-MCP_R: Use MCP | tool
-TALK: Do agents need to talk to each other? | gate
-NONE: You don't need a protocol | step
-AUDIT: Need audit trails for compliance? | gate
-ACP_R: A2A + ACP trajectory patterns | step
-ORG: All agents within your org? | gate
-A2A_R: A2A Agent Cards + Tasks | step
-INFRA: Shared infrastructure? | gate
-BROKER: A2A + message broker | step
-ANP_R: ANP + A2A DID verification | step
-START -> MCP_R : Yes
-START -> TALK : No
-TALK -> NONE : No
-TALK -> AUDIT : Yes
-AUDIT -> ACP_R : Yes
-AUDIT -> ORG : No
-ORG -> A2A_R : Yes
-ORG -> INFRA : No
-INFRA -> BROKER : Yes
-INFRA -> ANP_R : No
-```
+
+1. **Do agents need to use tools?** Yes -> Use MCP. No -> step 2.
+2. **Do agents need to talk to each other?** No -> You don't need a protocol. Yes -> step 3.
+3. **Need audit trails for compliance?** Yes -> A2A + ACP trajectory patterns. No -> step 4.
+4. **All agents within your org?** Yes -> A2A Agent Cards + Tasks. No -> step 5.
+5. **Shared infrastructure?** Yes -> A2A + message broker. No -> ANP + A2A DID verification.
+
 
 ## Ship It
 

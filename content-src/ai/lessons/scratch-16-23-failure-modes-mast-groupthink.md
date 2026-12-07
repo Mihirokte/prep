@@ -170,6 +170,19 @@ Failure-mode discipline in production:
 
 Source: [AI Engineering from Scratch, phase 16, 23-failure-modes-mast-groupthink](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/23-failure-modes-mast-groupthink), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why are verification gaps the most expensive MAST category per failure even though they are only 21.30% by count?
+A: They produce silent correctness failures: plausible but wrong outputs that exception logs and alerts cannot detect. Catching them takes sample-based human review, golden-dataset regression tests and cross-agent checking.
+Q: Two agents both think they are the reviewer. Which MAST category is this, and how do you prevent it?
+A: It is a specification problem, the largest category at 41.77%. Write explicit role contracts that say what each agent does and does not do, define acceptance tests per task, and run a pre-flight spec check before dispatch.
+Q: How does a 10% payment failure rate take down the inventory service, and what stops it?
+A: Naive retries turn each payment failure into new inventory checks, inventory load doubles, it starts timing out, every order retries again, and load hits 10x until the cluster falls over. Circuit breakers that short-circuit with cached or default results once the error rate passes a threshold, plus capped retry budgets per request, stop the cascade.
+Q: Why instrument slow-failure proxies, and what are some examples?
+A: Memory poisoning, monoculture drift and role ambiguity show up as gradual decay, not crashes, so they are expensive to catch late. Agreement rate, retry rate, output-length distribution and edit distance between consecutive agent versions can show drift before it becomes a visible error.
+Q: What does each agent in the STRATUS trio do?
+A: The detection agent watches for symptoms like high disagreement, retry spikes or accuracy drift. The diagnosis agent infers a likely root cause from the MAST taxonomy, and the validation agent checks that symptoms clear after a mitigation, which STRATUS reports gives 1.5x mitigation success.
+```
+
 ===DEEPER===
 ## Exercises
 

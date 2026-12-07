@@ -148,6 +148,19 @@ Save as `outputs/skill-codec-picker.md`. Pick a codec for a given generative or 
 
 Source: [AI Engineering from Scratch, phase 6, 13-neural-audio-codecs](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/13-neural-audio-codecs), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does generating speech from a pure reconstruction codec give blurry results, and what does the semantic-acoustic split fix?
+A: With reconstruction-first codecs the LM has to learn language structure and acoustic structure in the same codebooks, which does not scale. Semantic-first codecs like Mimi make codebook 0 encode content (distilled from WavLM) and leave codebooks 1-7 for timbre, speaker and noise.
+Q: Why does RVQ use a cascade of small codebooks instead of one big one?
+A: One codebook would need millions of codes for good quality. RVQ quantizes the encoder output, then each next codebook quantizes the residual, so 8 codebooks of 1024 codes reach an effective vocabulary of 1024^8 and the decoder sums the chosen codes per frame.
+Q: Why does Mimi's 12.5 Hz frame rate matter for an LM, and what happens if you go to 50 Hz?
+A: Lower frame rate means a shorter sequence and a faster LM: 10 s at 12.5 Hz x 8 codebooks is only 1000 tokens. Moving to a higher rate lengthens the sequence, and training at 12.5 Hz then fine-tuning on 50 Hz EnCodec fails silently.
+Q: You can only corrupt one Mimi codebook. Which one hurts intelligibility, and why?
+A: Codebook 0, because it carries the content; losing it destroys intelligibility. Losing codebook 7 is barely noticeable since it is acoustic fine detail.
+Q: Opus beats neural codecs per bit. When should you still use a neural codec?
+A: When you are building a generative model, since neural codecs produce discrete tokens an LM can predict and Opus does not. For a plain compression pipeline, use Opus.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -23,46 +23,21 @@ A flat worklist runs jobs in submission order. That is fine when each job is ind
 The interesting design choice is the scoring rule. A greedy scorer always picks the current leader and never explores. A uniform scorer never exploits. UCB (upper confidence bound) is the middle path: exploit the leader while reserving capacity for branches that have been tried less.
 
 ## The system shape
-```flow
-dir: LR
-Queue: Hypothesis queue | store
-Sched: Scheduler | step
-Slot1: Slot 1 | step
-Slot2: Slot 2 | step
-Slot3: Slot 3 | step
-Bus: Result bus | step
-Score: UCB scorer | step
-Paper: Paper write fan-out | step
-Queue -> Sched
-Sched -> Slot1
-Sched -> Slot2
-Sched -> Slot3
-Slot1 -> Bus
-Slot2 -> Bus
-Slot3 -> Bus
-Bus -> Score
-Score -> Queue
-Bus -> Paper
-```
+
+1. **Hypothesis queue.** Feeds the scheduler.
+2. **Scheduler.** Dispatches to Slot 1, Slot 2 and Slot 3.
+3. **Slot 1, Slot 2, Slot 3.** Each sends its result to the result bus.
+4. **Result bus.** Feeds the UCB scorer and the paper write fan-out.
+5. **UCB scorer.** Feeds back into the hypothesis queue.
+6. **Paper write fan-out.**
+
 The queue holds hypotheses. The scheduler picks the highest-UCB hypothesis when a slot frees. Each slot runs an experiment asynchronously. Finished experiments fan their result onto the bus. The bus updates UCB statistics on the originating branch and fans out to the paper-write stage when a branch's yield crosses a threshold.
 
 ## The Hypothesis shape
-```flow
-dir: TB
-Hyp: Hypothesis | step
-Id: id | step
-Branch: branch id | step
-Payload: payload dict | step
-Stats: runs and reward sum | step
-Runs: runs int | step
-Sum: reward sum float | step
-Hyp -> Id
-Hyp -> Branch
-Hyp -> Payload
-Hyp -> Stats
-Stats -> Runs
-Stats -> Sum
-```
+
+1. **Hypothesis.** Holds an id, a branch id, a payload dict, and runs and reward sum.
+2. **runs and reward sum.** Holds runs (int) and reward sum (float).
+
 `branch` is the key for UCB statistics. Multiple hypotheses may share a branch (the branch is the research direction; the hypothesis is one trial within it). `runs` is the count of completed experiments for that branch, `reward_sum` is the cumulative reward. UCB reads both.
 
 ## UCB scoring

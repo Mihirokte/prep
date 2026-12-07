@@ -140,27 +140,17 @@ The Laplacian has remarkable properties:
 3. **The smallest non-zero eigenvalue (Fiedler value) measures connectivity.** A large Fiedler value means the graph is well-connected. A small Fiedler value means the graph has a weak point -- a bottleneck.
 
 4. **The eigenvector of the Fiedler value (Fiedler vector) reveals the best split.** Nodes with positive values go in one group, nodes with negative values go in the other. This is spectral clustering.
-```flow
-dir: TB
-G: Graph G | step
-A: Adjacency Matrix A | step
-D: Degree Matrix D | step
-L: Laplacian L = D - A | step
-E: Eigenvalues of L | step
-V: Eigenvectors of L | step
-C: Connected components (zeros) | step
-F: Connectivity (Fiedler value) | step
-S: Spectral clustering | step
-G -> A
-G -> D
-A -> L
-D -> L
-L -> E
-L -> V
-E -> C
-E -> F
-V -> S
-```
+
+1. **Graph G.** Gives the adjacency matrix A and the degree matrix D.
+2. **Adjacency Matrix A.** Feeds the Laplacian.
+3. **Degree Matrix D.** Feeds the Laplacian.
+4. **Laplacian L = D - A.** Gives the eigenvalues and the eigenvectors of L.
+5. **Eigenvalues of L.** Give the connected components and the connectivity.
+6. **Eigenvectors of L.** Give spectral clustering.
+7. **Connected components (zeros).** Read from the eigenvalues of L.
+8. **Connectivity (Fiedler value).** Read from the eigenvalues of L.
+9. **Spectral clustering.** Built from the eigenvectors of L.
+
 ### Spectral Properties
 
 The eigenvalues of the adjacency matrix and Laplacian reveal structural properties without any traversal.
@@ -192,22 +182,13 @@ H^{(k+1)} = \sigma\left(A_{\text{norm}} H^{(k)} W\right)
 where $A_{\text{norm}}$ is the normalized adjacency matrix (each row sums to 1).
 
 One round of message passing lets each node "see" its immediate neighbors. Two rounds let it see neighbors of neighbors. $K$ rounds give each node information from its $K$-hop neighborhood.
-```flow
-dir: LR
-A0: Node A: [1,0 | step
-B0: Node B: [0,1 | step
-C0: Node C: [1,1 | step
-A1: Node A: avg(B,C) = [0.5, 1.0 | step
-B1: Node B: avg(A,C) = [1.0, 0.5 | step
-C1: Node C: avg(A,B) = [0.5, 0.5 | step
-A0 -> A1
-B0 -> A1
-C0 -> A1
-A0 -> B1
-C0 -> B1
-A0 -> C1
-B0 -> C1
-```
+
+| Node | Before | After one round | Inputs |
+|---|---|---|---|
+| A | [1,0] | avg(B,C) = [0.5, 1.0] | A, B, C |
+| B | [0,1] | avg(A,C) = [1.0, 0.5] | A, C |
+| C | [1,1] | avg(A,B) = [0.5, 0.5] | A, B |
+
 ### Concepts and ML Applications
 
 | Concept | ML Application |

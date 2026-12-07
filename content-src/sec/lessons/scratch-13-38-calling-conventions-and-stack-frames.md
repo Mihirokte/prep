@@ -95,8 +95,8 @@ Variadic callees home their registers. "For vararg or unprototyped functions, an
 ```check
 Q: In a program compiled for Microsoft x64, an optimized leaf function takes eight 64-bit integer arguments and executes without modifying the stack pointer. On entry to the function, where does the caller place the fifth argument?
 - At 8(%rsp), directly above the return address pushed onto the stack.
-* At 40(%rsp), immediately above the return address and the 32-byte shadow store allocated by the caller.
-- In register R10, because Microsoft x64 uses up to eight general-purpose registers before spilling to stack.
+* At 40(%rsp), above the return address and the caller's 32-byte shadow store.
+- In register R10, because Microsoft x64 passes up to eight integer arguments in registers.
 - At 16(%rsp), because the shadow store only covers non-integer parameter registers.
 Why: Under the Microsoft x64 calling convention, the first four arguments go into RCX, RDX, R8, and R9, and the caller always reserves a 32-byte shadow store (home addresses) on the stack for them above the 8-byte return address. Therefore, the fifth argument (the first stack argument) is located at offset 40 (0x28) relative to RSP. Believing it is at offset 8 confuses Microsoft x64 with System V AMD64, which does not reserve shadow space.
 ```

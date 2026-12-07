@@ -8,11 +8,9 @@ The most common senior mistake is reaching for fine-tuning first. The decision o
 
 ## The decision order
 
-```steps
-Prompt | Exhaust prompting with structured outputs and few-shot examples first
-Retrieve | Add RAG when the model needs facts it does not have
-Fine-tune | Only when prompting plus retrieval provably cannot hit the bar
-```
+1. **Prompt.** Exhaust prompting with structured outputs and few-shot examples first
+2. **Retrieve.** Add RAG when the model needs facts it does not have
+3. **Fine-tune.** Only when prompting plus retrieval provably cannot hit the bar
 
 The order is not arbitrary. Prompting is instant to iterate and costs nothing to change. Retrieval handles private, large, or changing facts without touching the model. Fine-tuning is the slowest to iterate, creates an artifact you must host and re-train, and is the only step that cannot add fresh knowledge. So you climb the ladder only when the cheaper rung demonstrably fails.
 
@@ -37,19 +35,10 @@ Two forces push it down the list. First, operational cost: a fine-tuned model is
 
 A team wants to classify 500k support tickets per month into 40 fixed categories, with tight latency and cost limits.
 
-```flow
-dir: TB
-start: 500k tickets month | actor
-prompt: Prompt plus few-shot | model
-evalg: Hits accuracy bar | gate
-ship: Ship prompted | step
-ft: Fine-tune small model | model
-start -> prompt : classify
-prompt -> evalg : measure
-evalg -> ship : yes
-evalg -> ft : no
-ft -> ship : cheaper per call
-```
+1. **500k tickets a month.** Classify them with a prompt plus few-shot examples.
+2. **Prompt plus few-shot.** Measure it against the accuracy bar.
+3. **Hits accuracy bar?** Yes -> ship prompted. No -> fine-tune a small model.
+4. **Fine-tune small model.** Ship it, because it is cheaper per call.
 
 The memo must first prove prompting-only cannot hit the accuracy bar. If it can, ship it, no fine-tuning. If it cannot, fine-tuning a small model is attractive here precisely because the task is narrow, the taxonomy is fixed, and the volume makes a cheaper per-call model pay back the training and hosting cost. This is the shape of case where fine-tuning wins: high volume, fixed taxonomy, latency and cost pressure, and a proven prompting ceiling.
 

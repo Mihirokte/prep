@@ -10,14 +10,12 @@ Production debugging is a search over hypotheses, not a tour of dashboards. The 
 
 First decide whether customers need mitigation now. Roll back, disable a feature, shed optional work, add safe capacity, or route around a failing dependency when impact is material. Preserve evidence, but do not keep users broken to obtain a perfect diagnosis.
 
-```steps
-Confirm | Verify the alert and customer-visible symptom
-Scope | Split by version region endpoint tenant and dependency
-Mitigate | Reduce impact with the safest reversible action
-Compare | Contrast healthy and failing requests or hosts
-Test | Change one suspected cause or reproduce it safely
-Verify | Require recovery in both technical and business signals
-```
+1. **Confirm.** Verify the alert and customer-visible symptom.
+2. **Scope.** Split by version region endpoint tenant and dependency.
+3. **Mitigate.** Reduce impact with the safest reversible action.
+4. **Compare.** Contrast healthy and failing requests or hosts.
+5. **Test.** Change one suspected cause or reproduce it safely.
+6. **Verify.** Require recovery in both technical and business signals.
 
 ```check
 Q: Following a canary release of a new checkout feature, user checkout errors spike immediately in the canary region while the baseline region remains healthy. What is the recommended first action for the on-call engineer to take?
@@ -34,20 +32,12 @@ Compare what is slow with what is not. If only the new version fails, inspect co
 
 Start at the user-facing SLI, then follow a trace to the span where time or errors appear. At that component, inspect its saturation signal: CPU throttling, memory pressure, garbage-collection pause, connection-pool wait, lock wait, queue age, disk latency, or downstream timeout.
 
-```flow
-dir: LR
-sli: Customer SLI | gate
-trace: Slow trace | step
-span: First wide span | step
-resource: Resource signal | step
-change: Recent change | step
-test: Reversible test | gate
-sli -> trace
-trace -> span
-span -> resource
-resource -> change
-change -> test
-```
+1. Customer SLI
+2. Slow trace
+3. First wide span
+4. Resource signal
+5. Recent change
+6. Reversible test
 
 ## Avoid common traps
 

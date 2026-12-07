@@ -189,10 +189,10 @@ The figure has a button that turns folding off. With it off, the `-O2` build sho
 
 ```check
 Q: In an optimized loop scanning through an array, an x86-64 function loads 4-byte values at base offsets 4, 36, 68, 100, 132, 164, 196, and 228, and adds 256 to the base pointer at the end of each iteration. What should a type-recovery pass infer from these memory accesses?
-- The struct contains 8 distinct 4-byte fields spanning an overall struct size of at least 256 bytes.
-- The loop unrolling factor must be discarded as compiler noise, so only an 8-byte field at offset 228 is retained.
-* The loop represents an 8-times unrolled loop accessing a single 4-byte field at offset 4 of an array of structs with a stride of 32 bytes.
-- The accesses prove an array of scalar 32-bit integers whose starting base address shifts by 32 bytes on each pass.
+- Eight distinct 4-byte struct fields spanning an overall struct size of at least 256 bytes.
+- Discard the unrolling as compiler noise and keep only an 8-byte field at offset 228.
+* An 8x unrolled loop reading one 4-byte field at offset 4 of 32-byte structs.
+- An array of scalar 32-bit integers whose base address shifts by 32 bytes each pass.
 Why: The step of 256 equals 8 times the constant delta of 32 between consecutive offsets, matching exactly 8 distinct accesses; hence, unroll-folding consolidates them into a single 4-byte field at offset 4 with a struct element stride of 32 bytes. The common failure mode is taking all 8 displacements literally and incorrectly reporting eight separate struct fields spanning over 232 bytes.
 ```
 

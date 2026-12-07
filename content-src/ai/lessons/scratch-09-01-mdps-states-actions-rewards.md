@@ -156,6 +156,19 @@ Refuse to ship any MDP where the state is non-Markovian without explicit mention
 
 Source: [AI Engineering from Scratch, phase 9, 01-mdps-states-actions-rewards](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/01-mdps-states-actions-rewards), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Your agent needs the last three observations to decide well. What does that tell you, and how do you fix it?
+A: The state is non-Markovian: the current observation is not enough to predict the future, which is a failure of the state representation, not the method. Stack frames (DQN on Atari stacks 4) or use a recurrent state over observations.
+Q: What effective horizon do gamma = 0.9 and gamma = 0.99 buy, and what breaks if gamma is too high or too low?
+A: Effective horizon is about 1 / (1 - gamma), so 10 steps and 100 steps. Too low makes the agent myopic; too high makes credit assignment noisy because many early steps share responsibility for far-future reward.
+Q: Why is gamma = 1 fine for RLHF but a bug on an infinite-horizon task?
+A: RLHF episodes are short and bounded, so the return stays finite. On an infinite-horizon task gamma = 1 makes every value infinite, so cap it with a finite horizon or gamma < 1.
+Q: What do the Bellman equations decompose value into, and how do DP, Monte Carlo and TD use them?
+A: Expected return splits into this step's reward plus the discounted value of the state you land in. Dynamic programming iterates the equation to convergence, Monte Carlo samples from it, and TD bootstraps it one step.
+Q: Rewards of +100/-100 and +1/-1 give the same optimal policy. Why normalize anyway?
+A: They produce very different gradient magnitudes. Normalizing to roughly [-1, 1] before PPO or DQN avoids gradient blow-ups.
+```
+
 ===DEEPER===
 ## Exercises
 

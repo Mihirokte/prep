@@ -58,37 +58,19 @@ Every layer in a neural network is one link in this chain.
 A computational graph makes the chain rule visual. Every operation becomes a node. Data flows forward through the graph. Gradients flow backward.
 
 **Forward pass (compute values):**
-```flow
-dir: TB
-x1: x1 = 2 | step
-mul: * (multiply) | step
-x2: x2 = 3 | step
-add: + (add) | step
-b: b = 1 | step
-relu: relu | step
-y: output y | step
-x1 -> mul
-x2 -> mul
-mul -> add : a = 6
-b -> add
-add -> relu : c = 7
-relu -> y : y = 7
-```
+
+1. x1 = 2 and x2 = 3 -> * (multiply) -> a = 6
+2. a = 6 and b = 1 -> + (add) -> c = 7
+3. c = 7 -> relu -> output y = 7
+
 **Backward pass (compute gradients):**
-```flow
-dir: TB
-dy: dy/dy = 1 | step
-dc: dy/dc = 1 | step
-da: dy/da = 1 | step
-db: dy/db = 1 | store
-dx1: dy/dx1 = 3 | step
-dx2: dy/dx2 = 2 | step
-dy -> dc : relu'(c)=1 since c>0
-dc -> da : dc/da = 1
-dc -> db : dc/db = 1
-da -> dx1 : da/dx1 = x2 = 3
-da -> dx2 : da/dx2 = x1 = 2
-```
+
+1. dy/dy = 1 -> dy/dc = 1, because relu'(c)=1 since c>0
+2. dy/dc -> dy/da = 1, through dc/da = 1
+3. dy/dc -> dy/db = 1, through dc/db = 1
+4. dy/da -> dy/dx1 = 3, through da/dx1 = x2 = 3
+5. dy/da -> dy/dx2 = 2, through da/dx2 = x1 = 2
+
 The backward pass applies the chain rule at every node, propagating gradients from output to inputs.
 
 ### Forward Mode vs Reverse Mode

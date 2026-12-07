@@ -118,6 +118,19 @@ Flux-specific: Niels' Flux-on-8GB notebook quantizes the base to 4-bit; stacking
 
 Source: [AI Engineering from Scratch, phase 8, 08-controlnet-lora-conditioning](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/08-controlnet-lora-conditioning), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why are ControlNet's connections back to the base U-Net zero-initialized?
+A: The 1x1 zero convolutions make ControlNet start as a no-op, so the output equals the frozen base at step 0. Training then learns a delta gradually with no catastrophic drift.
+Q: How many new parameters does a LoRA add to a d x d layer, and what does that mean at d = 640, r = 16?
+A: It adds 2 * d * r instead of d^2 because the delta is B A with rank r. At d = 640, r = 16 that is about 20k parameters instead of 410k, a 20x reduction.
+Q: How do you decide between ControlNet, LoRA and IP-Adapter for a given need?
+A: ControlNet controls spatial structure such as pose, depth and edges. LoRA teaches style, subject or concept, and IP-Adapter conditions on a reference image when no text can describe the look.
+Q: You stack a Pose and a Depth ControlNet each at weight 1.0 and outputs overshoot. What do you change, and what does it cost at serving time?
+A: Keep the sum of ControlNet weights near 1.0. Each active ControlNet is an extra forward pass per step, so budget about 1.5x step cost per ControlNet.
+Q: Why do multi-tenant image services hot-swap LoRAs instead of merging them into the base?
+A: Merging gives only about 3-5% faster steps but freezes alpha and the base. Keeping rank-r deltas hot in VRAM lets each request pick adapters and weights, and a swap moves only MB-scale weights in under a second.
+```
+
 ===DEEPER===
 ## Exercises
 

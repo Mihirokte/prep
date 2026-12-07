@@ -135,6 +135,19 @@ Pin the mapping in your architecture doc. When a new team member joins, send the
 
 Source: [AI Engineering from Scratch, phase 16, 04-primitive-model](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/04-primitive-model), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does the lesson say all the interesting multi-agent bugs live in shared state?
+A: Agents, handoffs and orchestrators are stateless functions, so shared state is the only stateful part of the system. Memory poisoning, message ordering, versioning and write contention all happen there.
+Q: How do a full message pool and a projected state differ, and when does each fit?
+A: In a full pool every agent sees every message, which is simple to reason about but scales badly. A projected state gives each agent a role-scoped view, which scales but needs upfront schema design.
+Q: What is the trade-off between handoff-driven orchestration (Swarm) and a static graph (LangGraph)?
+A: Swarm trusts the LLM to route by having the current agent call a handoff tool, which is adaptive but can end early, as when the researcher decides it is done and fewer agents run. LangGraph pins routing in declarative edges, which is deterministic and easier to audit.
+Q: Frameworks hide or centralize shared state. What does each choice cost?
+A: Hiding it, as Swarm does, pushes the coordination problem to the caller. Centralizing it, as the LangGraph checkpoint or AutoGen pool do, makes it inspectable but shifts coordination cost onto the shared-state implementation.
+Q: You cannot write the four-primitive mapping for a new framework. What does that tell you?
+A: Either the docs are incomplete or the framework is inventing a fifth primitive, which is rare. Check for a shared-state flavor you have not seen before.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -11,20 +11,10 @@ Common shapes, increasing in cost and complexity:
 - **Active-passive** — one region serves all traffic; a second stands by with replicated data, ready to take over on failover. Simpler; the standby's capacity is mostly idle.
 - **Active-active** — multiple regions serve live traffic simultaneously. Best latency and utilization, but now writes can happen in two places at once, forcing you to confront conflict resolution and cross-region replication lag head-on.
 
-```flow
-dir: LR
-users: Users | actor
-r1: Region 1 | store
-r2: Region 2 | store
-passive: Standby, idle | store
-conflict: Conflict resolution | gate
-users -> r1 : active-passive
-r1 --> passive : replicate data
-passive --> r1 : failover
-users -> r2 : active-active
-r1 --> conflict : concurrent writes
-r2 --> conflict : concurrent writes
-```
+| Shape | Where users go | Data between regions |
+|---|---|---|
+| Active-passive | Region 1 | Region 1 replicates data to an idle standby, which takes over on failover |
+| Active-active | Region 1 and Region 2 | Concurrent writes in both regions go to conflict resolution |
 
 The physics you can't escape: the speed of light makes a synchronous, strongly-consistent write across continents slow (a round trip of ~100 ms+). So multi-region systems usually accept **eventual consistency** for most data and reserve synchronous cross-region coordination for the few things that truly need it. Data residency and regulatory rules (where user data is legally allowed to live) often drive the design as much as performance does.
 

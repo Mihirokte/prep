@@ -36,30 +36,18 @@ ExperimentSpec
 The script lives on disk; the runner writes the config to a temp file path that the script reads. The script is expected to print a single json line on stdout whose keys are a superset of `metric_keys`. Anything else on stdout is captured but ignored by the metrics parser.
 
 ## Architecture
-```flow
-dir: TB
-A: ExperimentSpec | step
-B: serialise config to temp file | step
-C: spawn subprocess | step
-D: stdout / stderr pipes | step
-E: wall clock timer | step
-F: memory poller | store
-K: kill process | step
-P: parse final json line | step
-R: result with terminal=timeout or oom | step
-O: ExperimentResult | step
-A -> B
-B -> C
-C -> D
-C -> E
-C -> F
-E -> K : exceeded
-F -> K : exceeded
-D -> P
-K -> R
-P -> R
-R -> O
-```
+
+1. **ExperimentSpec.**
+2. **Serialise config to temp file.**
+3. **Spawn subprocess.** Starts steps 4, 5 and 6.
+4. **stdout / stderr pipes.** Go to step 8.
+5. **Wall clock timer.** If exceeded -> step 7.
+6. **Memory poller.** If exceeded -> step 7.
+7. **Kill process.** Go to step 9.
+8. **Parse final json line.** Go to step 9.
+9. **Result** (with terminal=timeout or oom).
+10. **ExperimentResult.**
+
 The runner is one class with one main method. The poller is a small thread that wakes once every poll interval and reads the subprocess `psutil` equivalent from the proc filesystem when available, falling back to no op when the platform does not expose it.
 
 ## Why a soft memory cap

@@ -81,23 +81,15 @@ Why random beats grid (Bergstra & Bengio, 2012):
 ### Bayesian Optimization
 
 Random search ignores results. It does not learn that high learning rates cause divergence or that depth 3 consistently outperforms depth 10. Bayesian optimization uses past evaluations to decide where to search next.
-```flow
-dir: TB
-A: Define search space | tool
-B: Evaluate initial random points | step
-C: Fit surrogate model to results | model
-D: Use acquisition function to pick next... | step
-E: Evaluate the model at that point | model
-F: Budget exhausted? | gate
-G: Return best hyperparameters found | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-F -> C : No
-F -> G : Yes
-```
+
+1. **Define search space.**
+2. **Evaluate initial random points.**
+3. **Fit surrogate model to results.**
+4. **Use acquisition function to pick the next point.**
+5. **Evaluate the model at that point.**
+6. **Budget exhausted?** No -> back to step 3. Yes -> step 7.
+7. **Return best hyperparameters found.**
+
 The two key components:
 
 **Surrogate model:** A cheap-to-evaluate model (usually a Gaussian process) that approximates the expensive objective function. It gives both a prediction and an uncertainty estimate at any point in the search space.
@@ -155,20 +147,14 @@ Not all hyperparameters matter equally. Research on random forests (Probst et al
 Tune the important ones first, leave the rest at defaults.
 
 ### Practical Strategy
-```flow
-dir: TB
-A: Start with defaults | step
-B: Coarse random search: 20-50 trials | tool
-C: Identify important hyperparameters | step
-D: Fine random or Bayesian search: 50-10... | tool
-E: Final model with best hyperparameters | model
-F: Retrain on full training data | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-```
+
+1. **Start with defaults.**
+2. **Coarse random search:** 20-50 trials.
+3. **Identify important hyperparameters.**
+4. **Fine random or Bayesian search:** 50-100 trials.
+5. **Final model with best hyperparameters.**
+6. **Retrain on full training data.**
+
 The concrete workflow:
 
 1. **Start with library defaults.** They are chosen by experienced practitioners and are often 80% of the way there.
@@ -183,32 +169,14 @@ Tuning hyperparameters on a single validation split is risky. The best hyperpara
 
 - **Outer loop** (evaluation): splits data into train+val and test. Reports unbiased performance.
 - **Inner loop** (tuning): splits train+val into train and val. Finds best hyperparameters.
-```flow
-dir: TB
-D: Full Dataset | step
-O1: Outer Fold 1: Test | step
-O2: Outer Fold 2: Test | step
-O3: Outer Fold 3: Test | step
-O4: Outer Fold 4: Test | step
-O5: Outer Fold 5: Test | step
-I1: Inner 5-fold CV on remaining data | step
-T1: Best hyperparams for fold 1 | step
-E1: Evaluate on outer test fold 1 | step
-I2: Inner 5-fold CV on remaining data | step
-T2: Best hyperparams for fold 2 | step
-E2: Evaluate on outer test fold 2 | step
-D -> O1
-D -> O2
-D -> O3
-D -> O4
-D -> O5
-O1 -> I1
-I1 -> T1
-T1 -> E1
-O2 -> I2
-I2 -> T2
-T2 -> E2
-```
+
+1. **Full Dataset.** Split into Outer Fold 1 to Outer Fold 5.
+2. **Outer Fold 1: Test.** Inner 5-fold CV on remaining data -> best hyperparams for fold 1 -> evaluate on outer test fold 1.
+3. **Outer Fold 2: Test.** Inner 5-fold CV on remaining data -> best hyperparams for fold 2 -> evaluate on outer test fold 2.
+4. **Outer Fold 3: Test.**
+5. **Outer Fold 4: Test.**
+6. **Outer Fold 5: Test.**
+
 Each outer fold finds its own best hyperparameters independently. The outer scores are an unbiased estimate of generalization performance.
 
 With sklearn:

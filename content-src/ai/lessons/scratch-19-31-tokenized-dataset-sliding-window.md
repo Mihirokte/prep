@@ -24,32 +24,17 @@ This lesson builds the pipeline. The tokenizer from the previous lesson turns te
 ## The shape contract
 
 A causal LM consumes ids of shape `(B, T)` where `B` is the batch size and `T` is the context length. The target at position `t` is the input at position `t+1`. That means every training example covers `T+1` raw ids. The window stride controls how much overlap exists between consecutive examples.
-```flow
-dir: LR
-A: raw corpus text | step
-B: tokenizer.encode | step
-C: flat list of ids | step
-D: sliding window slicer | step
-E: id_window_0 | store
-F: id_window_1 | store
-G: id_window_n | store
-H: PyTorch Dataset | step
-I: DataLoader with seeded shuffle | step
-J: batches of B x T+1 ids | step
-K: split into input and target | step
-A -> B
-B -> C
-C -> D
-D -> E
-D -> F
-D -> G
-E -> H
-F -> H
-G -> H
-H -> I
-I -> J
-J -> K
-```
+
+1. **raw corpus text.** Goes to `tokenizer.encode`.
+2. **tokenizer.encode.** Produces a flat list of ids.
+3. **flat list of ids.** Goes to the sliding window slicer.
+4. **sliding window slicer.** Cuts `id_window_0`, `id_window_1` ... `id_window_n`.
+5. **id_window_0 ... id_window_n.** All go into the PyTorch Dataset.
+6. **PyTorch Dataset.** Goes to the DataLoader with seeded shuffle.
+7. **DataLoader with seeded shuffle.** Produces batches of B x T+1 ids.
+8. **batches of B x T+1 ids.** Split into input and target.
+9. **split into input and target.**
+
 The slicer never overlaps with the boundary of the corpus. If the last window does not have enough ids to fill `T+1` positions, the slicer drops it. Padding the tail with `<|pad|>` is also a valid choice but it complicates the loss mask. For this lesson we drop.
 
 ## Why a sliding window

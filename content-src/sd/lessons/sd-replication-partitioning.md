@@ -24,25 +24,15 @@ sequenceDiagram
 
 The make-or-break decision is the **partition key**. A good key spreads load evenly and keeps related data together. A bad key creates a **hot partition** — e.g. sharding by `country` when 60% of traffic is one country. When asked "what's your partition key," never answer "id" reflexively; answer with the access pattern that key serves.
 
-```flow
-dir: LR
-w: Request (key) | actor
-router: Hash(key) % N | gate
-p1: Shard 1 | store
-p2: Shard 2 | store
-p3: Shard 3 (hot) | store
-w -> router : key
-router -> p1
-router -> p2
-router -> p3 : skewed key
-```
+1. **Request (key)** sends its key to the router, **Hash(key) % N**.
+2. **Router** spreads keys across **Shard 1**, **Shard 2** and **Shard 3 (hot)**. A skewed key lands on Shard 3.
 
 ```check
 Q: An analytics application running on a single database server is running out of disk space and cannot keep up with high write throughput. Which architecture change directly addresses both limitations?
-- Add asynchronous replicas to distribute writes across replica nodes.
+- Add asynchronous replicas so writes are distributed across the replica nodes.
 * Partition the database across nodes so different data is split across machines.
 - Add read replicas to reduce storage requirements on the primary node.
-- Shard the database by country to guarantee an even distribution of storage and write load.
+- Shard the database by country to guarantee even storage and write load.
 Why: Partitioning splits different data across nodes, providing storage beyond one machine and enabling write scaling. A common mistake is adding read replicas, but replication only creates copies of the existing data to aid availability and read scaling rather than write throughput or storage capacity. Sharding by country is also risky because uneven traffic distribution across regions can create hot partitions.
 ```
 

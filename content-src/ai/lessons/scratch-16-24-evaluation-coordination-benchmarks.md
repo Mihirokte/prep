@@ -119,6 +119,19 @@ Production evaluation discipline:
 
 Source: [AI Engineering from Scratch, phase 16, 24-evaluation-coordination-benchmarks](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/24-evaluation-coordination-benchmarks), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why is "we beat SWE-bench Verified" no longer evidence of capability?
+A: Verified became partially contaminated in training corpora by mid-2025, inflating scores. SWE-bench Pro was built to be uncontaminated, and frontier models score about 23% on it versus 70%+ on Verified, so the gap is the contamination signal.
+Q: What does MedAgentBoard suggest about many proposed multi-agent systems?
+A: Multi-agent did not dominate single-LLM on most medical categories. Decomposition helped when subtasks were clearly separable, like diagnosis plus treatment, and hurt when coordination overhead exceeded the specialization gain, like report generation, so many systems may be over-engineered.
+Q: Why include a random baseline in every coordination comparison?
+A: COMMA found frontier models including GPT-4o struggle to beat random on multimodal asymmetric-information coordination. If you cannot beat random by a large margin, the task may be ill-posed or the coordination is not real.
+Q: A paper claims a multi-agent win from a single run against an untuned version of its own system. What is wrong with that claim?
+A: It fails two checklist items: frontier models are high-variance, so you need N trials with a p-value or confidence interval, and the baseline should be a single-LLM baseline, random, or prior multi-agent work. You should also check the split, contamination, task diversity and cost.
+Q: What do current benchmarks not measure well, and what should you do about it?
+A: Long-horizon coordination over days, adversarial resilience, drift under deployment, and cost-normalized performance. Build an internal benchmark that reflects your production distribution and rebuild it quarterly.
+```
+
 ===DEEPER===
 ## Exercises
 

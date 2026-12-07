@@ -100,6 +100,19 @@ This lesson produces `outputs/skill-onevision-budget-planner.md`. Given a target
 
 Source: [AI Engineering from Scratch, phase 12, 08-llava-onevision-single-multi-video](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/08-llava-onevision-single-multi-video), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does LLaVA-OneVision allocate tokens differently for single images, multi-image and video instead of using one fixed token count?
+A: Each scenario wants different geometry: high-res tiles for one image, moderate resolution for many images, pooled low-res frames for video. Balancing the per-sample maximum into the same band (roughly 6,000 to 9,000 tokens) keeps any one scenario from dominating the context or the gradient.
+Q: Why must the curriculum start with single-image training rather than video or multi-image?
+A: Single-image training builds the perceptual base that cross-image and temporal reasoning depend on. The paper's ablation shows video-first or multi-image-first ordering gives worse image performance even with the same data.
+Q: What goes wrong if you train all three scenarios together from scratch?
+A: The model underfits perception because each batch has limited single-image data, and overfits structure from the abundant multi-image and video data. You get a model that follows cross-image reasoning patterns but is visually shallow.
+Q: What is the trade-off of turning up the pooling factor on the patch grid?
+A: More pooling means fewer tokens per image or frame, so more frames or images fit in the budget, but each one gets a poorer representation. Pooling is done in 2D patch-grid space to preserve locality.
+Q: How do LLaVA-OneVision and Qwen2.5-VL differ in handling video length?
+A: LLaVA-OneVision fixes the token budget and scales the pooling, which is predictable. Qwen2.5-VL uses M-RoPE and dynamic FPS so its budget grows with the input, which is more configurable.
+```
+
 ===DEEPER===
 ## Exercises
 

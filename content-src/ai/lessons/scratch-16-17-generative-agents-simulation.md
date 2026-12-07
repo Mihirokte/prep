@@ -116,6 +116,19 @@ Rules for production simulations:
 
 Source: [AI Engineering from Scratch, phase 16, 17-generative-agents-simulation](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/17-generative-agents-simulation), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: How does the memory stream decide which memories enter the prompt?
+A: Each entry is scored by recency (exponential decay by age), importance (self-rated 1-10 at write time) and relevance (cosine similarity to the current query). The weighted sum ranks entries and the top-k go in; it ranks rather than hard-filtering, which would lose context.
+Q: What happens to agent behavior if you remove reflection or planning?
+A: Without reflection the agent cannot form higher-order beliefs and its interactions stay shallow. Without planning its behavior becomes reactive noise and goals dissipate; human-rated believability drops for each ablation.
+Q: Why does the Valentine's Day party count as emergence?
+A: Only Isabella was seeded with the goal. The party arose from bilateral invitations becoming observations, reflections and plans in other agents' streams, with no central orchestrator coordinating arrival.
+Q: How do you mitigate reflection hallucination, where reflections invent relationships?
+A: Include the source memory ids in reflection prompts and verify them at retrieval time, so a reflection can be traced back to real memories.
+Q: Why does running a Smallville-style simulation at scale need a token budget and memory compaction?
+A: Each agent's retrieve, reflect and plan step per tick costs O(k) LLM calls, so N agents x T ticks can dwarf the budget. Memory retrieval cost also grows on deep runs, so periodically summarize and prune low-importance entries.
+```
+
 ===DEEPER===
 ## Exercises
 

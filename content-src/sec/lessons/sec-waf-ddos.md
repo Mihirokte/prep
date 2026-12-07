@@ -15,24 +15,24 @@ A **WAF (Web Application Firewall)** inspects HTTP requests and blocks malicious
 
 The practical answer in a design: put a **CDN + DDoS scrubbing service** (Cloudflare, AWS Shield/CloudFront) in front, enable a WAF on it, cache aggressively so most traffic never touches your origin, and keep origin IPs hidden so attackers can't bypass the edge.
 
-```flow
-dir: LR
-client: Users + attackers | actor
-scrub: CDN + scrubbing | gate
-waf: WAF rules | gate
-cache: Edge cache | store
-origin: Origin server | store
-client -> scrub : all traffic
-scrub -> waf : absorbed and filtered
-waf -> cache : clean requests
-cache -> origin : only cache misses
+```mermaid
+sequenceDiagram
+    participant C as Users + attackers
+    participant S as CDN + scrubbing
+    participant W as WAF rules
+    participant EC as Edge cache
+    participant O as Origin server
+    C->>S: all traffic
+    S->>W: absorbed and filtered
+    W->>EC: clean requests
+    EC->>O: only cache misses
 ```
 
 ```check
 Q: A high-volume public web service is experiencing bot attacks attempting SQL injection and volumetric DDoS floods that saturate its bandwidth. Which architecture best mitigates these threats while protecting the origin servers?
-- Replace application-level input sanitization entirely with WAF rule sets like OWASP CRS, and route traffic directly to the origin.
-- Deploy origin instances on public IPs and rely strictly on origin CPU auto-scaling to absorb volumetric UDP floods.
-* Place a CDN and DDoS scrubbing service with a WAF in front, aggressively cache responses, and hide origin IPs from public access.
+- Replace app input sanitization with WAF rules like OWASP CRS and route traffic directly to origin.
+- Run origin instances on public IPs and rely on CPU auto-scaling to absorb volumetric UDP floods.
+* Put a CDN, DDoS scrubbing, and a WAF in front, cache aggressively, and hide origin IPs.
 - Use base64 encoding at the edge to convert incoming payloads before they hit origin database query endpoints.
 Why: Placing a CDN with DDoS scrubbing and a WAF at the edge absorbs volumetric attacks, filters common web exploit signatures, and keeps origin servers shielded from direct traffic. Relying solely on origin scaling or treating a WAF as a complete substitute for secure application code leaves systems vulnerable to bypass and resource exhaustion.
 ```

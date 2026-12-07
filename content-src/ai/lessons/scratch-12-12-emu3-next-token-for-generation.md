@@ -101,6 +101,19 @@ This lesson produces `outputs/skill-token-gen-cost-analyzer.md`. Given a generat
 
 Source: [AI Engineering from Scratch, phase 12, 12-emu3-next-token-for-generation](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/12-emu3-next-token-for-generation), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What was Emu3's argument against the belief that image generation needs diffusion?
+A: That a better visual tokenizer plus scale plus plain next-token loss is enough. With one decoder on a shared text, image and video vocabulary, Emu3 beat SDXL on MJHQ-30K FID, and the lesson calls tokenizer quality the ceiling.
+Q: How does Emu3's tokenizer differ from Chameleon's, and what does it buy?
+A: Emu3 uses 4096 tokens per 512x512 image with a 32768-entry codebook, versus Chameleon's 1024 tokens and 8192 entries. The extra capacity lifts reconstruction PSNR to 30.5 dB, near Stable Diffusion's 32 dB.
+Q: How does one Emu3 checkpoint serve image generation, VQA and video?
+A: All three use the same weights with no task-specific heads; only the prompt template changes. Putting a caption before <image> makes the model generate image tokens, while putting image tokens before a question makes it answer in text.
+Q: Why use classifier-free guidance in an autoregressive image model, and what does temperature change?
+A: CFG generates with the full caption and an empty caption and mixes the logits with a guidance weight (typically 3.0-7.0), which improves image quality. Too high a temperature gives artifacts and too low gives mode collapse; Emu3 recommends 0.8 for image generation.
+Q: What is the main practical cost of Emu3 compared with SDXL?
+A: Inference speed: 4096 image tokens at 30 tok/s is about 2 minutes per 512x512 image, versus 2-5 seconds for SDXL. Speculative decoding and KV-cache work narrow the gap but do not close it.
+```
+
 ===DEEPER===
 ## Exercises
 

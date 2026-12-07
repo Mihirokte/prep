@@ -129,6 +129,19 @@ This lesson produces `outputs/skill-tool-schema-linter.md`. Given any tool regis
 
 Source: [AI Engineering from Scratch, phase 13, 05-tool-schema-design](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/13-tools-and-protocols/05-tool-schema-design), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a "Do not use for" sentence improve tool selection?
+A: The model picks tools by reading descriptions, and close competitors like search_contacts and get_customer_details look alike if both just say "look up people". Naming the close-but-wrong cases disambiguates them.
+Q: Why do monolithic tools with an action string select worse than atomic tools?
+A: The model has to pick action and options from free strings and untyped dicts, the two worst surfaces for selection, and benchmarks show 15 to 30 percent worse selection. Atomic tools with tight descriptions and typed schemas are picked by name; split once action has more than three values.
+Q: How should you write a tool's error message, and why?
+A: Write it for the model, for example "Invalid input: 'city' is required. Example: {"city": "Bengaluru"}." rather than a raw TypeError. The message reaches the model and teaches it what to do next, and typed errors cut retry counts in half on weak models.
+Q: You need to change get_weather's argument types. What is the safe way?
+A: Add a new version such as get_weather_v2 and deprecate the old tool, since renaming or changing argument types is a breaking change. Adding optional parameters is safe, and removal needs a deprecated flag and one release cycle.
+Q: How do you mark an optional field under OpenAI strict mode?
+A: Strict mode requires every field in required, so the model cannot omit one. Type the optional field as a union with null and let the model send null when it has no value.
+```
+
 ===DEEPER===
 ## Exercises
 

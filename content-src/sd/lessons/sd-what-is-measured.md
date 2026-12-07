@@ -14,24 +14,19 @@ Evan King (Hello Interview) frames the level along three axes:
 
 The mid-level scope is a **single service or feature**, a known scaling range (say 100 → 10K QPS), correct fundamentals, and honest trade-off reasoning. You are **not** penalised for skipping multi-region, global rollout, or cost optimisation unless you brought it up yourself.
 
-```flow
-dir: LR
-breadth: Breadth: wide, shallow | step
-depth: Depth: textbook ok | step
-proact: Proactiveness: you drive | step
-bar: SDE2 / L4 bar | gate
-breadth -> bar
-depth -> bar
-proact -> bar
-```
+| Signal (feeds the SDE2 / L4 bar) | Meaning |
+|---|---|
+| Breadth | wide, shallow |
+| Depth | textbook ok |
+| Proactiveness | you drive |
 
 The most common way mid-level candidates fail is not a knowledge gap — it is **structure**: going too deep too early and running out of time.
 
 ```check
 Q: You are in an SDE2 system design interview designing a URL shortener service with an expected scale of 2,000 QPS. How should you approach the round to meet the level expectations?
 - Drop in a distributed service mesh and discuss global active-active replication to show deep architectural maturity.
-* Drive the functional requirements, API, and high-level design yourself, keeping components simple enough that you can explain each one.
-- Wait for the interviewer to specify the exact schema, API contracts, and technology stack before proposing any boxes.
+* Drive the functional requirements, API, and high-level design yourself with components you can explain.
+- Wait for the interviewer to specify the schema, API contracts, and tech stack before proposing boxes.
 - Focus the first 25 minutes on hardware cost optimization and multi-region failover strategies.
 Why: At SDE2, candidates are evaluated on proactiveness to drive the initial stages while keeping the scope bounded to components they can explain. Over-engineering with global active-active replication or cost optimization is tempting to show senior-level knowledge, but mid-level candidates are not expected or penalized for omitting multi-region designs unless they bring them up themselves.
 ```

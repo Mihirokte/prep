@@ -26,20 +26,15 @@ This lesson is deliberately shorter than the static-image lessons. The core imag
 ## The Concept
 
 ### The three architectural families
-```flow
-dir: LR
-V: Video clip (T frames) | step
-A1: 2D + pool run 2D CNN per frame, avera... | step
-A2: 3D conv convolve over T x H x W | step
-A3: Spatio-temporal transformer attention... | model
-C: Logits | step
-V -> A1
-V -> A2
-V -> A3
-A1 -> C
-A2 -> C
-A3 -> C
-```
+
+From a video clip (T frames) to logits:
+
+| Family | How it works |
+|---|---|
+| 2D + pool | run 2D CNN per frame, average the per-frame embeddings |
+| 3D conv | convolve over T x H x W |
+| Spatio-temporal transformer | attention over space-time patches |
+
 ### 2D + pool
 
 Take a 2D CNN (ResNet, EfficientNet, ViT). Run it independently on every sampled frame. Average (or max-pool, or attention-pool) the per-frame embeddings. Feed the pooled vector to a classifier.

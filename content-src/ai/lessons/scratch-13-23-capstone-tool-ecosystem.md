@@ -38,60 +38,27 @@ That sentence hides several independent contracts:
 ## The Concept
 
 ### Target architecture
-```flow
-dir: LR
-U: User | actor
-C: Agent client | actor
-G: Authorization gateway | step
-M: Research MCP server | tool
-T: Search and report tools | tool
-R: Resources and prompts | step
-Q: Task store | store
-A: A2A client | actor
-W: Writer agent | step
-UI: MCP App resource | tool
-O: Telemetry exporter | step
-U -> C
-C -> G
-G -> M
-M -> T
-M -> R
-M -> Q
-M -> A
-A -> W
-M -> UI
-C -> O
-G -> O
-M -> O
-A -> O
-```
+
+| From | Connects to |
+|---|---|
+| User | Agent client |
+| Agent client | Authorization gateway, Telemetry exporter |
+| Authorization gateway | Research MCP server, Telemetry exporter |
+| Research MCP server | Search and report tools, Resources and prompts, Task store, A2A client, MCP App resource, Telemetry exporter |
+| A2A client | Writer agent, Telemetry exporter |
+
 The architecture is a conceptual composition of public protocol patterns. It is not a claim about the private internals of any product.
 
 ### Target trace
-```flow
-dir: TB
-I: agent.invoke_agent | step
-SD: server/discover | tool
-L1: llm.chat | model
-S: tools/call: arxiv_search | step
-D: A2A SendMessage | step
-X: Opaque writer-agent execution | step
-G: tools/call: generate_report | step
-K: tasks/get polling | step
-V: completed Task with final result | step
-UI: ui:// report resource | step
-L2: llm.chat final synthesis | model
-I -> SD
-I -> L1
-I -> S
-I -> D
-D -> X
-I -> G
-G -> K
-K -> V
-V -> UI
-I -> L2
-```
+
+1. **`agent.invoke_agent`.** The parent of every span below.
+2. **`server/discover`.**
+3. **`llm.chat`.**
+4. **`tools/call: arxiv_search`.**
+5. **`A2A SendMessage`.** -> opaque writer-agent execution.
+6. **`tools/call: generate_report`.** -> `tasks/get` polling -> completed Task with final result -> `ui://` report resource.
+7. **`llm.chat` final synthesis.**
+
 In a real implementation, every hop propagates trace context. Span names and attributes must follow the OpenTelemetry semantic conventions supported by the chosen instrumentation version. A shared trace identifier alone does not prove correct parentage, export, or backend ingestion.
 
 ### Current protocol surfaces
@@ -149,22 +116,15 @@ The demo implements only static tokens, scope checks, and description hashes. It
 ### Skills are procedure, not transport
 
 An Agent Skill can tell the runtime how to perform the research workflow, which tool contracts to expect, what evidence to save, and when to stop. It cannot make an MCP server exist, establish A2A compatibility, grant scopes, or create a sandbox.
-```flow
-dir: TB
-RI: Repository instructions | step
-H: Host runtime | step
-SK: Agent Skill procedure | step
-P: Invocation and permission policy | step
-MCP: MCP client adapter | actor
-A2A: A2A client adapter | actor
-EX: Sandboxed executor | step
-RI -> H
-SK -> H
-H -> P
-P -> MCP
-P -> A2A
-P -> EX
-```
+
+1. **Repository instructions.** Feed the host runtime.
+2. **Agent Skill procedure.** Feeds the host runtime.
+3. **Host runtime.** Passes to the invocation and permission policy.
+4. **Invocation and permission policy.** Passes to the MCP client adapter, the A2A client adapter and the sandboxed executor.
+5. **MCP client adapter.**
+6. **A2A client adapter.**
+7. **Sandboxed executor.**
+
 Ship the complete skill directory when the procedure references companion files. The flat artifact in this older capstone is a course blueprint, not evidence that a host preserves a portable bundle. Lessons 24 through 27 build and test the full bundle lifecycle.
 
 ### Course artifact metadata is a local adapter

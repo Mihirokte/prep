@@ -107,6 +107,19 @@ This lesson produces `outputs/skill-native-vs-posthoc-auditor.md`. Given a propo
 
 Source: [AI Engineering from Scratch, phase 12, 10-internvl3-native-multimodal](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/10-internvl3-native-multimodal), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: What symptoms tell you a post-hoc VLM has alignment debt?
+A: Catastrophic forgetting of text skills (GSM8K can drop 5-10 points), answer drift across small rephrasings of the same visual question, and describing an image correctly then contradicting that description. They come from bolting vision onto an LLM that spent its whole pretraining budget on text.
+Q: How does InternVL3's native pretraining avoid alignment debt?
+A: It trains on text, interleaved, caption and video data (40/35/20/5) in one pretraining run, so visual and text tokens share the same loss from the first gradient step. There is no projector-freezing alignment stage and no forgetting to recover from.
+Q: When is post-hoc VLM training still the better choice than native pretraining?
+A: When you cannot afford a from-scratch run of millions of GPU-hours, lack scarce interleaved data at scale, or want to swap in a newer LLM later by retraining only the adapter. That is why post-hoc VLMs stay cheaper for most projects.
+Q: How does V2PE differ from Qwen2-VL's M-RoPE?
+A: M-RoPE uses a fixed split of hidden dims across axes. V2PE gives text 1D, images 2D and video 3D positions sharing one RoPE base, but learns the per-band dim allocation, which the ablation credits with 1-2 points on video benchmarks.
+Q: What problems do ViR and DvD each solve at serving time?
+A: ViR is a small classifier that picks the minimum resolution tier per query before encoding, since most queries do not need full resolution, giving 2-3x throughput. DvD puts the vision encoder and the autoregressive LLM on separate GPUs because they have different bottlenecks, roughly doubling per-node throughput.
+```
+
 ===DEEPER===
 ## Exercises
 

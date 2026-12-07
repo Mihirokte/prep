@@ -25,21 +25,19 @@ Choose headroom from failure requirements, not habit. If the service must surviv
 
 Use the real endpoint mix, payload sizes, authentication path, cache-hit ratio, and data cardinality. Warm-cache-only tests hide database load; tiny datasets hide index and partition behavior. Stub an external dependency only when the decision excludes it, and then inject realistic latency and errors.
 
-```steps
-Define pass criteria | Set SLO error and saturation limits before testing
-Calibrate one instance | Measure service time and resource cost by request type
-Ramp gradually | Hold each level long enough to reach steady state
-Cross expected peak | Include headroom and a controlled overload stage
-Observe recovery | Verify scaling backpressure and queue drain behavior
-Record the envelope | Publish safe throughput and the first limiting resource
-```
+1. **Define pass criteria.** Set SLO error and saturation limits before testing.
+2. **Calibrate one instance.** Measure service time and resource cost by request type.
+3. **Ramp gradually.** Hold each level long enough to reach steady state.
+4. **Cross expected peak.** Include headroom and a controlled overload stage.
+5. **Observe recovery.** Verify scaling backpressure and queue drain behavior.
+6. **Record the envelope.** Publish safe throughput and the first limiting resource.
 
 ```check
 Q: An engineering team is designing a load test to verify if their e-commerce checkout service can handle upcoming Black Friday traffic. Which testing approach best follows sound capacity planning principles?
-- Rely on an in-memory test cache so the load generator can hit the target RPS without throttling.
+- Use an in-memory test cache so the load generator hits the target RPS without throttling.
 * Include realistic database query distributions and cache misses to reflect downstream stress.
 - Scale the load until the web tier crashes completely to find the absolute maximum RPS.
-- Mock all external dependencies with zero-latency responses to isolate service logic.
+- Mock all external dependencies with zero-latency responses to isolate the checkout service logic.
 Why: Representative testing requires realistic cache-hit ratios and request distributions, because warm caches conceal the downstream database load that real traffic creates. A tempting mistake is maximizing request rate by artificially keeping caches warm or isolating tiers with zero-latency stubs, but that fails to reveal real bottlenecks and overstates safe capacity.
 ```
 

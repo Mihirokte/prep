@@ -114,6 +114,19 @@ Checklist:
 
 Source: [AI Engineering from Scratch, phase 16, 10-group-chat-speaker-selection](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/10-group-chat-speaker-selection), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why use a GroupChat instead of a static graph for some workflows?
+A: When who speaks next depends on the conversation (the coder sometimes asks the reviewer, sometimes the researcher), hardcoding every handoff causes an edge explosion. GroupChat lets agents react to a shared pool while a selector picks the next speaker.
+Q: How do round-robin and LLM-selected speaker selection trade off?
+A: Round-robin is deterministic but ignores context, so the coder gets a turn even during legal review. LLM selection is context-aware but adds an LLM call every turn and can pick different speakers across runs with the same prompt.
+Q: After 10 or more turns a GroupChat gets slow and expensive. Why, and what is the fix?
+A: Every agent reads every message, so context grows with each turn. Give agents a projection, a role-scoped view of the pool, once the chat passes about 10 messages.
+Q: What stops a GroupChat from running forever, and what should you always include?
+A: A max-rounds cap, a TERMINATE sentinel the manager watches for, or a goal-reached verifier run each turn. Always set the max-rounds cap, typically 10-20 for normal tasks.
+Q: How is a GroupChat different from a supervisor, given both use the same primitives?
+A: A supervisor has one agent that plans while others execute, so selection means asking the planner. In a group chat all agents are peers and the selector is a function over the shared pool, defaulting to LLM selection with full-pool state.
+```
+
 ===DEEPER===
 ## Exercises
 

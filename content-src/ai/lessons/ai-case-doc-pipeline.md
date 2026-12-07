@@ -27,23 +27,13 @@ Most extraction-at-scale work is batch: documents arrive in bulk and nobody is b
 
 ## Architecture
 
-```flow
-dir: LR
-doc: Document | actor
-prep: Parse and OCR | step
-llm: Extract to schema | model
-val: Validate schema | gate
-conf: Confidence check | gate
-store: Store record | store
-review: Review queue | actor
-doc -> prep : raw file
-prep -> llm : text plus layout
-llm -> val : candidate fields
-val -> conf : typed record
-conf -> store : high confidence
-conf --> review : low confidence
-review -> store : corrected
-```
+1. **Document.** The raw file enters the pipeline.
+2. **Parse and OCR.** Turns the raw file into text plus layout for extraction.
+3. **Extract to schema.** The model emits candidate fields for validation.
+4. **Validate schema.** Passes a typed record to the confidence check.
+5. **Confidence check.** Sends high-confidence records to storage and low-confidence ones to the review queue.
+6. **Review queue.** A human corrects the record and sends it to storage.
+7. **Store record.** Holds high-confidence and corrected records.
 
 Parse and OCR turn the file into text (and layout, which matters for forms). The model extracts fields into a schema. A validator enforces types and required fields. A confidence gate decides: store directly, or send to a human review queue. Corrected records flow back to storage and, ideally, into the eval set.
 
@@ -51,13 +41,11 @@ Parse and OCR turn the file into text (and layout, which matters for forms). The
 
 The extraction must emit a typed record, not prose, so use schema-constrained decoding (or JSON mode) and validate every result against the schema.
 
-```steps
-Constrain | Decode against the field schema so the output is parseable
-Validate | Check required fields, types, enums, and value ranges
-Repair | On a validation failure, retry once with the error fed back
-Confidence | Score each field and the record for the review decision
-Route | Store high-confidence records, queue low-confidence for review
-```
+1. **Constrain.** Decode against the field schema so the output is parseable
+2. **Validate.** Check required fields, types, enums, and value ranges
+3. **Repair.** On a validation failure, retry once with the error fed back
+4. **Confidence.** Score each field and the record for the review decision
+5. **Route.** Store high-confidence records, queue low-confidence for review
 
 Validation catches the structural failures (missing field, wrong type, enum drift, truncation). It does not catch a well-formed but wrong value, which is what the confidence score and the review queue are for.
 

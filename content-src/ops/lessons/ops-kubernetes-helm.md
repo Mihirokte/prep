@@ -8,19 +8,19 @@ One container is easy. Hundreds of containers across many machines — restarted
 
 The core idea is **declarative desired state**. You don't tell Kubernetes "start this container here." You declare "I want 5 replicas of this image," and a control loop continuously works to make reality match. A crashed pod is replaced; a dead node's pods are rescheduled elsewhere. You describe the *what*; the system owns the *how*.
 
-```flow
-dir: LR
-you: You | actor
-desired: Desired state, 5 replicas | store
-loop: Control loop | gate
-pods: Running pods | store
-svc: Service, stable IP | store
-you -> desired : declare
-desired -> loop : reconcile
-loop -> pods : create or reschedule
-pods -> loop : report actual state
-loop -> pods : replace crashed pod
-svc -> pods : route to healthy pods
+```mermaid
+sequenceDiagram
+    participant Y as You
+    participant D as Desired state, 5 replicas
+    participant CL as Control loop
+    participant P as Running pods
+    participant S as Service, stable IP
+    Y->>D: declare
+    D->>CL: reconcile
+    CL->>P: create or reschedule
+    P-->>CL: report actual state
+    CL->>P: replace crashed pod
+    S->>P: route to healthy pods
 ```
 
 Objects you'll name in an interview:
@@ -35,8 +35,8 @@ Objects you'll name in an interview:
 ```check
 Q: A node dies and three of your five replicas were running on it. Why do you not have to restart them by hand in Kubernetes?
 - A Service notices the missing pods and starts new containers on the remaining nodes.
-- Helm re-renders the chart and applies it to a new node automatically.
-* You declared the desired state (five replicas), and a control loop keeps working to make reality match, rescheduling the lost pods elsewhere.
+- Helm re-renders the chart and automatically applies it to a new healthy node.
+* A control loop reconciles toward your declared five replicas and reschedules the lost pods.
 - The pods are stored in a ConfigMap that is replayed when the node returns.
 Why: Kubernetes is declarative: you state the desired outcome and a control loop reconciles actual state toward it. A Service only gives callers a stable address, and Helm packages manifests rather than reconciling them.
 ```

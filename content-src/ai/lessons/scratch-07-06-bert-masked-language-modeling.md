@@ -125,6 +125,19 @@ See `outputs/skill-bert-finetuner.md`. The skill scopes a BERT fine-tune (backbo
 
 Source: [AI Engineering from Scratch, phase 7, 06-bert-masked-language-modeling](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/06-bert-masked-language-modeling), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does BERT replace only 80% of selected tokens with [MASK], leaving 10% random and 10% unchanged?
+A: [MASK] never appears at inference time, so always using it would create a distribution shift between pretraining and fine-tuning. The random and unchanged cases keep the model useful on inputs without [MASK].
+Q: What can BERT do when predicting a masked word that GPT cannot?
+A: BERT's encoder is bidirectional, so predicting [MASK] at position 1 can use the words at positions 2 and later. GPT's causal setup only sees the past.
+Q: Why do cross-encoder rerankers beat bi-encoders on quality?
+A: A cross-encoder takes query and document together as [CLS] query [SEP] doc [SEP], so bidirectional attention runs between them. That joint attention is the source of its quality edge.
+Q: When should you not pick an encoder-only model in 2026?
+A: For anything generative, since the encoder has no sensible way to produce tokens autoregressively. Also below about 1B params, where a small decoder can match quality with more flexibility.
+Q: Why was Next Sentence Prediction dropped from modern encoders?
+A: RoBERTa ablated it and showed NSP hurt rather than helped, so encoders after 2019 skip it.
+```
+
 ===DEEPER===
 ## Exercises
 

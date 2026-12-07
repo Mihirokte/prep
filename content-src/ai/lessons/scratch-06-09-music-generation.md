@@ -135,6 +135,19 @@ Save as `outputs/skill-music-designer.md`. Pick model, license strategy, length 
 
 Source: [AI Engineering from Scratch, phase 6, 09-music-generation](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/09-music-generation), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: When would you pick latent diffusion like Stable Audio Open over a token LM like MusicGen?
+A: Stable Audio's latent diffusion excels at loops, sound design and ambient textures but is not great at structured full songs. MusicGen autoregressively predicts EnCodec tokens from text or melody and is a strong baseline, but it struggles past 30 seconds.
+Q: Your AR music model starts looping after 30 seconds. What are your options?
+A: AR models loop and drift past 30 s. Crossfade multiple generations, or use ACE-Step for structural coherence.
+Q: What does FAD measure, and why is it not enough on its own?
+A: FAD is the Frechet distance between embedding distributions (VGGish or PANNs features) of generated and real audio, lower is better. It is useful for genre-level regression tests but is not a substitute for human listeners, and prompt alignment needs a separate CLAP score.
+Q: How can you ship music generation without licensing risk?
+A: Generate instrumental only with models like MusicGen or Stable Audio Open, use commercial APIs with a per-generation license, or train on owned or licensed catalog. Also tag outputs with watermarks and metadata, since the EU AI Act and California SB 942 require disclosure.
+Q: How does MusicGen-melody keep a tune while changing the instruments?
+A: It conditions on a chromagram of the reference, a 12-dim per-frame pitch vector, which preserves the melody while the text prompt swaps timbre.
+```
+
 ===DEEPER===
 ## Exercises
 

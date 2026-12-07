@@ -138,6 +138,19 @@ See `outputs/skill-positional-encoding-picker.md`. The skill picks an encoding s
 
 Source: [AI Engineering from Scratch, phase 7, 04-positional-encoding](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/07-transformers-deep-dive/04-positional-encoding), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does a transformer need positional encoding at all?
+A: Scaled dot-product attention is permutation-invariant: shuffle the rows of X and the output rows shuffle the same way. Without a positional signal, "the cat sat on the mat" and its scrambled version look identical.
+Q: How does RoPE encode relative position when it rotates by absolute position?
+A: It rotates Q at position m and K at position n by angles proportional to their positions, so their dot product picks up a cos((m - n) * theta_i) factor and depends only on m - n. Shifting both positions by the same offset leaves the score unchanged.
+Q: Why does absolute sinusoidal encoding fail past max_len?
+A: The model learned to read position from phase patterns only for the positions it saw in training. Nothing told it what happens at position 2048 if it only saw 0-2047.
+Q: How does ALiBi handle position without any embedding, and why does it extrapolate well?
+A: It subtracts a head-specific slope times |i - j| from each attention score, so closer tokens get boosted and far tokens penalized. ALiBi needs no embeddings, adds no training-time cost, and gives excellent length extrapolation.
+Q: Why did RoPE win, and how do you extend a RoPE model's context?
+A: It slots into attention without changing the architecture, encodes relative position, and its base hyperparameter gives a clean knob for long context. Scaling base with NTK-aware, YaRN or LongRoPE extends context; Llama 3 went from 8K to 128K this way.
+```
+
 ===DEEPER===
 ## Exercises
 

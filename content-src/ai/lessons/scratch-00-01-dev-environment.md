@@ -24,16 +24,12 @@ Most people skip environment setup. Then they spend hours debugging import error
 ## The Concept
 
 An AI engineering environment has four layers:
-```flow
-dir: TB
-A: 4. AI/ML Libraries PyTorch, JAX, tran... | step
-B: 3. Language Runtimes Python 3.11+, No... | step
-C: 2. Package Managers uv, pnpm, cargo,... | step
-D: 1. System Foundation OS, shell, git,... | tool
-A -> B
-B -> C
-C -> D
-```
+
+1. **System Foundation.** OS, shell, git, editor, GPU drivers
+2. **Package Managers.** uv, pnpm, cargo, juliaup. Sits on layer 1.
+3. **Language Runtimes.** Python 3.11+, Node 20+, Rust, Julia. Sits on layer 2.
+4. **AI/ML Libraries.** PyTorch, JAX, transformers, etc. Sits on layer 3.
+
 We install bottom-up. Each layer depends on the one below it.
 
 ## Build It

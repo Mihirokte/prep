@@ -92,17 +92,10 @@ The central theorem of convex optimization:
 **For a convex function, every local minimum is a global minimum.**
 
 This means gradient descent cannot get trapped in a bad local minimum. Every minimum it can reach has the same loss. For a smooth convex function that has a minimum, gradient descent with a suitable step size is guaranteed to converge to the optimal value.
-```flow
-dir: LR
-C1: Loss surface has no false valleys | step
-C2: Gradient descent with a suitable step... | step
-N1: Loss surface has multiple valleys and... | step
-N2: Gradient descent may get stuck in a l... | step
-N3: Global minimum might be missed | step
-C1 -> C2
-N1 -> N2
-N2 -> N3
-```
+
+1. **Convex.** Loss surface has no false valleys -> gradient descent with a suitable step converges to the global minimum.
+2. **Non-convex.** Loss surface has multiple valleys and peaks -> gradient descent may get stuck in a local minimum -> global minimum might be missed.
+
 Consequences:
 - No need for random restarts
 - No need for sophisticated learning rate schedules
@@ -158,25 +151,10 @@ Gradient descent uses first-order information (the gradient). Newton's method us
 \end{aligned}
 ```
 Newton's method replaces the scalar learning rate with the inverse Hessian. This automatically adjusts the step size and direction based on local curvature.
-```flow
-dir: TB
-GD1: Start | step
-GD2: Step 1 | step
-GD3: Step 2 | step
-GD4: ... | step
-GD5: Step ~500: Converged | step
-NM1: Start | step
-NM2: Step 1 | step
-NM3: ... | step
-NM4: Step ~5: Converged | step
-GD1 -> GD2
-GD2 -> GD3
-GD3 -> GD4
-GD4 -> GD5
-NM1 -> NM2
-NM2 -> NM3
-NM3 -> NM4
-```
+
+1. **Gradient descent.** Start -> Step 1 -> Step 2 -> ... -> Step ~500: converged.
+2. **Newton's method.** Start -> Step 1 -> ... -> Step ~5: converged.
+
 Advantages:
 - Quadratic convergence near the minimum (error squares each step)
 - No learning rate to tune
@@ -193,15 +171,10 @@ Unconstrained optimization: minimize $f(x)$ over all $x$.
 Constrained optimization: minimize $f(x)$ subject to constraints.
 
 Real problems have constraints. You want to minimize cost but your budget is limited. You want to minimize error but your model complexity is bounded.
-```flow
-dir: LR
-U1: Loss function | step
-U2: Free minimum: lowest point of the los... | step
-C1: Loss function | step
-C2: Constrained minimum: lowest point wit... | step
-U1 -> U2
-C1 -> C2
-```
+
+1. **Unconstrained.** Loss function -> free minimum: the lowest point of the loss surface.
+2. **Constrained.** Loss function -> constrained minimum: the lowest point within the feasible region.
+
 ### Lagrange multipliers
 
 The method of Lagrange multipliers converts a constrained problem into an unconstrained one.
@@ -220,16 +193,12 @@ At the solution, the gradient of $L$ is zero:
 \end{aligned}
 ```
 Geometric intuition: at the constrained minimum, the gradient of $f$ must be parallel to the gradient of the constraint $g$. If they were not parallel, you could move along the constraint surface and reduce $f$ further.
-```flow
-dir: LR
-A: Contours of f(x,y): concentric ellipses | step
-S: Solution point | step
-B: Constraint curve g(x,y) = 0 | step
-C: At the solution, gradient of f is par... | step
-A -> S
-B -> S
-S -> C
-```
+
+1. **Contours of f(x,y).** Concentric ellipses; they lead to the solution point.
+2. **Constraint curve g(x,y) = 0.** Also leads to the solution point.
+3. **Solution point.** Where the contours and the constraint curve meet.
+4. **At the solution.** The gradient of f is parallel to the gradient of g.
+
 Example: minimize $f(x,y) = x^2 + y^2$ subject to $x + y = 1$.
 ```math
 \begin{aligned}

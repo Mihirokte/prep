@@ -37,22 +37,12 @@ A useful frame has six fields:
 | Unknowns | Which decisions still need evidence or human judgment? |
 
 Facts need receipts. “The API uses 409 for duplicates” is not a fact until you can point to the existing test or handler. A file path and line is enough. A command result is better when behavior matters.
-```flow
-dir: LR
-R: Request | step
-I: Inspect repository | step
-F: Facts with evidence | step
-B: Bounded task frame | step
-D: Unknown blocks design? | gate
-Q: Ask or investigate | step
-P: Plan the change | step
-R -> I
-I -> F
-F -> B
-B -> D
-D -> Q : Yes
-D -> P : No
-```
+
+1. **Request.**
+2. **Inspect repository.**
+3. **Facts with evidence.**
+4. **Bounded task frame.**
+5. **Unknown blocks design?** Yes -> ask or investigate. No -> plan the change.
 
 ## Reconnaissance Is a Search for Constraints
 

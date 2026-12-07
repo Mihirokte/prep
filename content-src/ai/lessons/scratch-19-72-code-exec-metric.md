@@ -25,28 +25,17 @@ Real evals like HumanEval, MBPP, BigCodeBench, and LiveCodeBench all use a subpr
 ## The shape of a code-exec task
 
 A `code_exec` task carries assertion strings in `targets`. The runner extracts a fenced code block from the generation, builds a test harness around it, and runs the result.
-```flow
-dir: TB
-A: generation text | step
-B: code string | step
-C: task.targets list of assertions | step
-D: build runner script | step
-E: spawn python subprocess timeout, deny... | step
-F: per-assertion results | step
-G: result: timeout | step
-H: result: error | step
-I: score = passed / total | step
-A -> B : extract_code_block
-C -> D
-B -> D
-D -> E
-E -> F : stdout JSON
-E -> G : timeout
-E -> H : nonzero exit
-F -> I
-G -> I
-H -> I
-```
+
+1. **generation text.** extract_code_block turns it into the code string.
+2. **code string.** Feeds the runner script.
+3. **task.targets list of assertions.** Feeds the runner script.
+4. **build runner script.** Feeds the subprocess.
+5. **spawn python subprocess (timeout, denylist, output cap).** stdout JSON -> per-assertion results. Timeout -> result: timeout. Nonzero exit -> result: error.
+6. **per-assertion results.** Feed the score.
+7. **result: timeout.** Feeds the score.
+8. **result: error.** Feeds the score.
+9. **score = passed / total.**
+
 The score is a fraction in `[0, 1]`. A task with three assertions where two pass scores 0.667. The runner returns the same shape no matter what fails: the subprocess crashes are mapped to a normalised error code, not a Python traceback bubbling up to the harness.
 
 ## The denylist
@@ -84,20 +73,13 @@ Pass-at-k is the unbiased estimator used by HumanEval and friends. Given `n` ind
 pass_at_k(n, c, k) = 1 - C(n - c, k) / C(n, k)
 ```
 When `n - c < k`, the numerator `C(n - c, k)` is zero by the usual convention (you cannot pick `k` failures from fewer than `k`), so the value is `1`. The implementation handles the edge case directly. We expose `pass_at_k(n, c, k)` for use by the leaderboard layer in lesson 74.
-```flow
-dir: LR
-A: task with n=10 samples | step
-B: run each sample | step
-C: c samples passed | step
-D: pass_at_1 = c/n | step
-E: pass_at_5 = 1 - C n-c, 5 / C n, 5 | step
-F: pass_at_10 = 1 if c>0 else 0 | step
-A -> B
-B -> C
-C -> D
-C -> E
-C -> F
-```
+
+1. **task with n=10 samples.**
+2. **run each sample.**
+3. **c samples passed.** Feeds all three metrics below.
+4. **pass_at_1 = c/n.**
+5. **pass_at_5 = 1 - C(n-c, 5) / C(n, 5).**
+6. **pass_at_10 = 1 if c>0 else 0.**
 
 ## Exit codes
 

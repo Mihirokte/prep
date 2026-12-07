@@ -26,19 +26,13 @@ The engineering question is scale. A single-image, single-person pose is a 20ms 
 ## The Concept
 
 ### Top-down vs bottom-up
-```flow
-dir: LR
-A1: Detect person boxes | step
-A2: Crop each box | step
-A3: Per-box keypoint model (HRNet, ViTPose) | model
-B1: One pass over image | step
-B2: All keypoint heatmaps + association f... | step
-B3: Group keypoints into instances (greed... | step
-A1 -> A2
-A2 -> A3
-B1 -> B2
-B2 -> B3
-```
+
+| Step | Top-down | Bottom-up |
+|---|---|---|
+| 1 | Detect person boxes | One pass over image |
+| 2 | Crop each box | All keypoint heatmaps + association field |
+| 3 | Per-box keypoint model (HRNet, ViTPose) | Group keypoints into instances (greedy matching) |
+
 - **Top-down** — detect people first, then run a per-person keypoint model on each crop. Highest accuracy; scales linearly with number of people.
 - **Bottom-up** — one forward pass predicts all keypoints plus an association field; group them. Constant time regardless of crowd size.
 

@@ -108,6 +108,19 @@ This lesson produces `outputs/skill-omni-streaming-budget.md`. Given a real-time
 
 Source: [AI Engineering from Scratch, phase 12, 20-omni-models-thinker-talker](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/20-omni-models-thinker-talker), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does Qwen2.5-Omni split speech output into a large Thinker and a small Talker?
+A: Good reasoning needs a big model, but converting text into speech tokens is a local job. A bigger Talker is not more expressive, only slower, so the Talker stays at 200M-1B.
+Q: Why would a 7B Talker fall behind in real time?
+A: With 50 Hz base speech tokens, the Talker must emit at least 50 tokens per second of output audio. Typical LLM throughput is 30-80 tok/s on an H100, which a 200-300M Talker can beat but a 7B Talker cannot.
+Q: How do the Thinker and Talker run in parallel during a reply?
+A: The Talker consumes each text token as the Thinker emits it and streams speech tokens to the decoder. By the time the Thinker reaches text token t(i+3), audio for earlier tokens is already playing.
+Q: What goes wrong without TMRoPE when video, audio and text arrive together?
+A: A naive order such as all images, then audio, then text loses temporal alignment. TMRoPE gives every token an absolute timestamp, so a frame at 2.3s and audio at 2.32s are seen as concurrent, which "he waved while saying hello" needs.
+Q: Why is there a latency gap between 7B and 70B omni models?
+A: Prefill grows with model size, so total time-to-first-audio-byte is 320-490ms at 7B but 600-900ms at 70B. Frontier quality usually needs 70B+, which pushes past the 500ms conversational threshold.
+```
+
 ===DEEPER===
 ## Exercises
 

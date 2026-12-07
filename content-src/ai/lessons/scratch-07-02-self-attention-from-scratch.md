@@ -125,26 +125,14 @@ For token 1:
   output_1 = 0.52 * v1 + 0.09 * v2 + 0.07 * v3 + 0.14 * v4 + 0.08 * v5
 ```
 ### Full Pipeline
-```flow
-dir: LR
-X: X (input) | step
-Q: Q = X · Wq | step
-K: K = X · Wk | step
-V: V = X · Wv | step
-S: Q · Kᵀ / √dk | step
-SM: softmax | step
-WS: weighted sum | step
-O: output | step
-X -> Q
-X -> K
-X -> V
-Q -> S
-K -> S
-S -> SM
-SM -> WS
-V -> WS
-WS -> O
-```
+
+1. **X (input).** Projected three ways.
+2. **Q = X · Wq, K = X · Wk, V = X · Wv.** Q and K go to the score step. V goes to the weighted sum.
+3. **Q · Kᵀ / √dk.** Passed to softmax.
+4. **softmax.** Passed to the weighted sum.
+5. **weighted sum.** Combines the softmax output with V.
+6. **output.**
+
 Formula in one line:
 ```math
 \text{Attention}(Q, K, V) = \mathop{\mathrm{softmax}}\left( \frac{Q K^T}{\sqrt{d_k}} \right) V

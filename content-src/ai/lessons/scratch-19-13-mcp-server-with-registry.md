@@ -142,29 +142,18 @@ Each request includes:
 - `Accept: application/json, text/event-stream`.
 
 Reject mismatched mirrored headers with the specified `-32020` error. Validate `Origin`, bind local development servers to loopback, authenticate remote clients, and treat a closed request-scoped SSE response as cancellation.
-```flow
-dir: LR
-R: Registry API | store
-J: server.json | tool
-C: MCP client | actor
-D: server/discover | tool
-L: tools/list | step
-G: Authorization and policy gateway | step
-RO: Read-only MCP replicas | tool
-RW: State-changing MCP replicas | tool
-A: Audit sink | step
-H: Approval record | step
-R -> J
-J -> C
-C -> D
-C -> L
-C -> G
-G -> RO
-G -> RW
-RO -> A
-RW -> H
-RW -> A
-```
+
+1. **Registry API.** Leads to server.json.
+2. **server.json.** Goes to the MCP client.
+3. **MCP client.** Goes to server/discover, to tools/list, and to the authorization and policy gateway.
+4. **server/discover.**
+5. **tools/list.**
+6. **Authorization and policy gateway.** Routes to the read-only replicas or the state-changing replicas.
+7. **Read-only MCP replicas.** Go to the audit sink.
+8. **State-changing MCP replicas.** Go to the approval record and to the audit sink.
+9. **Audit sink.**
+10. **Approval record.**
+
 
 ## Authorization and Policy
 

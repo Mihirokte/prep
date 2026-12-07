@@ -73,6 +73,19 @@ This is the same reasoning pattern as Lob's theorem ([Bounded Self-Improvement D
 
 Source: [AI Engineering from Scratch, phase 15, 11-browser-agents](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/15-autonomous-systems/11-browser-agents), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why is indirect prompt injection into browser agents described as not fully patchable?
+A: The attack is isomorphic to the agent's capability: the agent must read untrusted content to do its job, and any content it reads could contain instructions. Defenses raise the attack's cost and shrink its blast radius but do not close the class.
+Q: An agent scores well on BrowseComp. Why does that not tell you it can book a flight?
+A: BrowseComp measures finding specific facts on the open web over minutes. Finishing a transactional flow is closer to what WebArena-Verified measures, so you need the benchmark that matches your task distribution.
+Q: How does the read/write boundary limit damage from an injected page?
+A: Reading is never consequential, while writing (submitting a form, posting, calling a tool with side effects) needs fresh human approval when the initiating content came from outside the trust boundary. An injected instruction can be read, but it cannot silently trigger a side effect.
+Q: Why does a content sanitizer not remove the need for other defenses?
+A: Stripping known-bad patterns from fetched HTML stops the easy attacks but not sophisticated payloads. It has to sit alongside tool allowlists, session isolation, HITL on consequential actions and memory canaries.
+Q: Why is a memory-binding attack such as Tainted Memories harder to notice than a direct injection?
+A: The page instructs the agent to write a persistent memory, and the payload fires in a later session with no visible trigger. Canary tokens on memory make such an entry visible to the user when it fires.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -115,6 +115,19 @@ Pix2Pix wins on throughput in static batches (every request is the same FLOPs). 
 
 Source: [AI Engineering from Scratch, phase 8, 04-conditional-gans-pix2pix](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/08-generative-ai/04-conditional-gans-pix2pix), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does the Pix2Pix discriminator take the pair (x, y) instead of just y?
+A: D has to judge whether y is consistent with the condition x, not only whether y looks real. If it sees only y, it cannot check consistency.
+Q: Why is the Pix2Pix generator a U-Net, and what breaks without its skip connections?
+A: Input and output share low-level structure such as edges and silhouette, and the skips carry it across the bottleneck. Without them, high-frequency detail vanishes.
+Q: What does the PatchGAN discriminator assume, and what does that buy you?
+A: It assumes realism is local: D outputs an N x N grid where each cell judges about a 70x70 receptive field, then averages. It trains faster, has fewer parameters and gives sharper output.
+Q: What goes wrong when the L1 weight lambda is too low, and when it is too high?
+A: Too low and G drifts to arbitrary real-looking outputs that are not faithful to the target. Too high and outputs blur because L1 is still an Lp norm; start near 100 and anneal down once training stabilizes.
+Q: When do you reach for CycleGAN instead of Pix2Pix, and what loss replaces the paired target?
+A: When you have no paired (x, y) data. It trains two generators G: X -> Y and F: Y -> X with a cycle-consistency loss so that F(G(x)) is close to x and G(F(y)) is close to y.
+```
+
 ===DEEPER===
 ## Exercises
 

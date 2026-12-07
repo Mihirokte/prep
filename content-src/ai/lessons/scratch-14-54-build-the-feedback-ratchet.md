@@ -40,23 +40,14 @@ The loop is:
 | New product need or unresolved tradeoff | Shaped backlog item |
 
 Fix the cause at the earliest effective layer. Do not add another prompt paragraph when a test or permission can make the failure impossible.
-```flow
-dir: LR
-S: Signal | step
-O: Outcome or constraint | step
-R: Root cause | step
-D: Owning layer | step
-C: Durable control | step
-V: Verification | step
-N: Next run | step
-S -> O
-O -> R
-R -> D
-D -> C
-C -> V
-V -> N
-N -> S
-```
+
+1. **Signal.**
+2. **Outcome or constraint.**
+3. **Root cause.**
+4. **Owning layer.**
+5. **Durable control.**
+6. **Verification.**
+7. **Next run.** Feeds back into step 1.
 
 ## Ownership Is Part of the Control
 

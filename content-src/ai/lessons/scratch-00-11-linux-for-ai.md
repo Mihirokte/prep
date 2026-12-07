@@ -24,24 +24,17 @@ This is a survival guide. It covers exactly what you need to operate on a remote
 ## File System Layout
 
 Linux organizes everything under a single root `/`. There is no `C:\` or `/Volumes`. The directories you'll actually touch:
-```flow
-dir: TB
-root: / | step
-home: home/your-username/ Your files — clon... | step
-tmp: tmp/ Temporary files, cleared on reboot | step
-usr: usr/ System programs and libraries | step
-etc: etc/ Config files | step
-varlog: var/log/ Logs — check when something... | store
-mnt: mnt/ or /media/ External drives and v... | step
-proc: proc/ and /sys/ Virtual files — kerne... | step
-root -> home
-root -> tmp
-root -> usr
-root -> etc
-root -> varlog
-root -> mnt
-root -> proc
-```
+
+| Directory | Contents |
+|---|---|
+| `/home/your-username/` | Your files: clone repos, run training |
+| `/tmp/` | Temporary files, cleared on reboot |
+| `/usr/` | System programs and libraries |
+| `/etc/` | Config files |
+| `/var/log/` | Logs: check when something breaks |
+| `/mnt/` or `/media/` | External drives and volumes |
+| `/proc/` and `/sys/` | Virtual files: kernel and hardware info |
+
 Your home directory is `~` or `/home/your-username`. Almost everything you do happens here.
 
 ## Essential Commands

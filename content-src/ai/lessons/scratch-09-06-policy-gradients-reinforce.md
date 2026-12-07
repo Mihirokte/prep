@@ -162,6 +162,19 @@ Refuse REINFORCE-no-baseline on horizons > 500 steps. Refuse continuous-action c
 
 Source: [AI Engineering from Scratch, phase 9, 06-policy-gradients-reinforce](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/09-reinforcement-learning/06-policy-gradients-reinforce), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: When do you parameterize the policy directly instead of picking actions by argmax Q?
+A: When actions are continuous, since you cannot argmax over a 10-dimensional torque, or when you want a stochastic policy, since argmax is deterministic. Policy gradients sample from pi_theta(a|s) and do gradient ascent on expected return with no Bellman recursion.
+Q: Why do the environment's transition probabilities drop out of the policy gradient?
+A: The log-derivative trick turns the gradient into an expectation of G times grad log P(tau; theta). Log P(tau; theta) splits into a sum of log pi_theta(a_t|s_t) plus environment terms that do not depend on theta, so those terms have zero gradient.
+Q: Why does subtracting a baseline b(s_t) leave the gradient unbiased, and what does it buy?
+A: The expectation of b(s_t) * grad log pi(a_t|s_t) is zero because b does not depend on the action. It cuts variance; making b a learned V-hat(s) turns REINFORCE into actor-critic.
+Q: Why use reward-to-go instead of the full episode return for each action?
+A: An action can only affect future rewards, so past rewards add zero-mean noise to its gradient. Reward-to-go is still correct and has lower variance.
+Q: Your policy goes near-deterministic early and stops improving. What happened and what is the fix?
+A: Entropy collapse: the policy stopped exploring and got stuck. Add an entropy bonus beta * H(pi(.|s)) to the objective; a run with beta = 0 and entropy below 0.1 is flagged as collapsed.
+```
+
 ===DEEPER===
 ## Exercises
 

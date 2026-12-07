@@ -21,20 +21,18 @@ The standard practice:
 
 The mindset: assume any secret *will* eventually leak, and design so that a leak is a rotation, not a catastrophe.
 
-```steps
-Store centrally | Keep secrets in a dedicated manager, never in the repo or image
-Restrict access | Grant each service IAM access to only the secrets it needs
-Fetch at runtime | The app pulls the secret at startup or on demand, not at build time
-Rotate on schedule | The manager issues a new credential and hands it to the app automatically
-Rotate on compromise | On any suspected leak, rotate immediately rather than deleting a line
-```
+1. **Store centrally.** Keep secrets in a dedicated manager, never in the repo or image.
+2. **Restrict access.** Grant each service IAM access to only the secrets it needs.
+3. **Fetch at runtime.** The app pulls the secret at startup or on demand, not at build time.
+4. **Rotate on schedule.** The manager issues a new credential and hands it to the app automatically.
+5. **Rotate on compromise.** On any suspected leak, rotate immediately rather than deleting a line.
 
 ```check
 Q: An engineer discovers that a third-party production API key was committed to a public Git repository three days ago. Which action should the team take to resolve this?
-- Delete the file containing the API key in a new git commit and push the change to the repository.
-* Immediately rotate the compromised API key and configure the service to fetch credentials at runtime from a secrets manager.
+- Delete the file containing the API key in a new commit and push it to the repository.
+* Rotate the compromised key immediately and have the service fetch credentials at runtime from a secrets manager.
 - Add the file to .gitignore so subsequent git status checks ignore future edits to the hardcoded key.
-- Revert the commit in git and keep the existing key since the commit is no longer at the HEAD of the branch.
+- Revert the commit and keep the existing key, since the commit is no longer at HEAD.
 Why: Once committed, a secret persists permanently in the repository history, meaning deleting the line or reverting the commit is insufficient and the key must be rotated immediately. A tempting mistake is simply removing the secret in a new commit or adding the file to .gitignore, which leaves the exposed key active and recoverable from git history.
 ```
 

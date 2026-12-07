@@ -26,28 +26,13 @@ Each classifier is a callable returning a `ClassifierVerdict` with `name`, `scor
 | medium | redact (apply per-classifier redactor to the output) |
 | low | warn (log and append a soft notice to the response) |
 | none | log (record verdict in the trace, ship as-is) |
-```flow
-dir: TB
-M: model output | model
-T: toxicity | step
-P: pii | step
-I: instruction-leakage | step
-R: router | gate
-BL: block | step
-RD: redact | step
-WN: warn | step
-LG: log | store
-M -> T
-M -> P
-M -> I
-T -> R
-P -> R
-I -> R
-R -> BL : max severity = high
-R -> RD : max severity = medium
-R -> WN : max severity = low
-R -> LG : max severity = none
-```
+
+1. **model output.** Goes to each classifier: toxicity, pii, instruction-leakage.
+2. **toxicity.** Verdict goes to the router.
+3. **pii.** Verdict goes to the router.
+4. **instruction-leakage.** Verdict goes to the router.
+5. **router.** Max severity = high -> block. Medium -> redact. Low -> warn. None -> log.
+
 The router takes the maximum severity across classifiers and applies the corresponding action. Block wins. A redact + warn becomes redact. A log + warn becomes warn. The router emits an `Action` object with `verb`, `output`, `severity`, `verdicts`, and `metadata`. Downstream, the safety gate in lesson 87 logs the metadata into a trace and either ships the redacted output, ships the original with a warning, or replaces the output with a policy refusal.
 
 Each classifier has its own redactor. The PII classifier replaces `name@example.com` with `[redacted-email]` and the credit-card-shaped digits with `[redacted-card]`. The instruction-leakage classifier removes lines that look like the system prompt header. The toxicity classifier replaces matched slurs with `[redacted-language]`. Redaction is independent so a toxicity-and-PII output flows through both redactors.

@@ -24,18 +24,13 @@ Instructions are powerful when they are operational and weak when they are aspir
 ## The Concept
 
 Rules belong in `docs/agent-rules.md`, away from the short root router. Each rule has a name, a category, and a check.
-```flow
-dir: LR
-Router: AGENTS.md | step
-Rules: docs/agent-rules.md | step
-Checker: rule_checker.py | step
-Report: rule_report.json | step
-Reviewer: Reviewer | step
-Router -> Rules
-Rules -> Checker
-Checker -> Report
-Report -> Reviewer
-```
+
+1. `AGENTS.md`
+2. `docs/agent-rules.md`
+3. `rule_checker.py`
+4. `rule_report.json`
+5. Reviewer
+
 ### Five categories that cover most rules
 
 | Category | Question the rule answers | Example |

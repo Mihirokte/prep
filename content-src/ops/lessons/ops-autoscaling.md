@@ -13,26 +13,19 @@ Two axes:
 
 **Horizontal autoscaling** watches a signal — CPU, request rate, queue depth — and adds or removes instances to keep it near a target.
 
-```flow
-dir: LR
-signal: Watch signal | store
-target: Compare to target | gate
-up: Add instances | step
-down: Remove instances | step
-warm: Warm-up time | gate
-lb: Load balancer | store
-signal -> target : CPU, queue depth
-target -> up : above target
-target -> down : below target
-up -> warm : wait to be ready
-warm -> lb : join rotation
-down -> lb : leave rotation
-``` Two cautions: scale on the metric that actually reflects *your* bottleneck (a queue-backed worker should scale on queue depth, not CPU), and account for **warm-up time** — if a new instance takes 90 seconds to be ready, you must scale *ahead* of the load, not after it has already arrived.
+1. **Watch signal.** Read the signal (CPU, queue depth) and compare it to the target.
+2. **Compare to target.** Above target -> add instances. Below target -> remove instances.
+3. **Add instances.** Wait for the new instances to be ready.
+4. **Warm-up time.** Once ready, the new instances join rotation at the load balancer.
+5. **Remove instances.** Removed instances leave rotation at the load balancer.
+6. **Load balancer.** Instances join and leave its rotation.
+
+Two cautions: scale on the metric that actually reflects *your* bottleneck (a queue-backed worker should scale on queue depth, not CPU), and account for **warm-up time** — if a new instance takes 90 seconds to be ready, you must scale *ahead* of the load, not after it has already arrived.
 
 ```check
 Q: An asynchronous image-processing worker pool reads jobs from a message queue. Each new worker instance takes approximately two minutes to download libraries and initialize before processing jobs. How should you design the autoscaling policy to prevent backlog meltdowns during sudden traffic spikes?
-- Autoscale based on CPU utilization and set up an aggressive scale-down policy.
-* Autoscale based on queue depth and trigger scale-out before the queue reaches capacity to account for instance boot time.
+- Autoscale based on CPU utilization and set up an aggressive scale-down policy for idle workers.
+* Scale on queue depth and trigger scale-out early enough to cover the two-minute boot time.
 - Autoscale based on request rate and wait until instances are fully saturated before requesting new ones.
 - Use vertical scaling to dynamically increase RAM without adding new instances behind a load balancer.
 Why: A queue-backed worker must scale on queue depth because workers can become backlogged while CPU appears normal, and scaling ahead of load accounts for the warm-up delay. Scaling on CPU utilization is a tempting mistake because it is a common default, but it fails to capture the true bottleneck of a queue-driven system.

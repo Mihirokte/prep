@@ -121,6 +121,19 @@ Running an agent economy in 2026:
 
 Source: [AI Engineering from Scratch, phase 16, 21-agent-economies](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/21-agent-economies), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why use Shapley values instead of an equal split or last-contributor-takes-all?
+A: Equal split and last-contributor-takes-all are unfair or gameable. Shapley averages each agent's marginal contribution over all orderings and is the unique allocation satisfying efficiency, symmetry, linearity and null, so it is fair by construction.
+Q: Exact Shapley works for 3 agents. What changes at 10 agents, and what do you do?
+A: Three agents have 6 orderings, but 10 agents have about 3.6M, so exact enumeration does not scale. Sample orderings instead, typically 100-1000.
+Q: Why does a second-price auction make agents bid their true value?
+A: The highest-value proposal wins but pays the second-highest value, so under monotone aggregation overbidding or underbidding cannot improve an agent's outcome. The system can pick the best completion and pay fairly without agents misreporting.
+Q: What makes DID-bound reputation useful for routing, and what keeps it honest?
+A: It is cheap to read ("send hard tasks to high-rep agents") and expensive to forge, because it accumulates over time and is bound to a DID. Contributions that fail verification are slashed, and the decay factor is capped with a reputation floor so legitimate contributors are not wiped out.
+Q: Why must you verify before rewarding in an agent economy?
+A: Credit attribution is only as fair as its verifier, and self-reported quality invites sybil games where one operator runs many fake agents to inflate their share. A cheap verifier can be gamed, while an expensive one such as a human panel does not scale.
+```
+
 ===DEEPER===
 ## Exercises
 

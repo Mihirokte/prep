@@ -146,9 +146,9 @@ For `percent_change` that is `0x40 + 0`, and the 16 bytes are `85 ff 74 09 29 fe
 
 ```check
 Q: You are analyzing a relocatable ELF object file (ET_REL) where sh_addr is 0 for all sections. A symbol table entry for labels.rel has st_shndx pointing to section .rodata, st_value equal to 0x0, and st_size equal to 20. How should your reader locate the exact 20 bytes of labels.rel in the file?
-- Read 20 bytes starting directly at file offset 0x00000000.
-* Look up the section header for .rodata to find its sh_offset, then read 20 bytes starting at sh_offset + 0x0.
-- Map the virtual address 0x0 through the PT_LOAD program header to find the target file offset.
+- Read 20 bytes starting directly at file offset 0x00000000, since st_value is absolute.
+* Find .rodata's sh_offset in its section header, then read 20 bytes at sh_offset + 0x0.
+- Map virtual address 0x0 through the PT_LOAD program header to find the file offset.
 - Inspect the symbol table (.symtab) to find the file offset recorded in the st_shndx field.
 Why: In an ELF relocatable object, st_value is an offset relative to the section's start, so the file offset must be calculated as sh_offset + st_value - sh_addr. Treating st_value directly as an offset from the start of the file (0x00) is a common failure mode that points to the beginning of the ELF header instead of the section data. Relocatable objects do not have PT_LOAD program headers, and st_shndx stores a section index rather than a file offset.
 ```

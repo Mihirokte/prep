@@ -70,14 +70,11 @@ For any point $x$, the expected prediction error under squared loss decomposes e
 The noise term is irreducible. No model can do better than $\sigma^2$ on noisy data. Your job is to find the right balance between $\text{bias}^2$ and variance.
 
 ### Model Complexity vs Error
-```flow
-dir: LR
-A: Simple Model | model
-B: Sweet Spot | step
-C: Complex Model | model
-A -> B : increase complexity
-B -> C : increase complexity
-```
+
+1. **Simple Model.** Increase complexity to reach the sweet spot.
+2. **Sweet Spot.** Increase complexity further to reach the complex model.
+3. **Complex Model.** The high-complexity end.
+
 The classic U-shaped curve:
 
 | Complexity | Bias | Variance | Total Error |
@@ -100,16 +97,12 @@ The regularization strength (lambda, dropout rate, number of epochs) directly co
 ### Double Descent: The Modern Perspective
 
 Classical theory says: after the sweet spot, more complexity always hurts. But research since 2019 has shown something unexpected. If you keep increasing model capacity far past the interpolation threshold (where the model has enough parameters to perfectly fit training data), test error can decrease again.
-```flow
-dir: LR
-A: Underfit Zone | step
-B: Classical Sweet Spot | step
-C: Interpolation Threshold | step
-D: Double Descent - Error Drops Again | step
-A -> B
-B -> C
-C -> D
-```
+
+1. **Underfit Zone.**
+2. **Classical Sweet Spot.**
+3. **Interpolation Threshold.**
+4. **Double Descent.** Error drops again.
+
 This "double descent" phenomenon explains why massively overparameterized neural networks (with far more parameters than training examples) still generalize well. The classical bias-variance tradeoff is not wrong, but it is incomplete for the modern regime.
 
 Key observations about double descent:
@@ -129,26 +122,15 @@ Why does this happen? At the interpolation threshold, the model has just enough 
 For practical purposes: if you are using neural networks or large tree ensembles, do not stop at the interpolation threshold. Either stay well below it (with explicit regularization) or go well past it. The worst place to be is right at the threshold.
 
 ### Diagnosing Your Model
-```flow
-dir: TB
-A: Compare train error vs test error | step
-B: Large gap? | gate
-C: High variance - overfitting | step
-D: Both errors high? | gate
-E: High bias - underfitting | step
-F: Good fit | step
-G: More data / Regularize / Simpler model | model
-H: More features / Complex model / Less... | model
-I: Deploy | step
-A -> B
-B -> C : Yes
-B -> D : No
-D -> E : Yes
-D -> F : No
-C -> G
-E -> H
-F -> I
-```
+
+Compare train error vs test error, then:
+
+| Large gap? | Both errors high? | Diagnosis | Next step |
+|---|---|---|---|
+| Yes | - | High variance - overfitting | More data / Regularize / Simpler model |
+| No | Yes | High bias - underfitting | More features / Complex model / Less regularization |
+| No | No | Good fit | Deploy |
+
 | Symptom | Diagnosis | Fix |
 |---------|-----------|-----|
 | High train error, high test error | Bias | More features, complex model, less regularization |
@@ -193,18 +175,13 @@ Why it works mathematically: if you average $N$ independent predictions, each wi
 ### Learning Curves
 
 Learning curves plot training and validation error as a function of training set size. They are the most practical diagnostic tool you have. Unlike a single train/test comparison, learning curves show you the trajectory of your model and tell you whether more data will help.
-```flow
-dir: TB
-HB1: Small N: both errors high | step
-HB2: Large N: both errors converge to HIGH... | step
-HV1: Small N: train low, test high (big gap) | step
-HV2: Large N: gap shrinks but slowly | step
-GF1: Small N: some gap | step
-GF2: Large N: both converge to LOW error | step
-HB1 -> HB2
-HV1 -> HV2
-GF1 -> GF2
-```
+
+| Case | Small N | Large N |
+|---|---|---|
+| High bias | Both errors high | Both errors converge to HIGH error |
+| High variance | Train low, test high (big gap) | Gap shrinks but slowly |
+| Good fit | Some gap | Both converge to LOW error |
+
 How to read them:
 
 | Scenario | Training Error | Validation Error | Gap | What It Means | What to Do |
@@ -226,24 +203,12 @@ There are two approaches:
 **Approach 2: Vary model complexity, fixed data.** Hold the data constant. Sweep a complexity parameter (polynomial degree, tree depth, number of layers). Measure training error and validation error at each complexity. This is a validation curve and shows the bias-variance tradeoff directly.
 
 Both approaches complement each other. The first tells you if more data will help. The second tells you if a different model will help. Run both before making decisions about your next step.
-```flow
-dir: TB
-A: Model underperforming | model
-B: Generate learning curve | step
-C: Gap between train and val? | gate
-D: More data will help | step
-E: More data will NOT help | step
-F: Regularize or simplify | step
-G: Generate validation curve | step
-H: Try more complex model | model
-A -> B
-B -> C
-C -> D : Large gap, val still decreasing
-C -> E : Small gap, both high
-C -> F : Large gap, val flat
-E -> G
-G -> H
-```
+
+1. **Model underperforming.** Start here.
+2. **Generate learning curve.** Then check the gap between train and val.
+3. **Large gap, val still decreasing.** More data will help.
+4. **Large gap, val flat.** Regularize or simplify.
+5. **Small gap, both high.** More data will NOT help. Generate a validation curve, then try a more complex model.
 
 ## Build It
 

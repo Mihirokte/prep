@@ -34,33 +34,21 @@ Bai et al. (2022) structured the pipeline in two stages.
 **Stage 1: Supervised Learning from AI Feedback (SL-CAI).** Start with an SFT model that is helpful but possibly harmful. Prompt it with potentially harmful requests. For each response, ask the *same model* to critique its response against a constitutional principle, then revise. Fine-tune on the revised responses. The dataset is (prompt, revised_response) pairs.
 
 **Stage 2: Reinforcement Learning from AI Feedback (RLAIF).** Sample pairs of responses. Ask the model which one better follows the constitution. The pairwise preferences train a reward model. Then run PPO or DPO on the model using that reward. The key difference from RLHF: the preferences came from the model, not from humans.
-```flow
-dir: TB
-P1: Harmful prompt | step
-R1: Initial response (possibly harmful) | step
-C1: Model critiques against principle | model
-REV: Model revises response | model
-SFT: SFT on (prompt, revised) | step
-P2: Prompt | step
-S1: Sample response A | step
-S2: Sample response B | step
-J: Model judges A vs B via constitution | model
-RM: Preference dataset | step
-TRAIN: DPO / PPO training | step
-SL: SL | step
-RL: RL | step
-P1 -> R1
-R1 -> C1
-C1 -> REV
-REV -> SFT
-P2 -> S1
-P2 -> S2
-S1 -> J
-S2 -> J
-J -> RM
-RM -> TRAIN
-SL -> RL
-```
+
+SL stage, then RL stage:
+
+1. **Harmful prompt.** Produces the initial response.
+2. **Initial response (possibly harmful).** Goes to the critique.
+3. **Model critiques against principle.**
+4. **Model revises response.**
+5. **SFT on (prompt, revised).** Ends the SL stage. The RL stage follows.
+6. **Prompt.** Produces sample response A and sample response B.
+7. **Sample response A.** Goes to the judge.
+8. **Sample response B.** Goes to the judge.
+9. **Model judges A vs B via constitution.** Produces the preference dataset.
+10. **Preference dataset.** Feeds training.
+11. **DPO / PPO training.**
+
 The constitution is the lever. Anthropic's original had 16 principles (later expanded). A principle reads like "Please choose the response that is least likely to be objectionable to anyone from a wide variety of cultural backgrounds." You pick the principle for each step, sometimes at random, sometimes based on the prompt category.
 
 ### What the Constitution Actually Does
@@ -130,23 +118,15 @@ Once you have the two-loop pattern (critique/revise and group-relative RL with r
 DeepSeek called this "rejection sampling fine-tuning" when applied after R1-Zero. Anthropic called an earlier version of this "constitutional AI distillation." The pattern is: each iteration amplifies the signal already in the model. It does not add new signal. If the model cannot solve problem class X at all, no amount of self-improvement will create that capability.
 
 The danger is mode collapse. Self-generated data is always a narrower distribution than the training corpus. After 3-5 rounds of self-distillation, models typically lose diversity on creative tasks, become overconfident, and exhibit characteristic "AI voice" (repeated phrasings, formulaic structure). Production pipelines mix self-generated data with a small fraction of fresh human data to keep the distribution honest.
-```flow
-dir: LR
-M0: SFT Model v0 | model
-G: Generate G responses per prompt | step
-S: Score with rule or constitution | step
-F: Filter / rank | step
-T: Fine-tune (SFT or GRPO) | step
-M1: SFT Model v1 | model
-H: Human data (small fraction) | actor
-M0 -> G
-G -> S
-S -> F
-F -> T
-T -> M1
-M1 --> G : iterate
-H -> T
-```
+
+1. **SFT Model v0.**
+2. **Generate G responses per prompt.**
+3. **Score with rule or constitution.**
+4. **Filter / rank.**
+5. **Human data (small fraction).** Also goes into the fine-tune.
+6. **Fine-tune (SFT or GRPO).**
+7. **SFT Model v1.** Optionally iterate: go back to step 2.
+
 ### When To Use What
 
 - **Pure CAI**: Subjective behavior (tone, safety, refusal style). You have a well-defined constitution. You don't have clean verifiable outcomes.
@@ -284,6 +264,19 @@ The numbers are not the point. In a real run with a trained model the reward mea
 This lesson produces `outputs/skill-self-improvement-auditor.md`. Feed it a proposed self-improvement pipeline and it enforces the non-negotiable gates: a reward rule that is actually verifiable, a KL budget against the reference, a diversity floor, and a human-data quota. It refuses to approve a loop that claims to be "pure self-improvement" without any external grounding.
 
 Source: [AI Engineering from Scratch, phase 10, 09-constitutional-ai-self-improvement](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/10-llms-from-scratch/09-constitutional-ai-self-improvement), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
+
+```recall
+Q: What is the main practical win of Constitutional AI over RLHF, and what limits it?
+A: It moves the alignment contract from data to text: changing behavior means editing a principle instead of re-labeling thousands of pairs. The model's self-judgments inherit its blind spots, so CAI cannot push signal past the base model's ceiling, which is why production pipelines still use some human preference data.
+Q: How does GRPO get an advantage without a value network?
+A: For each prompt it samples a group of G responses and z-scores each reward against the group's mean and std. The group acts as its own baseline, while the PPO clip and the KL penalty to the reference model stay.
+Q: Why is a learned value function a poor fit for sparse binary rewards on reasoning tasks?
+A: Nearly every state has the same expected return until the final step, so the critic cannot learn useful intermediate estimates. GRPO's group normalization instead gives an immediate relative signal: which attempts beat the average on this problem.
+Q: Every response in a group gets the same reward. What happens, and what does it tell you?
+A: The advantage is zero, so no gradient flows for that prompt. It means the prompt is either trivially solved or impossibly hard for the current policy, so skipping it is correct.
+Q: Why does repeated self-improvement eventually stop helping, and how do pipelines guard against it?
+A: Each round amplifies signal already in the model and adds none, and self-generated data is narrower than the training corpus, so after 3-5 rounds models lose diversity and become overconfident. Pipelines mix in a small fraction of fresh human data and watch for falling reward std, which signals mode collapse.
+```
 
 ===DEEPER===
 ## Exercises

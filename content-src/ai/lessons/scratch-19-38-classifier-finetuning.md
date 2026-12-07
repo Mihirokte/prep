@@ -27,20 +27,14 @@ The two right options are head swap with the body frozen, and head swap with the
 This lesson builds both, so you can compare them on the same fixture.
 
 ## The Concept
-```flow
-dir: LR
-T: Tokens | step
-E: Token + position embeddings | model
-B: Transformer body N blocks | model
-H1: Old: LM head vocab projection | step
-H2: New: classifier head linear to 2 logits | model
-L: Cross-entropy loss vs label | step
-T -> E
-E -> B
-B -> H1
-B -> H2
-H2 -> L
-```
+
+1. **Tokens.**
+2. **Token + position embeddings.**
+3. **Transformer body** (N blocks). Feeds both heads below.
+4. **Old: LM head** (vocab projection).
+5. **New: classifier head** (linear to 2 logits). Feeds the loss.
+6. **Cross-entropy loss** vs label.
+
 The model is a function `f_theta(tokens) -> hidden_states`. The head is a function `g_phi(hidden) -> logits`. Swapping heads means keeping `theta` and replacing `g_phi`. The body's parameters are the expensive part. The head is a single linear layer.
 
 Two trainable parameter sets matter:
@@ -61,20 +55,13 @@ A classifier needs one vector per sequence, not one vector per token. Three comm
 - **Last-token pool**: use the last non-padding token. This is what GPT-class classifiers do.
 
 This lesson uses mean pooling with explicit attention-mask weighting. It is the simplest, gives a stable signal across sequence lengths, and does not require pretraining a CLS token.
-```flow
-dir: LR
-H: Hidden states B x T x D | step
-M: Mask out pads | step
-S: Sum across T | step
-N: Divide by non-pad count | step
-P: Pooled B x D | step
-C: Classifier head D x 2 | model
-H -> M
-M -> S
-S -> N
-N -> P
-P -> C
-```
+
+1. **Hidden states** B x T x D.
+2. **Mask out pads.**
+3. **Sum across T.**
+4. **Divide by non-pad count.**
+5. **Pooled** B x D.
+6. **Classifier head** D x 2.
 
 ## The Data
 
@@ -100,25 +87,16 @@ The three headline metrics:
 A confusion matrix prints the four counts as a 2x2 grid. The demo writes this to stdout for both training regimes.
 
 ## Architecture
-```flow
-dir: TB
-Toks: SMS fixture 800 labelled | store
-Tok: ByteTokenizer vocab 260 | step
-DS: ClassificationDataset pad + mask | step
-DL: DataLoader batched | step
-M: Classifier body + mean-pool + head | model
-L: Cross-entropy loss | step
-O: Adam optimiser | step
-E: Evaluator P / R / F1 | step
-Toks -> Tok
-Tok -> DS
-DS -> DL
-DL -> M
-M -> L
-L -> O
-O -> M : head-only
-M -> E
-```
+
+1. **SMS fixture** (800 labelled).
+2. **ByteTokenizer** (vocab 260).
+3. **ClassificationDataset** (pad + mask).
+4. **DataLoader** (batched).
+5. **Classifier** (body + mean-pool + head). Its output goes to the loss and to the evaluator.
+6. **Cross-entropy loss.**
+7. **Adam optimiser.** Updates the classifier, head-only.
+8. **Evaluator** (P / R / F1).
+
 The body is a deliberately tiny transformer: vocab 260, hidden 64, 4 heads, 2 blocks, max sequence 32. It is small enough to train both regimes to convergence inside ninety seconds on CPU. It is not pretrained in the lesson; instead, the `pretrain_quick` helper does five epochs of LM training on the same fixture's text to give the body a non-trivial starting point. This keeps the lesson self-contained.
 
 ## What you will build

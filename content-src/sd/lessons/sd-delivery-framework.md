@@ -6,14 +6,12 @@ minutes: 5
 ---
 Hello Interview's delivery framework exists to stop you running out of time. For a 45–60 min round:
 
-```steps
-Requirements (~5 min) | Functional ("users should be able to..."), then non-functional, quantified: "search under 500ms" beats "fast". Prioritise; a long list hurts you.
-Core entities (~2 min) | Just the nouns: User, Tweet, Follow. Don't fill columns yet.
-API (~5 min) | Define the contract before the architecture. Default REST. Never take the current user id from the request body; derive it from the auth token.
-Data flow, optional (~5 min) | Only for pipeline systems, such as a crawler.
-High-level design (~10-15 min) | Boxes and arrows that satisfy the API, one endpoint at a time. Stay simple; note where you will add complexity later.
-Deep dives (~10 min) | Harden against the non-functional requirements: scale, bottlenecks, edge cases.
-```
+1. **Requirements (~5 min).** Functional ("users should be able to..."), then non-functional, quantified: "search under 500ms" beats "fast". Prioritise; a long list hurts you.
+2. **Core entities (~2 min).** Just the nouns: User, Tweet, Follow. Don't fill columns yet.
+3. **API (~5 min).** Define the contract before the architecture. Default REST. Never take the current user id from the request body; derive it from the auth token.
+4. **Data flow, optional (~5 min).** Only for pipeline systems, such as a crawler.
+5. **High-level design (~10-15 min).** Boxes and arrows that satisfy the API, one endpoint at a time. Stay simple; note where you will add complexity later.
+6. **Deep dives (~10 min).** Harden against the non-functional requirements: scale, bottlenecks, edge cases.
 
 The shape of the conversation:
 
@@ -34,9 +32,9 @@ A compressed mental checklist: **scope → ground in data/APIs → commit to a s
 ```check
 Q: Ten minutes into a 45-minute design round you are drawing boxes for a feed service, but you have not yet written down what the system's endpoints are. What does the framework say to do?
 - Keep drawing and let the API fall out of the architecture at the end.
-* Stop and define the API contract first, then build the high-level design to satisfy it one endpoint at a time.
-- Skip the API and move straight to deep dives, since the interviewer cares most about scale.
-- Define the database columns for every entity before touching the API.
+* Stop and define the API contract first, then design to satisfy each endpoint.
+- Skip the API and jump to deep dives, since interviewers care most about scale.
+- Define the database columns for every core entity first, then derive the API.
 Why: The framework defines the contract before the architecture, so the high-level design has a concrete target. Core entities stay as just the nouns until later; filling in columns early spends time the deep dives need.
 ```
 

@@ -124,6 +124,19 @@ This lesson produces `outputs/skill-qwen-vl-pipeline-designer.md`. Given a video
 
 Source: [AI Engineering from Scratch, phase 12, 09-qwen-vl-family-dynamic-fps](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/12-multimodal-ai/09-qwen-vl-family-dynamic-fps), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: Why does M-RoPE split the hidden dimension into temporal, height and width bands?
+A: Each band rotates by its own axis position, so one encoding covers text, images (t = 0) and video (t = frame time) with no position table and no branching code. A patch at (t, h, w) gets a separate rotation for each band.
+Q: What changed in Qwen2.5-VL when the temporal position IDs moved from frame index to absolute time?
+A: The gap between two frames' IDs now tracks the actual seconds between them, so the model can say "at 0:04 the cat jumps" even when FPS varies. No extra text tokens carry the time, so it adds no sequence length.
+Q: How do you pick an FPS for a video under a fixed token budget?
+A: Compute fps_max = B / (T * tokens_per_frame), choose a rate from {1, 2, 4, 8} at or below it, and go higher for high motion and lower for slow footage. For example, 60 seconds at 4 FPS and 81 tokens per frame is 19440 tokens, which fits a 32k context.
+Q: Why did training on explicit JSON tool-call output matter for Qwen2.5-VL agents?
+A: JSON output parses deterministically, while free-form text like "click at (1024, 512)" needs regex and ambiguity handling. The lesson credits this shift for ScreenSpot jumping from 55% in Qwen2-VL to 84%.
+Q: What did Qwen2-VL's native dynamic resolution replace, and what did it remove?
+A: It replaced Qwen-VL's fixed 448x448 input and Q-Former with a ViT that accepts any HxW divisible by 28 plus an MLP projector. There is no resize, no tiling and no thumbnail; a 1120x672 image simply becomes 960 visual tokens.
+```
+
 ===DEEPER===
 ## Exercises
 

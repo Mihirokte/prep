@@ -28,12 +28,10 @@ Convolution was not invented for deep learning. It is the same operation that po
 ### One kernel, sliding
 
 A 2D convolution takes a small weight matrix called the kernel (or filter), slides it across the input, and at each location computes the sum of element-wise products. That sum becomes one output pixel.
-```flow
-dir: LR
-K1: learned weights | step
-O1: 3 x 3 map | step
-K1 -> O1
-```
+
+1. Learned weights (the kernel).
+2. 3 x 3 map, produced from the learned weights.
+
 A concrete 3x3 example on a 5x5 input (no padding, stride 1):
 ```
 Input X (5 x 5):                Kernel W (3 x 3):
@@ -127,22 +125,15 @@ That last line is the one you will calculate when planning a model. A 64-channel
 ### The im2col trick
 
 Nested loops are easy to read but slow. GPUs want big matrix multiplies. The trick: flatten every receptive-field window of the input into one column of a big matrix, flatten the kernel into a row, and the whole convolution becomes a single matmul.
-```flow
-dir: LR
-X: Input (C_in, H, W) | step
-IM2COL: im2col (extract patches) | step
-COLS: Cols matrix (C_in * K * K, H_out * W_... | step
-W: Weight (C_out, C_in, K, K) | step
-FLAT: Flatten (C_out, C_in * K * K) | step
-MM: matmul | step
-OUT: Output (C_out, H_out * W_out) reshape... | step
-X -> IM2COL
-IM2COL -> COLS
-W -> FLAT
-FLAT -> MM
-COLS -> MM
-MM -> OUT
-```
+
+1. **Input (C_in, H, W).** Goes into im2col.
+2. **im2col (extract patches).** Produces the cols matrix.
+3. **Cols matrix (C_in * K * K, H_out * W_out).** Goes into the matmul.
+4. **Weight (C_out, C_in, K, K).** Goes into flatten.
+5. **Flatten (C_out, C_in * K * K).** Goes into the matmul.
+6. **matmul.** Combines the flattened weight and the cols matrix into the output.
+7. **Output (C_out, H_out * W_out),** then reshape.
+
 Every production conv implementation is some variant of this plus cache-tiling tricks (direct conv, Winograd, FFT conv for large kernels). Understand im2col and you understand the core.
 
 ### Receptive field

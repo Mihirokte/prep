@@ -10,18 +10,11 @@ At each step the model outputs a score for every token in its vocabulary. How th
 
 The raw per-token scores are logits. Softmax turns them into a probability distribution. Sampling then picks a token from that distribution. The decoding parameters reshape the distribution before the pick.
 
-```flow
-dir: LR
-logits: Raw logits | model
-temp: Temperature scale | step
-soft: Softmax | step
-trunc: top-p / top-k cut | gate
-pick: Sample token | step
-logits -> temp : scores
-temp -> soft : scaled
-soft -> trunc : probabilities
-trunc -> pick : kept set
-```
+1. **Raw logits.** The scores go to temperature scaling.
+2. **Temperature scale.** The scaled logits go to softmax.
+3. **Softmax.** The probabilities go to the cut.
+4. **top-p / top-k cut.** The kept set goes to sampling.
+5. **Sample token.** Picks the token from the kept set.
 
 - Temperature divides the logits before softmax. Low temperature sharpens the distribution toward the top token; high temperature flattens it, giving rarer tokens a chance.
 - Top-k keeps only the k highest-probability tokens, then renormalises and samples among them.

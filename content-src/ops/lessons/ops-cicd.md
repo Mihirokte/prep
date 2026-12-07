@@ -29,10 +29,10 @@ Principles that make it work: keep the pipeline **fast** (developers won't wait 
 
 ```check
 Q: A team wants to align their deployment pipeline with core CI/CD principles. Which practice correctly reflects these principles?
-- Rebuilding separate binary packages inside the staging and production environments to match their specific target OS libraries.
-* Building and testing a container image once in CI, then promoting that exact image unchanged through staging to production.
-- Running automated unit tests only when pushing code directly to the production branch.
-- Allowing builds with intermittent test failures to proceed directly to deployment so long as the developer manual check passes.
+- Rebuilding separate binary packages inside staging and production to match each environment's OS libraries.
+* Building and testing one container image in CI, then promoting that exact image to staging and production.
+- Running automated unit tests only when developers push code directly to the production release branch.
+- Letting builds with intermittent test failures deploy as long as the developer's manual check passes.
 Why: Producing a single immutable, versioned artifact in CI and promoting it unchanged ensures that what was tested is identical to what runs in production. Rebuilding per environment introduces environmental discrepancies, and ignoring test failures or testing only on prod undermines pipeline trustworthiness and early integration checks.
 ```
 

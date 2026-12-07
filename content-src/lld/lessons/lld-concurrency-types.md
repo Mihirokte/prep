@@ -18,22 +18,22 @@ Most problems *start* as Correctness and grow Coordination/Scarcity as follow-up
 
 The classic Correctness bug is **check-then-act**: "check if the seat is free" then "book it" as two separate steps lets two threads both pass the check before either acts. The fix is making check-and-act *one* atomic operation under a single lock — not two separate locked operations. This exact shape recurs in Parking Lot, Movie Booking, Amazon Locker, and Library ("two members borrow the last copy").
 
-```flow
-dir: LR
-t1: Thread 1 | actor
-t2: Thread 2 | actor
-check: Seat free? | gate
-book: Book seat | step
-t1 -> check : reads free
-t2 -> check : reads free
-check -> book : both pass
-t1 -> book : books it
-t2 -> book : double-books
+```mermaid
+sequenceDiagram
+    participant T1 as Thread 1
+    participant T2 as Thread 2
+    participant Check as Seat free?
+    participant Book as Book seat
+    T1->>Check: reads free
+    T2->>Check: reads free
+    Note over T1,Check: both pass the check
+    T1->>Book: books it
+    T2->>Book: double-books
 ```
 
 ```check
 Q: In a package locker system, two users concurrently attempt to reserve the last available locker compartment. To prevent double-booking, how should the reservation logic be implemented?
-- Acquire a lock to read if the locker is free, release it, and then acquire another lock to reserve it if it was free.
+- Lock to check the locker is free, release, then take a second lock to reserve it.
 * Enclose both checking locker availability and updating its reservation state within a single atomic lock boundary.
 - Replace locks entirely with a Semaphore initialized to the total count of all lockers in the system.
 - Store the locker status in an immutable data structure so readers never block writers.

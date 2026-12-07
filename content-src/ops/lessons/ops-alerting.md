@@ -15,27 +15,20 @@ Principles for alerts worth waking someone for:
 
 The test for any alert: *"if this fires and the human does nothing, was that the right outcome?"* If yes often enough, delete or downgrade it.
 
-```flow
-dir: TB
-cond: Condition fires | step
-symptom: Hurts users now | gate
-actionable: Human can act now | gate
-page: Page on-call | step
-ticket: Make a ticket | step
-drop: Delete or downgrade | gate
-cond -> symptom : evaluate
-symptom -> drop : no user pain
-symptom -> actionable : user pain
-actionable -> ticket : act later
-actionable -> page : act now
-```
+When a condition fires, evaluate it:
+
+| Hurts users now | Human can act now | Action |
+|---|---|---|
+| No user pain | (not asked) | Delete or downgrade |
+| User pain | Act later | Make a ticket |
+| User pain | Act now | Page on-call |
 
 ```check
 Q: A platform team is redesigning their alerting rules to reduce alert fatigue. Which of the following alerting rules should be configured to immediately page the on-call engineer at night?
 - Page the on-call engineer whenever an internal database instance reaches 92% CPU utilization for two minutes.
-- Page the on-call engineer whenever an automated nightly backup fails to complete.
+- Page the on-call engineer whenever an automated nightly backup job fails to complete on time.
 * Page the on-call engineer when user-facing checkout error rates breach the service level objective.
-- Page the on-call engineer whenever a background job discovers that a customer invoice PDF cannot be generated until business hours.
+- Page the on-call engineer whenever an invoice PDF job fails but can wait for business hours.
 Why: Alerts that wake someone up should focus on symptoms affecting users that require immediate human action, such as user error rates breaching an SLO. High CPU is a cause metric that often causes alert fatigue without hurting users, while non-urgent background tasks should be routed as tickets.
 ```
 

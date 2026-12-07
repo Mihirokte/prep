@@ -147,6 +147,19 @@ Save as `outputs/skill-tts-designer.md`. Design a TTS pipeline for a given voice
 
 Source: [AI Engineering from Scratch, phase 6, 07-text-to-speech](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/06-speech-and-audio/07-text-to-speech), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
+```recall
+Q: When a TTS system mispronounces a word, how does the three-part model help you debug it?
+A: TTS splits into a text frontend (normalize text, convert to phonemes), an acoustic model (text -> mel) and a vocoder (mel -> waveform). Pronunciation errors like "Dr." read as "Drive" or an unknown proper noun point to the frontend, so normalize before the phonemizer and ship a fallback grapheme-to-phoneme model.
+Q: Why is FastSpeech 2 much faster than Tacotron 2, and what does it give up?
+A: Tacotron 2 decodes mel frames autoregressively, which is slow and wobbly on long text. FastSpeech 2 is non-autoregressive with a duration predictor that sets how many frames each phoneme gets, so it runs in one pass about 10x faster but loses some naturalness.
+Q: You need real-time English TTS on a CPU versus zero-shot voice cloning. Which open models fit each, and why?
+A: Kokoro (82M params) is CPU-runnable and best-in-class for real-time English. F5-TTS (335M) uses flow matching and clones a voice from 5 seconds of reference audio, so it leads on quality and cloning.
+Q: MOS is the gold standard. Why do teams also use CER via Whisper and UTMOS?
+A: MOS is crowd-sourced and painfully slow. UTMOS is a reference-free neural MOS predictor used for leaderboards, and running TTS output through Whisper to compute CER against the input text is a proxy for intelligibility.
+Q: Kokoro output fed into a 16 kHz pipeline sounds wrong. What is the cause?
+A: Kokoro outputs 24 kHz audio, so a pipeline expecting 16 kHz needs a resample or you get aliasing.
+```
+
 ===DEEPER===
 ## Exercises
 

@@ -34,34 +34,14 @@ This lesson teaches you to find those bugs.
 Forget print-and-pray debugging. Neural network debugging requires a systematic approach because the feedback loop is slow (minutes to hours per training run) and the symptoms are ambiguous (bad loss could mean 20 different things).
 
 The golden rule: **start simple, add complexity one piece at a time, and verify each piece independently.**
-```flow
-dir: TB
-A: Loss not decreasing | step
-B: Check learning rate | gate
-C: Loss oscillates or explodes | step
-D: Loss barely moves | step
-E: Check gradients | gate
-F: Dead ReLUs or vanishing gradients | step
-G: Exploding gradients | step
-H: Check data pipeline | gate
-I: Random-chance accuracy | step
-J: Model learns noise | model
-K: Check architecture | gate
-L: Underfitting | step
-M: Optimization difficulty | step
-A -> B
-B -> C : Too high
-B -> D : Too low
-B -> E : Reasonable
-E -> F : All zeros
-E -> G : NaN/Inf
-E -> H : Normal
-H -> I : Labels shuffled
-H -> J : Preprocessing bug
-H -> K : Data is fine
-K -> L : Too small
-K -> M : Too deep
-```
+
+When loss is not decreasing, check in order:
+
+1. **Check learning rate.** Too high -> loss oscillates or explodes. Too low -> loss barely moves. Reasonable -> check gradients.
+2. **Check gradients.** All zeros -> dead ReLUs or vanishing gradients. NaN/Inf -> exploding gradients. Normal -> check the data pipeline.
+3. **Check data pipeline.** Labels shuffled -> random-chance accuracy. Preprocessing bug -> model learns noise. Data is fine -> check the architecture.
+4. **Check architecture.** Too small -> underfitting. Too deep -> optimization difficulty.
+
 ### Symptom 1: Loss Not Decreasing
 
 This is the most common complaint. The training loop runs, epochs tick by, and the loss stays flat or oscillates wildly.
@@ -109,27 +89,15 @@ Agreement metric (relative difference):
 \text{rel\_diff} = \frac{\lvert \text{grad\_analytical} - \text{grad\_numerical} \rvert}{\max(\lvert \text{grad\_analytical} \rvert, \lvert \text{grad\_numerical} \rvert, 10^{-8})}
 ```
 If `rel_diff < 1e-5`: correct. If `rel_diff > 1e-3`: almost certainly a bug.
-```flow
-dir: LR
-A: Parameter w | step
-B: w + eps | step
-C: w - eps | step
-D: Forward pass | step
-E: Forward pass | step
-F: loss+ | step
-G: loss- | step
-H: (loss+ - loss-) / 2eps | step
-I: Compare to backprop gradient | step
-A -> B
-A -> C
-B -> D
-C -> E
-D -> F
-E -> G
-F -> H
-G -> H
-H -> I
-```
+
+1. **Parameter w.** Branches into w + eps and w - eps.
+2. **w + eps.** Runs a forward pass.
+3. **w - eps.** Runs a forward pass.
+4. **loss+.** Output of the forward pass on w + eps.
+5. **loss-.** Output of the forward pass on w - eps.
+6. **(loss+ - loss-) / 2eps.** Combines loss+ and loss-.
+7. **Compare to backprop gradient.** The final check.
+
 ### Technique 2: Activation Statistics
 
 Monitor the mean and standard deviation of activations after each layer during training. Healthy networks maintain activations with mean near 0 and std near 1 (after normalization) or at least bounded.
@@ -144,27 +112,14 @@ Monitor the mean and standard deviation of activations after each layer during t
 ### Technique 3: Gradient Flow Visualization
 
 Plot the average gradient magnitude for each layer. In a healthy network, gradient magnitudes should be roughly similar across layers. If early layers have gradients 1000x smaller than later layers, you have vanishing gradients.
-```flow
-dir: LR
-L1: Layer 1 grad: 0.05 | step
-L2: Layer 2 grad: 0.04 | step
-L3: Layer 3 grad: 0.06 | step
-L4: Layer 4 grad: 0.05 | step
-L1 -> L2
-L2 -> L3
-L3 -> L4
-```
 
-```flow
-dir: LR
-V1: Layer 1 grad: 0.0001 | step
-V2: Layer 2 grad: 0.003 | step
-V3: Layer 3 grad: 0.02 | step
-V4: Layer 4 grad: 0.08 | step
-V1 -> V2
-V2 -> V3
-V3 -> V4
-```
+| Layer | Healthy grad | Vanishing grad |
+|---|---|---|
+| Layer 1 | 0.05 | 0.0001 |
+| Layer 2 | 0.04 | 0.003 |
+| Layer 3 | 0.06 | 0.02 |
+| Layer 4 | 0.05 | 0.08 |
+
 ### Technique 4: The Overfit-One-Batch Test
 
 The single most important debugging technique in deep learning.
@@ -183,20 +138,16 @@ This takes 30 seconds to run and saves hours of debugging full training runs.
 ### Technique 5: Learning Rate Finder
 
 Leslie Smith (2017) proposed sweeping the learning rate from very small (1e-7) to very large (10) over one epoch while recording the loss. Plot loss vs learning rate. The optimal learning rate is roughly 10x smaller than the rate where loss starts decreasing fastest.
-```flow
-dir: TB
-A: 1e-7: loss=2.3 | step
-B: 1e-5: loss=2.3 | step
-C: 1e-3: loss=1.8 | step
-D: 1e-2: loss=0.9 -- steepest | step
-E: 1e-1: loss=0.5 | step
-F: 1.0: loss=NaN -- too high | step
-A -> B
-B -> C
-C -> D
-D -> E
-E -> F
-```
+
+| Learning rate | Loss | Note |
+|---|---|---|
+| 1e-7 | 2.3 | |
+| 1e-5 | 2.3 | |
+| 1e-3 | 1.8 | |
+| 1e-2 | 0.9 | steepest |
+| 1e-1 | 0.5 | |
+| 1.0 | NaN | too high |
+
 Best LR in this example: ~1e-3 (one order of magnitude before the steepest point).
 
 ### Common PyTorch Bugs

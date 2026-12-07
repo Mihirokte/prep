@@ -41,41 +41,22 @@ The simplest optimizer. Compute the gradient of the loss with respect to every w
 w = w - \text{lr} \cdot \text{gradient}
 ```
 That is the entire algorithm. One line.
-```flow
-dir: TB
-A: * Starting point (high loss) | step
-B: Moving downhill, against the gradient | step
-C: Approaching minimum | step
-D: o Minimum (low loss) | step
-A -> B
-B -> C
-C -> D
-```
+
+1. **Starting point** (high loss).
+2. **Moving downhill**, against the gradient.
+3. **Approaching minimum.**
+4. **Minimum** (low loss).
+
 ### Learning rate: the most important hyperparameter
 
 The learning rate controls step size. It determines everything about convergence.
-```flow
-dir: LR
-A1: Step 1 | step
-A2: Step 2 | step
-A3: Step 3 | step
-A4: ... | step
-B1: Step 1 | step
-B2: Step 2 | step
-B3: Step 3 | step
-B4: Minimum | step
-C1: Start | step
-C2: ... | step
-C3: Converged in ~100 steps | step
-A1 -> A2 : overshoot
-A2 -> A3 : overshoot
-A3 -> A4 : diverging
-B1 -> B2 : tiny step
-B2 -> B3 : tiny step
-B3 -> B4 : 10,000 steps later
-C1 -> C2
-C2 -> C3
-```
+
+| Path | Steps | Result |
+|---|---|---|
+| A | Step 1 -> Step 2 -> Step 3 -> ..., overshooting each time | Diverging |
+| B | Step 1 -> Step 2 -> Step 3, a tiny step each time | Minimum, 10,000 steps later |
+| C | Start -> ... | Converged in ~100 steps |
+
 There is no formula for the right learning rate. You find it by experiment. Common starting points: 0.001 for Adam, 0.01 for SGD with momentum.
 
 ### SGD vs batch vs mini-batch
@@ -104,29 +85,10 @@ w &= w - \text{lr} \cdot v
 \end{aligned}
 ```
 The analogy: a ball rolling downhill. It does not stop and restart at every bump. It builds speed in consistent directions and dampens oscillations.
-```flow
-dir: TB
-W1: Start | step
-W2: W2 | step
-W3: W3 | step
-W4: W4 | step
-W5: W5 | step
-W6: W6 | step
-W7: Minimum | step
-M1: Start | step
-M2: M2 | step
-M3: M3 | step
-M4: Minimum | step
-W1 -> W2 : left
-W2 -> W3 : right
-W3 -> W4 : left
-W4 -> W5 : right
-W5 -> W6 : left
-W6 -> W7
-M1 -> M2
-M2 -> M3
-M3 -> M4
-```
+
+1. **Without momentum (W path).** Start -> W2 (left) -> W3 (right) -> W4 (left) -> W5 (right) -> W6 (left) -> Minimum.
+2. **With momentum (M path).** Start -> M2 -> M3 -> Minimum.
+
 `beta` (typically 0.9) controls how much history to keep. Higher beta means more momentum, smoother paths, but slower response to direction changes.
 
 ### Adam: adaptive learning rates
@@ -168,36 +130,21 @@ Common schedules:
 A convex function has no bad local minima: every local minimum is a global minimum. For a smooth convex function that has a minimum, gradient descent with a small enough learning rate converges to it. A quadratic like $f(x) = x^2$ is convex, and its minimum is unique.
 
 Neural network loss functions are non-convex. They have many local minima, saddle points, and flat regions.
-```flow
-dir: LR
-CV1: High loss | step
-CV2: Global minimum | step
-NC1: Start | step
-NC2: Local minimum | step
-NC3: Saddle point | step
-NC4: Global minimum | step
-CV1 -> CV2
-NC1 -> NC2
-NC1 -> NC3
-NC1 -> NC4
-```
+
+1. **Convex.** From high loss, descent reaches the global minimum.
+2. **Non-convex.** From the start, descent can reach a local minimum, a saddle point, or the global minimum.
+
 In practice, local minima in high-dimensional neural networks are rarely a problem. Most local minima have loss values close to the global minimum. Saddle points (flat in some directions, curved in others) are the real obstacle. Momentum and noise from mini-batches help escape them.
 
 ### Loss landscape visualization
 
 The loss is a function of all weights. For a model with 1 million weights, the loss landscape lives in 1,000,001-dimensional space. We visualize it by picking two random directions in weight space and plotting the loss along those directions, producing a 2D surface.
-```flow
-dir: TB
-HL: High loss region | step
-SP: Saddle point | step
-LM: Local minimum | step
-GM: Global minimum | step
-HL -> SP
-HL -> LM
-SP -> LM
-SP -> GM
-LM --> GM : shallow barrier
-```
+
+1. **High loss region.** Leads to a saddle point or a local minimum.
+2. **Saddle point.** Leads to a local minimum or the global minimum.
+3. **Local minimum.** May still reach the global minimum over a shallow barrier.
+4. **Global minimum.**
+
 Sharp minima generalize poorly. Flat minima generalize well. This is one reason SGD with momentum often outperforms Adam on final test accuracy: its noise prevents settling into sharp minima.
 
 ## Build It
