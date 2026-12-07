@@ -1,0 +1,124 @@
+// Curriculum numbering checks. Run with `npm run verify:curriculum`.
+// 1. Small hand-made courses: numbering, lesson types, prerequisites and the
+//    next-lesson path come out exactly as specified.
+// 2. The shipped seed: every lesson gets one unique number in the course's own
+//    order, the next path visits every lesson once, and every DSA problem is
+//    numbered exactly once.
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import type { Chapter, Content, Course, Lesson, Pattern } from '../src/shared/types'
+import { buildCurriculum, buildPatternCurriculum, lessonKind, nextUnread, parsePrerequisites, progressOf, stripPrerequisites } from '../src/shared/curriculum'
+
+const results: [string, boolean, string][] = []
+const check = (name: string, ok: boolean, detail = '') => results.push([name, ok, detail])
+
+const lesson = (id: string, title: string, body = 'Text.', minutes = 5): Lesson => ({ id, title, body, minutes })
+const chapter = (id: string, title: string, lessons: Lesson[], problemIds?: string[]): Chapter => ({ id, title, summary: `${title} summary`, lessons, problemIds })
+
+// ---- 1. a hand-made course ----
+const code = '```python\n' + Array.from({ length: 8 }, (_, i) => `x${i} = ${i}`).join('\n') + '\n```'
+const shortCode = '```python\nx = 1\n```'
+const shell = '```bash\n' + Array.from({ length: 12 }, () => 'echo hi').join('\n') + '\n```'
+const course: Course = {
+  key: 'demo',
+  label: 'Demo',
+  blurb: '',
+  chapters: [
+    chapter('m1', 'Foundations', [
+      lesson('a', 'Requirements'),
+      lesson('b', 'A key-value store', `Intro.\n\n${code}`),
+      lesson('c', 'Short snippet', `Intro.\n\n${shortCode}\n\n${shell}`),
+    ]),
+    chapter('m2', 'Design cases', [
+      lesson('d', 'A support assistant', '**Prerequisites:** [Requirements](#/study/demo/a), [Short snippet](#/study/demo/c), basic Python\n\nBody.'),
+      lesson('e', 'Case study: Instagram', '**Prerequisites:** None\n\nBody.'),
+    ]),
+    chapter('m3', 'Builds', [lesson('f', 'Design a URL shortener'), lesson('g', 'Tokenizer', 'x\n\n## Build It\n\nWrite it.')], ['p1']),
+  ],
+}
+const cur = buildCurriculum(course)
+
+check('numbers follow the chapter and lesson order', cur.lessons.map((l) => l.number).join() === '01.01,01.02,01.03,02.01,02.02,03.01,03.02', cur.lessons.map((l) => l.number).join())
+check('modules are numbered 01..n with their lessons', cur.modules.map((m) => `${m.number}:${m.lessons.length}`).join() === '01:3,02:2,03:2')
+check('module minutes add up', cur.modules[0].minutes === 15 && cur.minutes === 35)
+check('module practice problems carry over', cur.modules[2].problemIds.join() === 'p1')
+check(
+  'lesson types: concept, with code (8+ lines), concept (short code and shell), design (module), case, design (title), code (Build It)',
+  cur.lessons.map((l) => l.kind).join() === 'concept,code,concept,design,case,design,code',
+  cur.lessons.map((l) => l.kind).join(),
+)
+check('kind counts', JSON.stringify(cur.kinds) === JSON.stringify({ concept: 2, code: 2, design: 2, case: 1 }), JSON.stringify(cur.kinds))
+check('the next path runs through every module', cur.lessons.map((l) => l.next ?? '-').join() === 'b,c,d,e,f,g,-' && cur.byId.a.prev === undefined && cur.byId.d.prev === 'c')
+
+const d = cur.byId.d
+check('stated prerequisites resolve to numbered lessons, plain items stay text', d.prereqsStated && JSON.stringify(d.prereqs) === JSON.stringify([
+  { id: 'a', number: '01.01', title: 'Requirements' },
+  { id: 'c', number: '01.03', title: 'Short snippet' },
+  { title: 'basic Python' },
+]), JSON.stringify(d.prereqs))
+check('"None" is stated and empty', cur.byId.e.prereqsStated && cur.byId.e.prereqs.length === 0)
+check('without a stated line the prerequisite is the lesson before', !cur.byId.b.prereqsStated && cur.byId.b.prereqs[0]?.id === 'a' && cur.byId.a.prereqs.length === 0)
+check('a link into another course stays text', JSON.stringify(parsePrerequisites('**Prerequisites:** [X](#/study/other/x)', 'demo').items) === JSON.stringify([{ title: 'X' }]))
+check('stripPrerequisites removes only that line', stripPrerequisites(course.chapters[1].lessons[0].body) === 'Body.')
+
+const read = new Set(['a', 'b'])
+check('nextUnread is the first unread lesson in order', nextUnread(cur, (id) => read.has(id))?.id === 'c')
+check('nextUnread is null when everything is read', nextUnread(cur, () => true) === null)
+const prog = progressOf(cur, (id) => read.has(id))
+check('progress per module', prog.read === 2 && prog.total === 7 && prog.byModule.m1 === 2 && prog.byModule.m2 === 0)
+check('the same course always gives the same curriculum', JSON.stringify(buildCurriculum(course)) === JSON.stringify(cur))
+check('lessonKind without a chapter', lessonKind({ title: 'Design a cache', body: '' }) === 'design')
+
+// ---- DSA, hand-made ----
+const pat = (key: string, family: string, problemIds: string[]): Pattern => ({
+  key, name: key, family, canonical: true, essence: `${key} essence`, cues: [], mechanism: '', template: '', complexity: '', pitfalls: [], problemIds,
+})
+const drill = (id: string) => ({ id, title: `T${id}`, topic: '', difficulty: 'Easy', prompt: '', link: '', notes: '' })
+const dsa = buildPatternCurriculum(
+  [
+    { name: 'F1', patterns: [pat('window', 'F1', ['1', '2']), pat('pointers', 'F1', ['2', '3'])] },
+    { name: 'F2', patterns: [pat('dp', 'F2', ['4', 'missing'])] },
+  ],
+  ['1', '2', '3', '4', '5'].map(drill),
+)
+check('DSA: patterns become modules 01..n in family order', dsa.modules.map((m) => `${m.number}:${m.key}`).join() === '01:window,02:pointers,03:dp')
+check('DSA: each problem is numbered once, under its first pattern', JSON.stringify(dsa.home) === JSON.stringify({
+  1: { module: 'window', number: '01.01' }, 2: { module: 'window', number: '01.02' }, 3: { module: 'pointers', number: '02.01' }, 4: { module: 'dp', number: '03.01' },
+}), JSON.stringify(dsa.home))
+check('DSA: a later pattern lists it as a revisit with its number', JSON.stringify(dsa.modules[1].revisits) === JSON.stringify([{ id: '2', number: '01.02', title: 'T2' }]))
+check('DSA: the first home records where else it appears', dsa.modules[0].problems[1].alsoIn.join() === 'pointers')
+check('DSA: unknown ids are skipped and unlisted problems are kept', dsa.unplaced.map((x) => x.id).join() === '5' && dsa.total === 4)
+
+// ---- 2. the shipped seed ----
+const seed = JSON.parse(readFileSync(path.resolve('seed', 'content.json'), 'utf8')) as Content
+let lessons = 0
+for (const co of seed.courses) {
+  const c = buildCurriculum(co)
+  lessons += c.lessons.length
+  const ids = co.chapters.flatMap((ch) => ch.lessons.map((l) => l.id))
+  const numbers = new Set(c.lessons.map((l) => l.number))
+  check(`seed ${co.key}: every lesson numbered once, in course order`, numbers.size === ids.length && c.lessons.map((l) => l.id).join() === ids.join())
+  const seen: string[] = []
+  for (let l = c.lessons[0]; l; l = l.next ? c.byId[l.next] : (undefined as never)) seen.push(l.id)
+  check(`seed ${co.key}: the next path visits every lesson once`, seen.join() === ids.join())
+  const dangling = c.lessons.flatMap((l) => l.prereqs.filter((p) => p.id && !c.byId[p.id]).map((p) => `${l.id}->${p.id}`))
+  check(`seed ${co.key}: every prerequisite id is a lesson in the course`, dangling.length === 0, dangling.slice(0, 3).join())
+}
+const families: { name: string; patterns: Pattern[] }[] = []
+for (const p of seed.patterns) {
+  let f = families.find((x) => x.name === p.family)
+  if (!f) families.push((f = { name: p.family, patterns: [] }))
+  f.patterns.push(p)
+}
+const dsaDrills = seed.areas.find((a) => a.key === 'dsa')?.drills ?? []
+const seedDsa = buildPatternCurriculum(families, dsaDrills)
+check(`seed DSA: all ${dsaDrills.length} problems numbered exactly once`, seedDsa.total === dsaDrills.length && seedDsa.unplaced.length === 0 && new Set(Object.values(seedDsa.home).map((h) => h.number)).size === dsaDrills.length)
+check(`seed DSA: one module per pattern (${seed.patterns.length})`, seedDsa.modules.length === seed.patterns.length)
+
+let failed = 0
+for (const [name, ok, detail] of results) {
+  if (!ok) failed++
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${!ok && detail ? ` — ${detail}` : ''}`)
+}
+console.log(`\n${results.length - failed}/${results.length} curriculum checks passed (${lessons} seed lessons)`)
+if (failed) process.exit(1)
