@@ -27,7 +27,7 @@ import { EmptyState, PageHeader, PageToolbar, SplitView, StatusChip, ToolbarGrou
 import { IconBack, IconForward } from '../../ui/icons'
 import { Answer } from './Answer'
 import { CompanyHead, Score, usePhoneLayout } from './common'
-import { PROMPT_FIELD_ID, PromptEditor } from './PromptEditor'
+import { openPromptEditor, PromptEditor, RESULTS_ID } from './PromptEditor'
 import { RoleDetail } from './RoleDetail'
 import { RunOutput } from './RunControl'
 
@@ -47,7 +47,7 @@ export function Discover({ snapshot, version, id }: { snapshot: JobsSnapshot; ve
       <PromptEditor prompts={snapshot.prompts} promptsReady={snapshot.promptsReady} />
       <RunOutput />
       {snapshot.prompts.length > 0 && (
-        <section aria-labelledby="results-title" className="mt-10">
+        <section id={RESULTS_ID} tabIndex={-1} aria-labelledby="results-title" className="mt-10 focus:outline-none">
           <VersionTabs prompts={snapshot.prompts} selected={shown?.version ?? null} />
           {shown ? (
             <Results key={shown.id} snapshot={snapshot} prompt={shown} id={id} />
@@ -220,9 +220,7 @@ const countText = (companies: number, roles: number) => `${companies} ${companie
 function PromptText({ prompt }: { prompt: PromptVersion }) {
   const edit = () => {
     setPromptDraft(prompt.text)
-    const field = document.getElementById(PROMPT_FIELD_ID)
-    field?.scrollIntoView({ block: 'center' })
-    field?.focus()
+    openPromptEditor()
   }
   return (
     <details className="group mt-3 rounded-[var(--r-md)] border border-hair bg-surface">

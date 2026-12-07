@@ -38,7 +38,7 @@ export function prepareJobsHome(): string {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-async function until(read: () => Promise<string>, ok: (t: string) => boolean, ms: number): Promise<string> {
+async function until<T = string>(read: () => Promise<T>, ok: (t: T) => boolean, ms: number): Promise<T> {
   const start = Date.now()
   let t = await read()
   while (!ok(t) && Date.now() - start < ms) {
@@ -631,9 +631,9 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     phone,
     `(() => { const sc = document.querySelector('[data-scroll]'); const top = (sel) => { const e = sc.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top + sc.scrollTop) : -1 }
       const strip = sc.querySelector('[data-slot=version-strip]'); const lis = [...strip.children]
-      const save = [...sc.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save')
+      const save = [...sc.querySelectorAll('[data-slot=prompt-summary] button')].find((b) => b.textContent.trim() === 'Edit prompt')
       const row = sc.querySelector('[data-slot=company-rows] button[aria-expanded]')
-      return { order: [top('#jobs-prompt'), top('nav[aria-label="Prompt versions"]'), top('[data-answer]'), top('[data-slot=company-rows]')],
+      return { order: [top('[data-slot=prompt-summary]'), top('nav[aria-label="Prompt versions"]'), top('[data-answer]'), top('[data-slot=company-rows]')],
         strip: { oneLine: lis.every((l) => l.offsetTop === lis[0].offsetTop), overflowX: getComputedStyle(strip).overflowX, tabH: Math.min(...lis.map((l) => l.firstElementChild.getBoundingClientRect().height)) },
         rows: [...sc.querySelectorAll('[data-slot=company-rows] > li')].map((l) => l.dataset.company), rolesShown: sc.querySelectorAll('[data-slot=company-rows] a[data-role]').length,
         saveH: save ? Math.round(save.getBoundingClientRect().height) : 0, rowH: row ? Math.round(row.getBoundingClientRect().height) : 0 } })()`,
@@ -650,8 +650,53 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     layout.rows.join() === 'Tiny Forge,Sam Sample,Northwind Labs,Contoso' && layout.rolesShown === 0,
     `${layout.rows.join()} · ${layout.rolesShown} roles shown`,
   )
-  check('Jobs phone: Save, the version tabs and the company rows are at least 44px tall', layout.saveH >= 44 && layout.strip.tabH >= 44 && layout.rowH >= 44, JSON.stringify({ save: layout.saveH, tab: layout.strip.tabH, row: layout.rowH }))
+  check('Jobs phone: Edit prompt, the version tabs and the company rows are at least 44px tall', layout.saveH >= 44 && layout.strip.tabH >= 44 && layout.rowH >= 44, JSON.stringify({ edit: layout.saveH, tab: layout.strip.tabH, row: layout.rowH }))
+  // The results are reachable from the first screen: the unchanged prompt is
+  // folded to its text, and View results sits beside the active-prompt status.
+  await js(phone, `document.querySelector('[data-scroll]').scrollTo({ top: 0 })`)
+  const first = await js<{ field: boolean; summary: boolean; stripTop: number; answerTop: number; screen: number; jump: { beside: boolean; h: number } | null }>(
+    phone,
+    `(() => { const sc = document.querySelector('[data-scroll]'); const y = (sel) => { const e = sc.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top) : -1 }
+      const jump = sc.querySelector('[data-slot=view-results]'); const status = sc.querySelector('#prompt-status')
+      return { field: !!document.getElementById('jobs-prompt'), summary: !!sc.querySelector('[data-slot=prompt-summary]'), stripTop: y('nav[aria-label="Prompt versions"]'), answerTop: y('[data-answer]'), screen: innerHeight,
+        jump: jump ? { beside: jump.parentElement === status?.parentElement, h: Math.round(jump.getBoundingClientRect().height) } : null } })()`,
+  )
+  check(
+    'Jobs phone: with the prompt unchanged the editor is folded and the version tabs start on the first screen',
+    !first.field && first.summary && first.stripTop > 0 && first.stripTop < first.screen,
+    JSON.stringify(first),
+  )
+  check('Jobs phone: View results sits beside the active-prompt status, 44px tall', !!first.jump && first.jump.beside && first.jump.h >= 44, JSON.stringify(first.jump))
   await shot(phone, 'phone-jobs-discover')
+  await js(phone, `document.querySelector('[data-slot=view-results]')?.click()`)
+  await sleep(100)
+  // The pane keeps room for the sticky top bar (its scroll-padding), so "the top" is just under that bar.
+  const jumped = await js<{ top: number; pad: number; focused: boolean; answer: number; screen: number }>(
+    phone,
+    `(() => { const sc = document.querySelector('[data-scroll]'); const r = document.getElementById('jobs-results'); const base = sc.getBoundingClientRect().top
+      return { top: r ? Math.round(r.getBoundingClientRect().top - base) : -1, pad: Math.round(parseFloat(getComputedStyle(sc).scrollPaddingTop) || 0), focused: document.activeElement === r,
+        answer: Math.round((sc.querySelector('[data-answer]')?.getBoundingClientRect().top ?? -1) - base), screen: sc.clientHeight } })()`,
+  )
+  check(
+    'Jobs phone: View results brings the version tabs and the answer to the top and moves focus there',
+    Math.abs(jumped.top - jumped.pad) <= 4 && jumped.answer > jumped.top && jumped.answer < jumped.screen && jumped.focused,
+    JSON.stringify(jumped),
+  )
+  await js(phone, `document.querySelector('[data-scroll]').scrollTo({ top: 0 })`)
+  await js(phone, `[...document.querySelectorAll('[data-slot=prompt-summary] button')].find((b) => b.textContent.trim() === 'Edit prompt')?.click()`)
+  const opened = await until(
+    () => js<{ field: boolean; focused: boolean; saveH: number; done: boolean }>(
+      phone,
+      `(() => { const f = document.getElementById('jobs-prompt'); const b = [...document.querySelectorAll('[data-scroll] button')]; const save = b.find((x) => x.textContent.trim() === 'Done')
+        return { field: !!f, focused: !!f && document.activeElement === f, saveH: save ? Math.round(save.getBoundingClientRect().height) : 0, done: !!save } })()`,
+    ),
+    (v) => v.field,
+    3000,
+  )
+  check('Jobs phone: Edit prompt unfolds the editor with the cursor in the prompt, and Done folds it again', opened.field && opened.focused && opened.done && opened.saveH >= 44, JSON.stringify(opened))
+  await js(phone, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent.trim() === 'Done')?.click()`)
+  await sleep(100)
+  check('Jobs phone: Done folds the unchanged editor back to its summary', await js<boolean>(phone, `!document.getElementById('jobs-prompt') && !!document.querySelector('[data-slot=prompt-summary]')`))
   wide.push(...(await sideways()).map((w) => `discover: ${w}`))
 
   // Expand a company, open a role in the full-screen sheet, close it.
@@ -751,7 +796,10 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     )
   await visit(phone, '#/jobs')
   await until(text, (t) => t.includes(`Runs use Prompt ${active.version}.`), 5000)
-  const unchanged = await buttonState('Save')
+  // Unchanged, the prompt is folded: Edit prompt opens the field, which then offers Done instead of Save.
+  const unchanged = { save: await buttonState('Save'), edit: await buttonState('Edit prompt') }
+  await js(phone, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent.trim() === 'Edit prompt')?.click()`)
+  await until(() => js<boolean>(phone, `!!document.getElementById('jobs-prompt')`), (v) => v, 3000)
   const phoneText = `${active.text} Phone`
   await js(
     phone,
@@ -759,7 +807,11 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
   )
   await until(text, (t) => t.includes(`Saving keeps them as Prompt ${active.version + 1}.`), 3000)
   const edited = { save: await buttonState('Save'), saveRun: await buttonState('Save and run') }
-  check('Jobs phone: Save is disabled while the text is unchanged, and enabled once it changes', unchanged === 'disabled' && edited.save === 'enabled' && edited.saveRun === 'enabled', JSON.stringify({ unchanged, ...edited }))
+  check(
+    'Jobs phone: the unchanged prompt offers Edit prompt and no Save; once the text changes, Save and Save and run are enabled',
+    unchanged.save === 'missing' && unchanged.edit === 'enabled' && edited.save === 'enabled' && edited.saveRun === 'enabled',
+    JSON.stringify({ unchanged, ...edited }),
+  )
   await shot(phone, 'phone-jobs-prompt-edited')
   await js(phone, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent.trim() === 'Save and run')?.click()`)
   const running = await until(text, (t) => has(t, `Saved as Prompt ${active.version + 1}.`, `Running ${NEW_RUN_ID}`, 'collecting board_api'), 10000)
