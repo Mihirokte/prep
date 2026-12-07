@@ -4,13 +4,13 @@ chapter: ai-multi-agent-and-swarms
 title: The Multi-Agent Primitive Model
 minutes: 0
 ---
-> Four primitives, nothing more — the agent, the handoff, the shared state, the orchestrator — span a four-dimensional design space, and the major multi-agent frameworks shipping in 2026 (AutoGen, LangGraph, CrewAI, OpenAI Agents SDK, Microsoft Agent Framework) are points in it. This lesson builds them from zero, runs a toy system on all four, then maps every major framework onto the same axes so you can read any new release in one paragraph.
+> Four primitives, nothing more — the agent, the handoff, the shared state, the orchestrator — span a four-dimensional design space, and the major multi-agent frameworks (AutoGen and its AG2 fork, LangGraph, CrewAI, OpenAI Agents SDK, Microsoft Agent Framework, Google ADK) are points in it. This lesson builds them from zero, runs a toy system on all four, then maps every major framework onto the same axes so you can read any new release in one paragraph.
 
 **Prerequisites:** The Agent Engineering chapter (Agent Engineering), [Single versus multi-agent](#/study/ai/ai-single-vs-multi-agent)
 
 ## Problem
 
-Every six months a new multi-agent framework ships. AutoGen in 2023. CrewAI in 2024. LangGraph and OpenAI Swarm in 2024. Google ADK in April 2025. Microsoft Agent Framework RC in February 2026. Each press release claims to be "the right abstraction."
+Every six months a new multi-agent framework ships. AutoGen and CrewAI in 2023. LangGraph and OpenAI Swarm in 2024. Google ADK in April 2025. Microsoft Agent Framework RC in February 2026, then 1.0 in April 2026. Each press release claims to be "the right abstraction."
 
 If you try to learn them one at a time you will burn out. The APIs look different. The docs disagree about what an "agent" is. One framework calls its shared memory a "blackboard," another calls it a "message pool," a third calls it a "StateGraph." You start suspecting the field is just churning.
 
@@ -31,12 +31,12 @@ That is the entire design space. Every framework picks defaults for each axis; t
 
 | Framework | Agent | Handoff | Shared state | Orchestrator |
 |-----------|-------|---------|--------------|--------------|
-| OpenAI Swarm / Agents SDK | `Agent(instructions, tools)` | tool returns Agent | caller's problem | the LLM's next handoff call |
-| AutoGen v0.4 / AG2 | `ConversableAgent` | speaker-selector on GroupChat | message pool | selector function (LLM or round-robin) |
-| CrewAI | `Agent(role, goal, backstory)` | `Process.Sequential / Hierarchical` | Task outputs chained | manager LLM or static order |
+| OpenAI Swarm / Agents SDK | `Agent(instructions, tools)`; the SDK adds `handoffs=[...]` | tool returns Agent (Swarm) or handoff tool (SDK) | caller's problem in Swarm; optional Sessions in the SDK | the LLM's next handoff call |
+| AutoGen v0.2 / AG2 Classic | `ConversableAgent` | speaker-selector on GroupChat | message pool | selector function (LLM or round-robin) |
+| CrewAI | `Agent(role, goal, backstory)` | `Process.sequential` / `Process.hierarchical` | Task outputs chained | manager LLM or static order |
 | LangGraph | node function | graph edge + condition | `StateGraph` reducer | the graph, deterministic |
 | Microsoft Agent Framework | agent + orchestration patterns | pattern-specific | thread / context | pattern-specific |
-| Google ADK | agent + A2A card | A2A task | A2A artifacts | host decides |
+| Google ADK | `LlmAgent` with `sub_agents` | `transfer_to_agent` or `AgentTool` | shared session state | LLM delegation or workflow agents (Sequential, Parallel, Loop) |
 
 Surface differences look huge. Underneath: same four knobs.
 
@@ -45,10 +45,10 @@ Surface differences look huge. Underneath: same four knobs.
 Once you see the primitives, framework comparison becomes a short checklist:
 
 - Does the orchestrator trust the LLM to route (Swarm) or does it pin routing in code (LangGraph)?
-- Is shared state full-history (GroupChat) or projected (StateGraph reducer)?
+- Is shared state full-history (GroupChat) or projected (StateGraph with per-node input/output schemas)?
 - Can agents modify each other's prompts (CrewAI manager) or only hand off (Swarm)?
 
-Those three questions answer 80% of which framework fits a given problem. You stop shopping for "the best multi-agent framework" and start designing for the axis you actually care about.
+Those three questions settle most of the choice of framework for a given problem. You stop shopping for "the best multi-agent framework" and start designing for the axis you actually care about.
 
 ### The stateless insight
 
@@ -173,7 +173,7 @@ A: Either the docs are incomplete or the framework is inventing a fifth primitiv
 ## Further Reading
 
 - [OpenAI cookbook: Orchestrating Agents — Routines and Handoffs](https://developers.openai.com/cookbook/examples/orchestrating_agents) — the clearest articulation of handoff-driven orchestration
-- [AutoGen stable docs](https://microsoft.github.io/autogen/stable/) — GroupChat + speaker selection is the reference for LLM-selected orchestration
+- [AutoGen stable docs](https://microsoft.github.io/autogen/stable/) — GroupChat + speaker selection is the reference for LLM-selected orchestration (the AutoGen repo is archived as of December 2026; Microsoft points new users to Microsoft Agent Framework)
 - [LangGraph workflows and agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents) — graph-edge orchestration and reducer-based shared state
-- [CrewAI introduction](https://docs.crewai.com/en/introduction) — role-goal-backstory agents, Sequential / Hierarchical processes
-- [AG2 (community AutoGen continuation)](https://github.com/ag2ai/ag2) — the live AutoGen v0.2 line after Microsoft moved v0.4 into maintenance
+- [CrewAI introduction](https://docs.crewai.com/en/introduction) — role-goal-backstory agents, sequential / hierarchical processes
+- [AG2 (community AutoGen continuation)](https://github.com/ag2ai/ag2) — continued the AutoGen v0.2 line; since AG2 v1.0 (July 2026) the `ConversableAgent` / `GroupChat` API lives in [AG2 Classic](https://github.com/ag2ai/ag2-classic)

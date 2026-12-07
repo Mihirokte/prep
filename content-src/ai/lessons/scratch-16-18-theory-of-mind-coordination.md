@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Theory of Mind and Emergent Coordination
 minutes: 0
 ---
-> Li et al. (arXiv:2310.10701) showed that LLM agents in a cooperative text game exhibit **emergent high-order Theory of Mind** (ToM) — reasoning about what another agent believes about a third agent's beliefs — but fail on long-horizon planning due to context management and hallucination. Riedl (arXiv:2510.05174) measured higher-order synergy across a population and found that **only** the ToM-prompt condition produces identity-linked differentiation and goal-directed complementarity; lower-capacity LLMs show only spurious emergence. That is, coordination emergence is prompt-conditional and model-dependent, not free. This lesson implements a minimal ToM-aware agent, runs a cooperative task with and without ToM prompting, and measures the coordination delta against the Riedl 2025 protocol.
+> Li et al. (arXiv:2310.10701, EMNLP 2023) showed that LLM agents in a cooperative text game exhibit **emergent high-order Theory of Mind** (ToM) — reasoning about what another agent believes about a third agent's beliefs — but fail on long-horizon planning due to context management and hallucination about the task state. Riedl (arXiv:2510.05174, ICLR 2026) measured higher-order synergy in groups playing a guessing game and found that **only** the persona-plus-ToM-prompt condition produces both identity-linked differentiation and goal-directed complementarity; the plain condition shows temporal synergy without coordinated alignment, and the smallest model tested (Llama-3.1-8B) largely failed to develop goal-directed synergy. That is, coordination emergence is prompt-conditional and model-dependent, not free. This lesson implements a minimal ToM-aware agent, runs a cooperative task with and without ToM prompting, and measures the coordination delta against the Riedl 2025 protocol.
 
 **Prerequisites:** [Society of Mind and Multi-Agent Debate](#/study/ai/scratch-16-07-society-of-mind-debate), [Generative Agents and Emergent Simulation](#/study/ai/scratch-16-17-generative-agents-simulation)
 
@@ -12,7 +12,7 @@ minutes: 0
 
 Multi-agent coordination often looks magical: agents divide labor, anticipate each other, avoid redundancy. Usually this "emergence" is an artifact of prompt engineering — someone told the agents to "coordinate." Remove the prompt, remove the coordination.
 
-Riedl's 2025 finding is stricter: under controlled conditions, coordination only emerges when agents are prompted to reason about **other agents' minds** (ToM). Without the ToM prompt, even strong models show coordination patterns that do not survive statistical controls. This matters for production: teams ship "multi-agent coordination" features that are prompt-dependent and brittle.
+Riedl's 2025 finding is stricter: under controlled conditions, goal-directed coordination only emerges when agents are prompted to reason about **other agents' minds** (ToM). Without that prompt, groups still show temporal synergy, but it is not aligned complementarity across agents. This matters for production: teams ship "multi-agent coordination" features that are prompt-dependent and brittle.
 
 This lesson treats ToM as a specific capability (reasoning about beliefs about beliefs), builds a minimal ToM-aware agent, and measures what real coordination looks like vs. what prompt dressing looks like.
 
@@ -38,13 +38,13 @@ GPT-4-era LLMs pass Sally-Anne-style tests when posed plainly. They fail when th
 
 ### Riedl's coordination measurement
 
-Riedl (arXiv:2510.05174) built a population-scale test: N agents, a cooperative objective, variable prompt conditions. Measure:
+Riedl (arXiv:2510.05174) built a group-level test: a guessing game ("group binary search") in which 10 agents each propose an integer, the guesses must sum to a hidden target, and agents cannot communicate and get only group-level feedback. Each condition ran 200 times with GPT-4.1, with robustness checks on Llama-3.1-8B and 70B, Gemini 2.0 Flash and Qwen3. Three prompt conditions were compared: plain instructions, a persona per agent, and personas plus an instruction to "think about what other agents might do." Measures:
 
 1. **Identity-linked differentiation.** Do agents develop stable role distinctions over time?
 2. **Goal-directed complementarity.** Do agents' actions complement each other (different subtasks) rather than duplicate?
-3. **Higher-order synergy.** A statistical measure of whether the group achieves what no subset could.
+3. **Higher-order synergy.** An information-theoretic measure (partial information decomposition of time-delayed mutual information) of whether the group carries information no subset does.
 
-Result: only under the ToM prompt condition do all three metrics produce signal above baseline. Without ToM prompting, metrics hover near chance for moderate-capacity models. Large models show some coordination without explicit ToM prompting but the effect is smaller than with explicit prompting.
+Result: the plain condition shows strong temporal synergy but little coordinated alignment across agents. Personas add stable identity-linked differentiation. Only personas plus the ToM instruction add goal-directed complementarity on top. Overall success rate with GPT-4.1 did not differ significantly across conditions, so the change is in how the group coordinates. Llama-3.1-70B, Gemini and Qwen3 showed similar emergence, while Llama-3.1-8B, with weaker ToM ability, largely failed to develop goal-directed synergy.
 
 ### The coordination illusion
 
@@ -134,8 +134,8 @@ Coordination claims checklist:
 Source: [AI Engineering from Scratch, phase 16, 18-theory-of-mind-coordination](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/16-multi-agent-and-swarms/18-theory-of-mind-coordination), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 
 ```recall
-Q: What did Riedl find about when coordination really emerges in an LLM population?
-A: Only under the ToM-prompt condition did identity-linked differentiation, goal-directed complementarity and higher-order synergy all show signal above baseline. Without it, moderate-capacity models hovered near chance, so emergence is prompt-conditional and model-dependent.
+Q: What did Riedl find about when coordination really emerges in an LLM group?
+A: Plain prompts gave temporal synergy without coordinated alignment, personas added identity-linked differentiation, and only personas plus a ToM instruction also produced goal-directed complementarity. The small Llama-3.1-8B largely failed to develop goal-directed synergy, so emergence is prompt-conditional and model-dependent.
 Q: A demo claims emergent coordination. What would convince you it is real rather than prompt dressing?
 A: A control condition without the coordination prompt, a significant difference at p < 0.05, and measured complementarity over time. Also look for anticipation that turned out correct and correction of misread beliefs within a couple of turns.
 Q: Why does ToM degrade on long horizons, and how do you mitigate it?
@@ -171,6 +171,6 @@ A: In adversarial settings, because an opponent can model what the agent models 
 ## Further Reading
 
 - [Li et al. — Theory of Mind for Multi-Agent Collaboration via Large Language Models](https://arxiv.org/abs/2310.10701) — emergent ToM in cooperative games; long-horizon failure modes
-- [Riedl — Emergent Coordination in Multi-Agent Language Models](https://arxiv.org/abs/2510.05174) — population-scale measurement; ToM prompting is the load-bearing condition
+- [Riedl — Emergent Coordination in Multi-Agent Language Models](https://arxiv.org/abs/2510.05174) — group-level information-theoretic measurement (ICLR 2026); ToM prompting is the load-bearing condition
 - [Premack & Woodruff — Does the chimpanzee have a theory of mind?](https://doi.org/10.1017/S0140525X00076512) — the 1978 origin of the ToM concept
 - [Baron-Cohen, Leslie, Frith — Does the autistic child have a theory of mind?](https://doi.org/10.1016/0010-0277(85)90022-8) — the Sally-Anne paper (1985)

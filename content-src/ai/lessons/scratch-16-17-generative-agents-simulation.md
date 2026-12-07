@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Generative Agents and Emergent Simulation
 minutes: 0
 ---
-> Park et al. 2023 (UIST '23, arXiv:2304.03442) populated **Smallville**, a sandbox of 25 agents, with a three-part architecture: **memory stream** (natural-language log), **reflection** (higher-level syntheses the agent generates about its own stream), and **plan** (day-level behavior, then sub-plans). The landmark result was the Valentine's Day party emergence: one agent seeded with "wants to throw a Valentine's Day party," without further scripting, produced invitations spread through the population, coordinated dates, and the party happened — from 24 agents who started with no knowledge of it. Ablations show all three components are required for believability. The documented failures are spatial-norm errors (entering closed stores, sharing single-person bathrooms). This is the reference architecture for agent simulations and multi-agent social evaluation in 2026.
+> Park et al. 2023 (UIST '23, arXiv:2304.03442) populated **Smallville**, a sandbox of 25 agents, with a three-part architecture: **memory stream** (natural-language log), **reflection** (higher-level syntheses the agent generates about its own stream), and **plan** (day-level behavior, then sub-plans). The landmark result was the Valentine's Day party emergence: one agent seeded with "wants to throw a Valentine's Day party," without further scripting, produced invitations spread through the population, coordinated dates, and the party happened — knowledge of it spread from 1 agent to 13 of the 25 over two simulated days, and 5 of the 12 invited agents showed up. Ablations show that removing reflection, then planning, then observation each hurts believability. The documented failures are spatial-norm errors (entering stores after closing time, sharing a single-person bathroom). This is the reference architecture for agent simulations and multi-agent social evaluation in 2026.
 
 **Prerequisites:** [The Multi-Agent Primitive Model](#/study/ai/scratch-16-04-primitive-model), [Shared Memory and Blackboard Patterns](#/study/ai/scratch-16-13-shared-memory-blackboard)
 
@@ -24,7 +24,7 @@ The Smallville architecture is the benchmark for it. Until Park 2023, the best a
 [2026-02-14 09:14:22] reflection:   I enjoy long conversations about music
 [2026-02-14 10:05:00] plan:         Attend Isabella's Valentine's Day party tonight
 ```
-Memory retrieval combines the three scores: `score = w_recency * e^(-decay * age) + w_importance * importance + w_relevance * cos_sim`. Top-k entries enter the current prompt.
+Memory retrieval combines the three scores: `score = w_recency * e^(-decay * age) + w_importance * importance + w_relevance * cos_sim`. Park et al. use an exponential decay factor of 0.995 per sandbox game hour since the memory was last retrieved. Top-k entries enter the current prompt.
 
 **Reflection.** Periodically (every N memories or on important events), the agent generates higher-order syntheses from recent memories. Reflection entries go back into the stream and are retrievable like any other memory. This is how agents build "understandings" — the architecture's equivalent of long-term beliefs.
 
@@ -32,24 +32,24 @@ Memory retrieval combines the three scores: `score = w_recency * e^(-decay * age
 
 ### Why all three matter (ablation)
 
-Park et al. ran ablations dropping each of observation, reflection, and plan. Each ablation hurts believability:
+Park et al. compared the full architecture to cumulative ablations: no reflection; no reflection and no planning; and no observation, no reflection and no planning (the prior state of the art). Each removal hurts believability:
 
 - Without **observation** the agent misses context and acts on stale beliefs.
 - Without **reflection** the agent cannot form higher-order beliefs; interactions stay shallow.
 - Without **plan** behavior becomes reactive noise; goals dissipate.
 
-Believability scores from human raters are highest with all three; dropping any one produces a measurable regression.
+Believability rankings from human evaluators are highest with all three. The gap between the fully ablated baseline and the full architecture is a standardized effect size of d = 8.16, and all pairwise differences were significant except fully ablated vs the human crowdworker condition.
 
 ### The Valentine's Day emergence
 
-One agent, Isabella Rodriguez, is seeded with the goal "wants to throw a Valentine's Day party at Hobbs Cafe on Feb 14 at 5pm." The 24 other agents receive no such seed. Over simulated days:
+One agent, Isabella Rodriguez, is seeded with the goal "wants to throw a Valentine's Day party at Hobbs Cafe on Feb 14 from 5 to 7pm." The other agents receive no such seed. Over two simulated days:
 
 1. Isabella's plan includes inviting people.
 2. Each invitation becomes an observation in a neighbor's memory stream.
 3. That neighbor's reflection generates beliefs: "Isabella is throwing a party."
 4. The neighbor's plan incorporates "attend party on Feb 14."
 5. Neighbors tell other neighbors. The invitation spreads without central coordination.
-6. At 5pm on Feb 14, several agents converge at Hobbs Cafe.
+6. At 5pm on Feb 14, 5 of the 12 invited agents converge at Hobbs Cafe. Of the 7 who did not come, 3 cited conflicts.
 
 This is emergence in the technical sense: system-level behavior (a party) arose from local interactions (bilateral invitations + individual planning) without a central orchestrator.
 
@@ -57,9 +57,10 @@ This is emergence in the technical sense: system-level behavior (a party) arose 
 
 Park et al. explicitly document:
 
-- **Spatial norm errors.** Agents walk into closed stores. Agents try to use the same single-person bathroom. Agents eat in rooms not intended for eating. The model does not infer social-physical norms from the environment alone.
-- **Memory overflow.** Deep simulation runs cause memory-retrieval cost to grow. Practical remedy: periodic memory compaction (summarize-and-prune) and decay on low-importance entries.
-- **Reflection hallucination.** Reflections can invent relationships that do not exist in the memory stream. Mitigation: include source memory ids in reflection prompts and verify at retrieval time.
+- **Spatial norm errors.** Agents walk into stores after their 5pm closing time. Agents enter the college dorm's single-person bathroom while someone is inside. The model does not infer social-physical norms from the environment alone; the authors suggest writing the norm into the location's description ("one-person bathroom").
+- **Growing memory.** As the memory set grows, it gets harder to retrieve the most relevant memories and to pick a sensible place for an action. Some agents switched lunch from the cafe to a bar meant for evening get-togethers once they learned about it. Practical remedy: periodic memory compaction (summarize-and-prune) and decay on low-importance entries.
+- **Embellishment.** Agents rarely fabricate whole experiences, but they embellish: Isabella correctly knew about Sam's candidacy, then added that "he's going to make an announcement tomorrow," which never came up. Mitigation: the paper's reflection prompt makes the model cite the memory records behind each insight and stores pointers to them; verify those at retrieval time.
+- **Instruction-tuning effects.** Agents are overly polite, formal and cooperative, inherited from the underlying model.
 
 These are production-relevant failure modes: any 2026 agent simulation inherits them.
 
@@ -83,7 +84,7 @@ The architecture is the reference. Extensions swap components (vector store for 
 
 ### Why this matters for multi-agent engineering
 
-Smallville is the proof of concept that multi-agent emergence is cheap when the components are right. The architecture has now been replicated on open-source models (smaller LLMs lose believability gracefully, not sharply). Any production system that needs **emergent social behavior** uses this shape. Any system that needs **tight task execution** uses the supervisor / roles / primitives patterns from earlier in this phase.
+Smallville is the proof of concept that multi-agent emergence is cheap when the components are right. The original ran on ChatGPT, and the code is public, so the pattern can be rebuilt on other models. Any production system that needs **emergent social behavior** uses this shape. Any system that needs **tight task execution** uses the supervisor / roles / primitives patterns from earlier in this phase.
 
 ## Build It
 
@@ -123,10 +124,10 @@ Q: What happens to agent behavior if you remove reflection or planning?
 A: Without reflection the agent cannot form higher-order beliefs and its interactions stay shallow. Without planning its behavior becomes reactive noise and goals dissipate; human-rated believability drops for each ablation.
 Q: Why does the Valentine's Day party count as emergence?
 A: Only Isabella was seeded with the goal. The party arose from bilateral invitations becoming observations, reflections and plans in other agents' streams, with no central orchestrator coordinating arrival.
-Q: How do you mitigate reflection hallucination, where reflections invent relationships?
-A: Include the source memory ids in reflection prompts and verify them at retrieval time, so a reflection can be traced back to real memories.
+Q: How do you mitigate embellishment, where agents add details that are not in their memories?
+A: Make reflections cite the memory records they are built on, store pointers to those records, and verify them at retrieval time, so every belief can be traced back to real memories.
 Q: Why does running a Smallville-style simulation at scale need a token budget and memory compaction?
-A: Each agent's retrieve, reflect and plan step per tick costs O(k) LLM calls, so N agents x T ticks can dwarf the budget. Memory retrieval cost also grows on deep runs, so periodically summarize and prune low-importance entries.
+A: Each agent's retrieve, reflect and plan step per tick costs O(k) LLM calls, so N agents x T ticks can dwarf the budget. Retrieval also gets harder as memory grows on deep runs, so periodically summarize and prune low-importance entries.
 ```
 
 ===DEEPER===
@@ -136,7 +137,7 @@ A: Each agent's retrieve, reflect and plan step per tick costs O(k) LLM calls, s
 2. Remove the reflection step. What does behavior look like? Map to the ablation finding in Park 2023.
 3. Introduce a competing seeded goal ("Klaus wants to give a research talk at 5pm"). Do agents split, or does one goal dominate? What determines it?
 4. Add spatial constraints: Hobbs Cafe holds at most 4 agents. Does the simulation handle overflow gracefully, or does it hit the "single-person bathroom" failure pattern?
-5. Read Park et al. (arXiv:2304.03442) Section 6 (emergent behavior experiments). Identify one behavior not reproducible in your miniature. What component of the architecture would you need to enhance?
+5. Read Park et al. (arXiv:2304.03442) Section 7 (end-to-end evaluation of emergent behavior). Identify one behavior not reproducible in your miniature. What component of the architecture would you need to enhance?
 
 ## Key Terms
 

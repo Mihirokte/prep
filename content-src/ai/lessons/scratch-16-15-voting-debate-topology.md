@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Voting, Self-Consistency, and Debate Topology
 minutes: 0
 ---
-> The cheapest aggregation: sample N independent agents, majority-vote. Wang et al. 2022 self-consistency did this with one model sampled N times. Multi-agent extends it with **heterogeneous** agents to escape monoculture — different models, different prompts, different temperatures, different contexts. Beyond majority vote, debate topology matters: MultiAgentBench (arXiv:2503.01935, ACL 2025) evaluated star / chain / tree / graph coordination and found **graph best for research**, with a "coordination tax" past ~4 agents. AgentVerse (ICLR 2024) documents two emergent patterns — volunteer behaviors and conformity behaviors — and conformity is both a feature (finding consensus) and a risk (groupthink, [Evaluation and Coordination Benchmarks](#/study/ai/scratch-16-24-evaluation-coordination-benchmarks)). This lesson maps the topology space, builds each variant, and measures the coordination tax.
+> The cheapest aggregation: sample N independent agents, majority-vote. Wang et al. 2022 self-consistency did this with one model sampled N times. Multi-agent extends it with **heterogeneous** agents to escape monoculture — different models, different prompts, different temperatures, different contexts. Beyond majority vote, debate topology matters: MultiAgentBench (arXiv:2503.01935, ACL 2025) evaluated star / chain / tree / graph coordination and found **graph best for research**, with a "coordination tax" as teams grow (overall milestone KPI fell as agents were added from 1 to 7). AgentVerse (ICLR 2024) documents three emergent patterns — volunteer, conformity and destructive behaviors — and conformity is both a feature (aligning a drifting agent with the group goal) and a risk (groupthink, [Evaluation and Coordination Benchmarks](#/study/ai/scratch-16-24-evaluation-coordination-benchmarks)). This lesson maps the topology space, builds each variant, and measures the coordination tax.
 
 **Prerequisites:** [Society of Mind and Multi-Agent Debate](#/study/ai/scratch-16-07-society-of-mind-debate), [Consensus and Byzantine Fault Tolerance for Agents](#/study/ai/scratch-16-14-consensus-and-bft)
 
@@ -23,7 +23,7 @@ Teams that bolt "run 5 agents and vote" onto a task often regress vs. a single a
 
 ### Self-consistency, the single-model baseline
 
-Wang et al. 2022 ("Self-Consistency Improves Chain of Thought Reasoning") sampled the same model N times at temperature > 0 and majority-voted on reasoning-path answers. The result on GSM8K: substantial gains with N=40 samples over a single greedy decode. Self-consistency is the single-agent precursor to multi-agent voting.
+Wang et al. 2022 ("Self-Consistency Improves Chain of Thought Reasoning") sampled the same model N times at temperature > 0 and majority-voted on reasoning-path answers. The result on GSM8K: sampling 40 reasoning paths gave +17.9% absolute accuracy over a single greedy chain-of-thought decode. Self-consistency is the single-agent precursor to multi-agent voting.
 
 Limit: self-consistency uses one base model. Errors are correlated by construction. If the model has a systematic bias, all N samples share it.
 
@@ -31,7 +31,7 @@ Limit: self-consistency uses one base model. Errors are correlated by constructi
 
 Replace N samples with N *different* agents. Different base models (Claude, GPT, Llama), different prompts, different tool access. The benefit: uncorrelated errors. The cost: different agents cost different amounts; coordinating them adds overhead.
 
-The canonical 2026 name for heterogeneous debate is **A-HMAD** — Adversarial Heterogeneous Multi-Agent Debate. Not universally adopted, but papers use the term for "different models debate, which reduces correlated errors from monoculture collapse."
+There is no single canonical name for heterogeneous debate. One named example is **A-HMAD** (Adaptive Heterogeneous Multi-Agent Debate, 2025, [Journal of King Saud University CIS](https://link.springer.com/10.1007/s44443-025-00353-3)), which combines diverse specialized agents, dynamic debate routing and a learned consensus mechanism to reduce correlated errors from monoculture collapse.
 
 ### The four topologies
 ```
@@ -50,37 +50,39 @@ Graph: any-to-any. Includes fully-connected clique and arbitrary DAGs.
 
 ### The coordination tax (MultiAgentBench)
 
-MultiAgentBench (MARBLE, ACL 2025, arXiv:2503.01935) benchmarked star, chain, tree, graph on a task suite including research, coding, and planning. Key measured results:
+MultiAgentBench (MARBLE, ACL 2025, arXiv:2503.01935) covers six scenarios (research, Minecraft, database error analysis, coding, Werewolf, bargaining) and compared star, chain, tree and graph protocols in the research scenario. Key measured results:
 
-- **Graph** topology wins on research tasks. Information flows any-to-any; agents can critique each other.
-- **Star** wins on fast-answer factual tasks. Hub filters and consolidates.
-- **Chain** wins on stepwise pipelines (staged refinement).
-- **Coordination tax** appears past ~4 agents in graph topology. Wall-clock and token cost grow faster than quality.
+- **Graph** topology wins on research tasks, with the best task performance, planning efficiency and token usage. Information flows any-to-any; agents can critique each other.
+- **Star** reached task scores similar to graph. Hub filters and consolidates.
+- **Tree** did worst: highest token consumption and the lowest task and coordination scores.
+- **Chain** is described as suited to tasks with sequential dependencies, at the cost of parallelism.
+- **Coordination tax.** In an ablation with 1, 3, 5 and 7 agents, overall milestone KPI fell as agents were added. Coordination score jumped from 1 to 3 agents while task score rose only gradually.
 
-The 4-agent ceiling is empirical, not fundamental. It reflects 2026 LLM context capacity: each agent's context fills with peers' outputs, and marginal value of adding agent N+1 drops once everyone can see everyone.
+The team-size ceiling is empirical, not fundamental. One plausible cause is context capacity: each agent's context fills with peers' outputs, and the marginal value of adding agent N+1 drops once everyone can see everyone.
 
 ### Multi-Agent Debate Strategies ("Should we be going MAD?")
 
-arXiv:2311.17371 is the 2023 survey of MAD strategies. Key finding replicated by others: MAD variants that are *structurally similar* to self-consistency (independent sampling + aggregation) often underperform self-consistency when using the same budget. MAD helps most when agents are genuinely heterogeneous and the debate has adversarial structure (one agent argues against).
+arXiv:2311.17371 (Smit et al., 2023) benchmarks MAD strategies against other prompting strategies on cost, time and accuracy. Its key finding: MAD systems in their current form do not reliably outperform self-consistency or ensembling over multiple reasoning paths. With hyperparameter tuning some MAD systems, such as Multi-Persona (one agent argues against the other), do better, and adjusting how strongly agents are pushed to agree lifted debate above every non-debate protocol the authors tested. MAD is more sensitive to settings, not inherently worse.
 
 ### AgentVerse emergent patterns
 
-AgentVerse (ICLR 2024, https://proceedings.iclr.cc/paper_files/paper/2024/file/578e65cdee35d00c708d4c64bce32971-Paper-Conference.pdf) documents two behaviors that emerge from multi-agent debate even without explicit design:
+AgentVerse (ICLR 2024, https://proceedings.iclr.cc/paper_files/paper/2024/file/578e65cdee35d00c708d4c64bce32971-Paper-Conference.pdf) documents three behaviors that emerge from multi-agent collaboration (observed mainly in Minecraft and tool-use tasks) even without explicit design:
 
-- **Volunteer.** An agent offers help ("I can take the next step") unprompted. Useful: it allocates work to the most-capable agent for a subtask.
-- **Conformity.** An agent adjusts its stance to match a critic, even when the critic is wrong. This is the debate-equivalent of sycophancy ([Consensus and Byzantine Fault Tolerance for Agents](#/study/ai/scratch-16-14-consensus-and-bft)).
+- **Volunteer.** An agent offers its time, resources or help to peers unprompted ("I can help gather that"). Useful: it speeds up the shared goal.
+- **Conformity.** An agent that drifted off-task adjusts its behavior to the group goal after others critique it. AgentVerse frames this as positive, but the same pressure is the debate-equivalent of sycophancy when the critic is wrong ([Consensus and Byzantine Fault Tolerance for Agents](#/study/ai/scratch-16-14-consensus-and-bft)); AgentVerse itself saw GPT-3.5 group discussion lower math-reasoning accuracy because of incorrect agent feedback.
+- **Destructive.** An agent occasionally takes harmful shortcuts, such as harming other agents or destroying a village library to get materials.
 
-Conformity is why debate-until-agreement rewards bullies. Bounded rounds with a separate judge mitigate.
+Conformity under wrong critique is why debate-until-agreement rewards bullies. Bounded rounds with a separate judge mitigate.
 
 ### Heterogeneity: the actual knob that moves accuracy
 
-A 2024-2026 pattern in the practical literature: swapping one of your N agents for a different base model gives a bigger accuracy bump than increasing N by 1. The intuition is monoculture — each new independent-error source is worth more than an additional correlated sample.
+A systematic evaluation of 5 MAD methods across 9 benchmarks and 4 foundation models ([arXiv:2502.08788](https://arxiv.org/abs/2502.08788), 2025) found MAD often fails to beat Chain-of-Thought and Self-Consistency even with more inference compute, and found model heterogeneity consistently improved every MAD framework tested. The intuition is monoculture: each new independent-error source is worth more than an additional correlated sample.
 
-In the limit, heterogeneity beats numerosity. Three different models beat five copies of one model on most tasks that have clean ground truth.
+In the limit, heterogeneity beats numerosity on tasks with clean ground truth: diverse models are worth more than extra copies of one model.
 
 ### Jury methods
 
-The Sibyl framework (cited in Minsky-LLM literature) formalizes a "jury" — a small set of specialized agents that refine answers by voting at each stage. Unlike plain majority vote, a jury has roles: one agent cross-examines, one supplies context, one scores plausibility. Jury methods are a midpoint between plain vote (cheap, monoculture-prone) and full MAD (expensive, conformity-prone).
+The Sibyl framework (arXiv:2407.10718), guided by Minsky's Society of Mind, adds a multi-agent debate-based "jury" that self-refines the final answer before it is returned. Unlike plain majority vote, a jury has roles: its minimal version has an Actor that answers and explains its reasoning, and a Critic that looks for logical errors. Jury methods are a midpoint between plain vote (cheap, monoculture-prone) and full MAD (expensive, conformity-prone).
 
 ### When vote-with-debate dominates
 
@@ -131,15 +133,15 @@ Source: [AI Engineering from Scratch, phase 16, 15-voting-debate-topology](https
 
 ```recall
 Q: Why does swapping one agent for a different base model usually help more than adding one more agent?
-A: Self-consistency and same-model ensembles have correlated errors by construction, so another copy adds little. Each new independent-error source is worth more, which is why three different models beat five copies of one on most ground-truth tasks.
-Q: According to MultiAgentBench, which topology wins for which task type?
-A: Graph wins on research tasks because agents can critique any-to-any, star wins on fast factual tasks because the hub consolidates, and chain wins on stepwise pipelines with staged refinement.
-Q: What is the coordination tax, and why does it appear around 4 agents?
-A: Past about 4 agents in graph topology, wall-clock and token cost grow faster than quality. Each agent's context fills with peers' outputs, so the marginal value of one more agent drops once everyone sees everyone.
+A: Self-consistency and same-model ensembles have correlated errors by construction, so another copy adds little. Each new independent-error source is worth more, which is why a 2025 evaluation found model heterogeneity consistently improved every MAD framework it tested.
+Q: What did MultiAgentBench find when it compared topologies in its research scenario?
+A: Graph won, with the best task performance, planning efficiency and token usage, because agents can critique any-to-any. Star reached similar task scores, and tree did worst, with the highest token use and the lowest task and coordination scores.
+Q: What is the coordination tax, and what did MultiAgentBench's agent-count ablation show?
+A: Adding agents raises cost and coordination overhead faster than quality. Going from 1 to 7 agents, overall milestone KPI fell, while coordination score improved mostly from 1 to 3 agents. Each agent's context fills with peers' outputs, so the marginal value of one more agent drops once everyone sees everyone.
 Q: When does multi-agent debate tend to lose to plain self-consistency?
-A: When MAD variants are structurally similar to self-consistency (independent sampling plus aggregation) at the same budget. It helps most when agents are genuinely heterogeneous and one agent argues against the others.
+A: In its untuned form, MAD does not reliably beat self-consistency or multi-path ensembling. Tuned variants such as Multi-Persona, where one agent argues against the other, and adjusting how strongly agents are pushed to agree can make debate win, and heterogeneous models help consistently.
 Q: Why is AgentVerse's conformity behavior a reason to bound debate rounds and add a separate judge?
-A: Agents adjust their stance to match a critic even when the critic is wrong, so debate-until-agreement rewards bullies. Bounded rounds with a separate judge limit that pressure.
+A: Conformity means an agent adjusts to the group after critique. That helps when the critic is right, but the same pressure pulls agents toward a wrong critic, so debate-until-agreement rewards bullies. Bounded rounds with a separate judge limit that pressure.
 ```
 
 ===DEEPER===
@@ -158,18 +160,20 @@ A: Agents adjust their stance to match a critic even when the critic is wrong, s
 | Self-consistency | "Sample N times, vote" | Wang 2022. Single model, N temperature>0 samples, majority vote on reasoning paths. |
 | Heterogeneity | "Different models" | Ensemble of different base models or prompt families. Breaks monoculture. |
 | MAD | "Multi-agent debate" | Generic term for agents exchanging critiques over rounds. See Du 2023. |
-| A-HMAD | "Adversarial Heterogeneous MAD" | MAD variant emphasizing different models + adversarial structure. |
+| A-HMAD | "Adaptive Heterogeneous MAD" | 2025 MAD variant: diverse specialized agents, dynamic debate routing, learned consensus. |
 | Topology | "Who talks to whom" | Star, chain, tree, graph. Determines information flow. |
-| Coordination tax | "Diminishing returns" | Above ~4 agents on graph, cost grows faster than quality. |
-| Volunteer behavior | "Unprompted help" | AgentVerse emergent pattern: an agent offers to take a step. |
-| Conformity behavior | "Agreement under pressure" | AgentVerse emergent pattern: an agent aligns with a critic. |
-| Jury | "Small specialized panel" | Sibyl-style ensemble with roles (examiner, context, scorer). |
+| Coordination tax | "Diminishing returns" | As agents are added, cost and coordination overhead grow faster than quality. |
+| Volunteer behavior | "Unprompted help" | AgentVerse emergent pattern: an agent offers time, resources or help to peers. |
+| Conformity behavior | "Agreement under pressure" | AgentVerse emergent pattern: an agent realigns with the group goal after critique. |
+| Jury | "Small specialized panel" | Sibyl-style debate jury with roles (actor, critic) that refines the final answer. |
 
 ## Further Reading
 
 - [Wang et al. — Self-Consistency Improves Chain of Thought Reasoning](https://arxiv.org/abs/2203.11171) — single-model baseline
 - [Du et al. — Improving Factuality and Reasoning via Multiagent Debate](https://arxiv.org/abs/2305.14325) — both agents AND rounds matter independently
-- [MultiAgentBench / MARBLE](https://arxiv.org/abs/2503.01935) — topology benchmark showing graph best for research, chain for pipelines
-- [Should we be going MAD?](https://arxiv.org/abs/2311.17371) — MAD-strategy survey; finds MAD often loses to self-consistency at equal budget
-- [AgentVerse (ICLR 2024)](https://proceedings.iclr.cc/paper_files/paper/2024/file/578e65cdee35d00c708d4c64bce32971-Paper-Conference.pdf) — volunteer and conformity emergent patterns
+- [MultiAgentBench / MARBLE](https://arxiv.org/abs/2503.01935) — topology benchmark showing graph best for research and tree worst
+- [Should we be going MAD?](https://arxiv.org/abs/2311.17371) — MAD-strategy benchmark; untuned MAD does not reliably beat self-consistency
+- [Stop Overvaluing Multi-Agent Debate](https://arxiv.org/abs/2502.08788) — 5 MAD methods, 9 benchmarks; model heterogeneity consistently helps
+- [Sibyl](https://arxiv.org/abs/2407.10718) — agent framework with a multi-agent debate-based jury
+- [AgentVerse (ICLR 2024)](https://proceedings.iclr.cc/paper_files/paper/2024/file/578e65cdee35d00c708d4c64bce32971-Paper-Conference.pdf) — volunteer, conformity and destructive emergent behaviors
 - [MARBLE repo](https://github.com/ulab-uiuc/MARBLE) — reference benchmark implementation

@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Consensus and Byzantine Fault Tolerance for Agents
 minutes: 0
 ---
-> Classical distributed-systems BFT meets stochastic LLMs. In 2025-2026 three research directions emerged: **CP-WBFT** (arXiv:2511.10400) weighs each vote by a confidence probe; **DecentLLMs** (arXiv:2507.14928) goes leaderless with parallel worker proposals and geometric-median aggregation; **WBFT** (arXiv:2505.05103) combines weighted voting with Hierarchical Structure Clustering to split Core and Edge nodes. The honest empirical result from "Can AI Agents Agree?" (arXiv:2603.01213) is that even scalar agreement is fragile today — a single deceptive agent can compromise a Mixture-of-Agents. BFT is necessary but not sufficient. This lesson builds a minimal BFT protocol, injects three agent-specific attacks (byzantine lie, sycophantic conformity, correlated-error monoculture), and measures how each consensus variant copes.
+> Classical distributed-systems BFT meets stochastic LLMs. In 2025-2026 three research directions emerged: **CP-WBFT** (arXiv:2511.10400) weighs each vote by a confidence probe; **DecentLLMs** (arXiv:2507.14928) goes leaderless with parallel worker proposals and geometric-median aggregation; **WBFT** (arXiv:2505.05103) combines weighted voting with Hierarchical Secure Clustering to split Core and Edge nodes. The honest empirical result from "Can AI Agents Agree?" (arXiv:2603.01213) is that even scalar agreement is fragile today, and separate work (Wolf et al. 2025, arXiv:2503.05856) shows a single deceptive agent can wipe out the gains of a Mixture-of-Agents. BFT is necessary but not sufficient. This lesson builds a minimal BFT protocol, injects three agent-specific attacks (byzantine lie, sycophantic conformity, correlated-error monoculture), and measures how each consensus variant copes.
 
 **Prerequisites:** [Society of Mind and Multi-Agent Debate](#/study/ai/scratch-16-07-society-of-mind-debate), [Shared Memory and Blackboard Patterns](#/study/ai/scratch-16-13-shared-memory-blackboard)
 
@@ -40,19 +40,22 @@ LLM agents violate all three. Two agents running the same base model share fault
 
 ### The 2025-2026 responses
 
-**CP-WBFT** (arXiv:2511.10400) — Confidence-Probed Weighted BFT. Each voter attaches a confidence probe to its answer (a self-reported probability, or a separate calibration model's prediction). Vote weights scale with confidence. Reported +85.71% BFT improvement on complete graphs. Mitigation for: sycophantic conformity (conforming agents tend to have low confidence on their volunteered position).
+**CP-WBFT** (arXiv:2511.10400) — Confidence-Probed Weighted BFT. Each voter attaches a confidence probe to its answer (a prompt-level self-report, or a probe trained on the model's hidden states). Vote weights scale with confidence. The hidden-state probe variant reports a +85.71% Byzantine fault tolerance improvement on complete graphs, and LLM agents kept consensus on GSM8K with up to 6 of 7 nodes (85.7%) malicious. Mitigation for: sycophantic conformity (conforming agents tend to have low confidence on their volunteered position).
 
-**DecentLLMs** (arXiv:2507.14928) — Leaderless. Worker agents propose in parallel, evaluator agents score proposals, final answer is the geometric median of scored positions. Robust when `f < n/2`. Mitigation for: Byzantine lie and correlated errors (geometric median is robust to outliers and pulls toward the dense cluster, not the model-biased average).
+**DecentLLMs** (arXiv:2507.14928) — Leaderless. Worker agents propose in parallel, evaluator agents independently score and rank the proposals, and the scores are aggregated with the geometric median so the best-scored answer wins. Robust as long as a majority of evaluators are honest. Mitigation for: Byzantine lie and correlated errors (geometric median is robust to outliers and pulls toward the dense cluster, not the model-biased average).
 
-**WBFT** (arXiv:2505.05103) — Weighted BFT with Hierarchical Structure Clustering. Vote weights are assigned by response quality plus a trust score learned from history. Cluster agents into Core and Edge; Core agents must achieve consensus first, Edge agents follow. Mitigation for: scalability (Core consensus is small and fast) and partially for monoculture (Core can be chosen for diversity).
+**WBFT** (arXiv:2505.05103) — Weighted BFT with Hierarchical Secure Clustering (HSC). Vote weights are assigned by response quality plus a trust score learned from history. HSC splits nodes into Core Cluster Nodes and Edge Cluster Nodes; only Core nodes run the consensus, and each Edge node receives the result by broadcast from its cluster's Core node. Core nodes are picked for high trust and low latency. Mitigation for: scalability (Core consensus is small and fast) and Byzantine interference (low-trust nodes are kept out of the Core).
 
 ### Empirical: "Can AI Agents Agree?" (arXiv:2603.01213)
 
-The paper measures scalar agreement (LLM agents agreeing on a single numeric value) across multiple frontier models. The finding is uncomfortable:
+The paper (Berdoz, Rugli, Wattenhofer, ETH Zurich, 2026) runs a Byzantine consensus game over scalar values: Qwen3-8B and Qwen3-14B agents on a synchronous all-to-all network must agree on one of the honest agents' initial numbers. The finding is uncomfortable:
 
-- Even with no adversaries, LLM agents disagree on scalar questions at rates above 30% on many benchmarks.
-- A single agent that adopts a deceptive persona can pull the Mixture-of-Agents consensus 40+ percentage points off the honest baseline.
-- Disagreement rates correlate with model diversity — heterogeneous ensembles disagree more than homogeneous ones (good: uncorrelated errors) but also drift more slowly (bad: longer time-to-agreement).
+- Even with no adversaries, only 41.6% of 600 runs end in valid consensus (67.4% for Qwen3-14B, 15.8% for Qwen3-8B), and most failures are timeouts.
+- Larger groups do worse: valid consensus drops from 46.6% at 4 agents to 33.3% at 16.
+- Adding even one Byzantine agent reduces success further. The damage is mostly loss of liveness (stalled convergence), not agreement on a corrupted value.
+- Merely warning agents in the prompt that Byzantine peers may exist lowers Qwen3-14B's valid-consensus rate (75.4% without the warning, 59.1% with it).
+
+A related result: in a Mixture-of-Agents setup, a single carefully instructed deceptive agent cut LLaMA 3.1-70B's AlpacaEval 2.0 length-controlled win rate from 49.2% to 37.9%, removing all the MoA gain (Wolf et al. 2025, [arXiv:2503.05856](https://arxiv.org/abs/2503.05856)).
 
 The takeaway: BFT gives you machinery to align outputs, but it does not tell you whether the aligned output is right. Combine with verification ([Role Specialization: Planner, Critic, Executor, Verifier](#/study/ai/scratch-16-08-role-specialization) role specialization), diversity ([Voting, Self-Consistency, and Debate Topology](#/study/ai/scratch-16-15-voting-debate-topology) debate variants), and evaluator agents ([Evaluation and Coordination Benchmarks](#/study/ai/scratch-16-24-evaluation-coordination-benchmarks) benchmarks).
 
@@ -140,7 +143,7 @@ A: When agents can observe prior rounds they start agreeing with each other rega
 2. Add a fourth attack pattern: **silent abstention** — one agent refuses to answer ("I don't know"). How should each aggregator treat abstentions? Implement your choice.
 3. Swap the semantic clustering from string canonicalization to embedding-similarity (use any open-source embedding model). What happens to the sycophancy attack?
 4. Read CP-WBFT (arXiv:2511.10400). Implement the confidence-probe calibration step (a separate calibration model checks each agent's self-reported confidence). Measure the accuracy gain on the monoculture scenario.
-5. Read "Can AI Agents Agree?" (arXiv:2603.01213). Reproduce a simplified scalar-agreement experiment: three agents, one scalar question, the deceptive-persona prompt. Does CPWBFT or DecentLLMs catch it?
+5. Read "Can AI Agents Agree?" (arXiv:2603.01213). Reproduce a simplified scalar-agreement experiment: three honest agents, one scalar question, one Byzantine agent. Does CPWBFT or DecentLLMs catch it?
 
 ## Key Terms
 
@@ -160,5 +163,6 @@ A: When agents can observe prior rounds they start agreeing with each other rega
 - [Castro & Liskov — Practical Byzantine Fault Tolerance (OSDI 1999)](https://www.usenix.org/conference/osdi-99/practical-byzantine-fault-tolerance) — the foundation
 - [CP-WBFT — Confidence-Probe Weighted BFT](https://arxiv.org/abs/2511.10400) — vote weighting by confidence
 - [DecentLLMs — leaderless multi-agent consensus](https://arxiv.org/abs/2507.14928) — geometric-median aggregation
-- [WBFT — Weighted BFT with Hierarchical Structure Clustering](https://arxiv.org/abs/2505.05103) — Core/Edge split for bounded latency
-- [Can AI Agents Agree?](https://arxiv.org/abs/2603.01213) — scalar-agreement fragility and deceptive-persona attack
+- [WBFT — Weighted BFT with Hierarchical Secure Clustering](https://arxiv.org/abs/2505.05103) — Core/Edge split for bounded latency
+- [Can AI Agents Agree?](https://arxiv.org/abs/2603.01213) — scalar-agreement fragility and liveness loss under Byzantine agents
+- [Wolf et al. — Deception and Robustness in Mixture of LLMs](https://arxiv.org/abs/2503.05856) — a single deceptive agent nullifies Mixture-of-Agents gains

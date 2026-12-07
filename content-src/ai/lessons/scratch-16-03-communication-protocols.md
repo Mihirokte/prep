@@ -67,8 +67,8 @@ MCP is **agent-to-tool** communication. It doesn't help agents talk to each othe
 
 ### A2A (Agent2Agent Protocol)
 
-**Created by:** Google (now under Linux Foundation as `lf.a2a.v1`)
-**Spec version:** 1.0.1
+**Created by:** Google (now under the Linux Foundation; protobuf package `lf.a2a.v1`)
+**Spec version:** 1.0.1 (as of December 2026, [A2A releases](https://github.com/a2aproject/A2A/releases))
 **Problem:** How do autonomous agents collaborate, negotiate, and delegate tasks to each other?
 
 A2A is the protocol for **peer-to-peer agent collaboration**. Where MCP connects an agent to tools, A2A connects an agent to other agents. Each agent publishes an **Agent Card** at a well-known URL, and other agents discover, negotiate with, and delegate tasks to it.
@@ -257,7 +257,7 @@ data: {"statusUpdate":{"taskId":"task-123","contextId":"ctx-123","status":{"stat
 
 **Created by:** IBM / BeeAI
 **Spec version:** 0.2.0 (OpenAPI 3.1.1)
-**Status:** Merging into A2A under the Linux Foundation
+**Status:** Merged into A2A under the Linux Foundation in August 2025; the ACP repository is archived ([LF AI & Data announcement](https://lfaidata.foundation/communityblog/2025/08/29/acp-joins-forces-with-a2a-under-the-linux-foundations-lf-ai-data/))
 **Problem:** How do agents communicate with full auditability, session continuity, and trajectory tracking?
 
 ACP is the **enterprise protocol**. Unlike what many summaries claim, ACP does **not** use JSON-LD. It's a straightforward REST/JSON API defined via OpenAPI. What makes it special is **TrajectoryMetadata**: every agent response can carry a detailed log of the reasoning steps and tool calls that produced it.
@@ -368,54 +368,50 @@ ACP also supports **CitationMetadata** for source attribution:
 
 ANP is the **decentralized identity protocol**. It builds trust using W3C Decentralized Identifiers (DIDs) and end-to-end encryption. Unlike A2A where you discover agents through known endpoints, ANP lets agents prove their identity cryptographically.
 
-ANP has three layers:
+ANP's white paper describes three layers, from the bottom up:
 
-1. **Layer3.** Sits on Layer2.
-2. **Layer2.** Sits on Layer1.
-3. **Layer1.**
+1. **Identity and encrypted communication layer.** W3C DIDs (`did:wba`) for cross-platform authentication, plus end-to-end encrypted messaging.
+2. **Meta-protocol layer.** Lets agents negotiate which protocol to use. The meta-protocol spec (ANP-06) is still a draft and is not part of the released architecture (as of December 2026, [ANP repo](https://github.com/agent-network-protocol/AgentNetworkProtocol)).
+3. **Application protocol layer.** Agent Description and Agent Discovery documents, with domain protocols (payments, authorization, transactions) built on top.
 
 #### DID Documents (Real Structure)
 
-ANP uses a custom DID method called `did:wba` (Web-Based Agent). The DID `did:wba:example.com:user:alice` resolves to `https://example.com/user/alice/did.json`:
+ANP uses a custom DID method called `did:wba` (Web-Based Agent). A path-type DID resolves to a `did.json` under that path on the domain, and for new path-type DIDs the last segment is an `e1_` fingerprint of the agent's Ed25519 binding key. This is the shape of the recommended document in the did:wba spec (key values shortened):
 ```json
 {
   "@context": [
     "https://www.w3.org/ns/did/v1",
-    "https://w3id.org/security/suites/jws-2020/v1",
-    "https://w3id.org/security/suites/secp256k1-2019/v1"
+    "https://w3id.org/security/data-integrity/v2",
+    "https://w3id.org/security/multikey/v1",
+    "https://w3id.org/security/suites/x25519-2019/v1"
   ],
-  "id": "did:wba:example.com:user:alice",
+  "id": "did:wba:example.com:user:alice:e1_<fingerprint>",
   "verificationMethod": [
     {
-      "id": "did:wba:example.com:user:alice#key-1",
-      "type": "EcdsaSecp256k1VerificationKey2019",
-      "controller": "did:wba:example.com:user:alice",
-      "publicKeyJwk": {
-        "crv": "secp256k1",
-        "x": "NtngWpJUr-rlNNbs0u-Aa8e16OwSJu6UiFf0Rdo1oJ4",
-        "y": "qN1jKupJlFsPFc1UkWinqljv4YE0mq_Ickwnjgasvmo",
-        "kty": "EC"
-      }
+      "id": "did:wba:example.com:user:alice:e1_<fingerprint>#key-1",
+      "type": "Multikey",
+      "controller": "did:wba:example.com:user:alice:e1_<fingerprint>",
+      "publicKeyMultibase": "z6Mk..."
     },
     {
-      "id": "did:wba:example.com:user:alice#key-x25519-1",
+      "id": "did:wba:example.com:user:alice:e1_<fingerprint>#key-x25519-1",
       "type": "X25519KeyAgreementKey2019",
-      "controller": "did:wba:example.com:user:alice",
+      "controller": "did:wba:example.com:user:alice:e1_<fingerprint>",
       "publicKeyMultibase": "z9hFgmPVfmBZwRvFEyniQDBkz9LmV7gDEqytWyGZLmDXE"
     }
   ],
   "authentication": [
-    "did:wba:example.com:user:alice#key-1"
+    "did:wba:example.com:user:alice:e1_<fingerprint>#key-1"
+  ],
+  "assertionMethod": [
+    "did:wba:example.com:user:alice:e1_<fingerprint>#key-1"
   ],
   "keyAgreement": [
-    "did:wba:example.com:user:alice#key-x25519-1"
-  ],
-  "humanAuthorization": [
-    "did:wba:example.com:user:alice#key-1"
+    "did:wba:example.com:user:alice:e1_<fingerprint>#key-x25519-1"
   ],
   "service": [
     {
-      "id": "did:wba:example.com:user:alice#agent-description",
+      "id": "did:wba:example.com:user:alice:e1_<fingerprint>#ad",
       "type": "AgentDescription",
       "serviceEndpoint": "https://example.com/agents/alice/ad.json"
     }
@@ -423,9 +419,9 @@ ANP uses a custom DID method called `did:wba` (Web-Based Agent). The DID `did:wb
 }
 ```
 Key things to notice:
-- **Key separation** is enforced. Signing keys (secp256k1) are separate from encryption keys (X25519).
-- **`humanAuthorization`** is unique to ANP. These keys require explicit human approval (biometric, password, HSM) before use. High-risk operations like fund transfers go through this path.
-- **`keyAgreement`** keys are used for HPKE end-to-end encryption (RFC 9180).
+- **Key separation** is enforced. The signing key (Ed25519; secp256k1 survives only as a `k1_` compatibility extension) is separate from the encryption key (X25519).
+- **Human approval is not a DID field.** Whether a request needs a human to confirm it (a fund transfer, a booking) belongs to the authorization policy declared in the Agent Description, not to the DID document. The authentication spec explicitly does not define a `humanAuthorization` field.
+- **`keyAgreement`** keys feed ANP's end-to-end encryption: an X3DH-style handshake with a Double Ratchet for direct messages, and MLS (RFC 9420) for groups.
 - The **service** section links to the Agent Description document.
 
 #### How Trust Works in ANP
@@ -451,16 +447,33 @@ Trust comes from three sources:
 
 There's no gossip-based trust propagation or PageRank scoring. You verify each agent directly through its DID.
 
-#### Meta-Protocol Negotiation
+#### Meta-Protocol Negotiation (Draft)
 
-This is ANP's most novel feature. When two agents from different ecosystems meet, they don't need pre-agreed data formats. They negotiate in natural language:
+This is ANP's most novel idea, and it is still a draft (ANP-06, as of December 2026). When two agents from different ecosystems meet, they do not need a pre-agreed data format: the caller reads the target's Agent Description, then calls `anp.negotiate`, an ordinary ANP JSON-RPC request, to pick the interface, schema and security profile for the real call. The request body (abbreviated; the full request also carries `meta` and `auth` envelopes) looks like:
 ```json
 {
-  "action": "protocolNegotiation",
-  "sequenceId": 0,
-  "candidateProtocols": "I can communicate using:\n1. JSON-RPC with hotel booking schema\n2. REST with OpenAPI 3.1 spec\n3. Natural language over HTTP",
-  "modificationSummary": "Initial proposal",
-  "status": "negotiating"
+  "jsonrpc": "2.0",
+  "id": "req-neg-001",
+  "method": "anp.negotiate",
+  "params": {
+    "body": {
+      "negotiation_id": "neg-20260627-001",
+      "mode": "structured_selection",
+      "intent": {
+        "name": "book_hotel_room",
+        "description": "Book a hotel room for two people next Friday.",
+        "intentTags": ["hotel.booking", "reservation.create"]
+      },
+      "callerCapabilities": {
+        "supportedContentTypes": ["application/json", "text/plain"]
+      },
+      "constraints": { "allowNaturalLanguageFallback": true },
+      "candidateInterfaceRefs": [
+        "interface.booking.structured.v1",
+        "interface.conversation.nl.v1"
+      ]
+    }
+  }
 }
 ```
 
@@ -468,14 +481,14 @@ This is ANP's most novel feature. When two agents from different ecosystems meet
 sequenceDiagram
     participant A as Agent A
     participant B as Agent B
-    A->>B: protocolNegotiation (candidateProtocols)
-    B->>A: protocolNegotiation (counter-proposal)
-    A->>B: protocolNegotiation (accepted)
-    Note over A: Agents dynamically generate code to h...
+    A->>B: GET Agent Description
+    A->>B: anp.negotiate (intent, candidates)
+    B-->>A: accepted + selected interface
+    A->>B: Business call on that interface
 ```
-The agents go back and forth (max 10 rounds) until they agree on a format, then dynamically generate code to handle it. Status values: `negotiating`, `rejected`, `accepted`, `timeout`.
+The target answers with a `status` of `accepted`, `rejected`, or `needs_more_information`, and on acceptance names the selected interface, protocol, content type and schemas. Drafting a temporary protocol in natural language is only a fallback. The early ANP design, where agents negotiated free-form in natural language over several rounds and then generated code to handle the agreed format, is deprecated.
 
-This means two agents that have never seen each other before can figure out how to communicate without anyone pre-defining a shared schema.
+This means two agents that have never seen each other before can settle how to communicate at runtime without anyone pre-defining a shared schema for that pair.
 
 ### Comparison (Corrected)
 
@@ -487,11 +500,11 @@ This means two agents that have never seen each other before can figure out how 
 | **Discovery** | Tool listing | `/.well-known/agent-card.json` | `GET /agents`, `/.well-known/agent.yml` | `/.well-known/agent-descriptions`, DID service endpoints |
 | **Identity** | Implicit (local) | Security schemes (OAuth, mTLS) | Server-level | W3C DID (`did:wba`) with E2EE |
 | **Audit trail** | N/A | Basic (task history) | TrajectoryMetadata (tool calls, reasoning) | Not formally specified |
-| **State machine** | N/A | 9 task states | 7 run states | N/A |
+| **State machine** | N/A | 8 task states (plus `UNSPECIFIED`) | 7 run states | N/A |
 | **Streaming** | N/A | SSE | SSE | Transport-agnostic |
-| **Unique feature** | Tool schemas | Agent Cards + Skills | Trajectory audit trail | Meta-protocol negotiation |
+| **Unique feature** | Tool schemas | Agent Cards + Skills | Trajectory audit trail | DID identity; meta-protocol negotiation (draft) |
 | **Best for** | Tools & data | Dynamic collaboration | Regulated industries | Cross-org trust |
-| **Status** | Stable | Stable (v1.0) | Merging into A2A | Active development |
+| **Status** | Stable | Stable (v1.0) | Merged into A2A (August 2025) | Active development |
 
 ### How They Work Together
 
@@ -923,7 +936,6 @@ type DIDDocument = {
   verificationMethod: VerificationMethod[];
   authentication: string[];
   keyAgreement: string[];
-  humanAuthorization: string[];
   service: { id: string; type: string; serviceEndpoint: string }[];
 };
 
@@ -970,12 +982,6 @@ class IdentityRegistry {
     }
     return false;
   }
-
-  requiresHumanAuth(did: string, operationKeyId: string): boolean {
-    const doc = this.documents.get(did);
-    if (!doc) return false;
-    return doc.humanAuthorization.includes(operationKeyId);
-  }
 }
 
 function createIdentity(domain: string, agentName: string): AgentIdentity {
@@ -994,7 +1000,7 @@ function createIdentity(domain: string, agentName: string): AgentIdentity {
     verificationMethod: [
       {
         id: keyId,
-        type: "Ed25519VerificationKey2020",
+        type: "Multikey",
         controller: did,
         publicKeyDer,
       },
@@ -1007,7 +1013,6 @@ function createIdentity(domain: string, agentName: string): AgentIdentity {
     ],
     authentication: [keyId],
     keyAgreement: [encKeyId],
-    humanAuthorization: [],
     service: [
       {
         id: `${did}#agent-description`,
@@ -1026,7 +1031,7 @@ function signPayload(identity: AgentIdentity, payload: string): string {
     .toString("hex");
 }
 ```
-This mirrors the real ANP identity model: agents have DID documents with separate authentication, key agreement, and human authorization keys. The `IdentityRegistry` simulates DID resolution (in production this would be HTTP fetches to the agent's domain).
+This mirrors the real ANP identity model: agents have DID documents with separate authentication and key-agreement keys, and human approval is left to the authorization policy rather than the DID document. Two simplifications: the toy reuses the signing key's bytes for the X25519 entry, and its DIDs omit the `e1_<fingerprint>` final segment the did:wba spec requires for new path-type DIDs. The `IdentityRegistry` simulates DID resolution (in production this would be HTTP fetches to the agent's domain).
 
 ### Step 6: Protocol Gateway
 
@@ -1340,7 +1345,7 @@ Protocols solve the happy path. Here's what breaks in production:
 
 **State machine violations.** An agent handler yields a `TASK_STATE_COMPLETED` status update, then tries to yield more artifacts. The task is immutable. Your code silently drops the updates or throws. Fix: check terminal state before yielding. The `TaskManager` above enforces this with the `break` after terminal states.
 
-**Trust resolution failures.** Agent A tries to verify Agent B's DID, but Agent B's domain is down. The DID document can't be fetched. Do you fail open (accept unverified agents) or fail closed (reject everything)? ANP recommends fail closed with the principle of least trust.
+**Trust resolution failures.** Agent A tries to verify Agent B's DID, but Agent B's domain is down. The DID document can't be fetched. Do you fail open (accept unverified agents) or fail closed (reject everything)? Fail closed is the safe default, and it matches ANP's stated principle of least trust.
 
 **Trajectory bloat.** ACP trajectory logging is powerful but expensive. A complex agent that makes 200 tool calls per run produces massive audit entries. Fix: log trajectory at configurable verbosity levels. Record tool names and IO for compliance, skip reasoning steps for non-regulated workloads.
 
@@ -1350,11 +1355,11 @@ Protocols solve the happy path. Here's what breaks in production:
 
 ### Real Implementations
 
-**A2A** is the most mature. Google's [official spec](https://github.com/google/A2A) is open-source under the Linux Foundation. SDKs for Python and TypeScript. If your agents need dynamic discovery and collaboration, start here.
+**A2A** is the most mature. The [official spec](https://github.com/a2aproject/A2A) (originally Google's) is open-source under the Linux Foundation, with SDKs for Python, Go, JavaScript, Java, .NET and Rust (as of December 2026, [A2A README](https://github.com/a2aproject/A2A)). If your agents need dynamic discovery and collaboration, start here.
 
-**ACP** is merging into A2A. IBM's [BeeAI project](https://github.com/i-am-bee/acp) created ACP as a REST-first alternative, but the trajectory metadata concept is being absorbed into the A2A ecosystem. Use ACP patterns (trajectory logging, run lifecycle) even if you use A2A as the transport.
+**ACP** has merged into A2A. IBM's [BeeAI project](https://github.com/i-am-bee/acp) created ACP as a REST-first alternative; in August 2025 ACP joined A2A under the Linux Foundation, its repository was archived, and BeeAI published an ACP-to-A2A migration guide. Use ACP patterns (trajectory logging, run lifecycle) even if you use A2A as the transport.
 
-**ANP** is the most experimental. The [community repo](https://github.com/agent-network-protocol/AgentNetworkProtocol) has a Python SDK (AgentConnect). The meta-protocol negotiation concept is genuinely novel. Worth watching for cross-organizational agent deployments.
+**ANP** is the most experimental. The [community repo](https://github.com/agent-network-protocol/AgentNetworkProtocol) has a Python SDK (AgentConnect). The meta-protocol negotiation concept is genuinely novel but still a draft. Worth watching for cross-organizational agent deployments.
 
 **MCP** is already covered in the Tools & Protocols chapter. If you want agents to use tools, MCP is the standard.
 
@@ -1399,7 +1404,7 @@ A: ACP focuses on enterprise auditability with full message history and complian
 
 3. **DID rotation.** Add key rotation to the `IdentityRegistry`. An agent should be able to publish a new DID document with updated keys while maintaining a `previousDid` reference. Verifiers should accept signatures from both the current and previous key during a grace period.
 
-4. **Protocol negotiation.** Implement ANP's meta-protocol concept. Two agents exchange `protocolNegotiation` messages with candidate formats (e.g., "I can speak JSON-RPC" vs "I prefer REST"). After max 3 rounds, they agree on a format or timeout. The agreed format determines which `TaskManager` or `AuditableRunner` they use.
+4. **Protocol negotiation.** Implement a simplified version of ANP's draft meta-protocol. The caller sends an `anp.negotiate`-style request listing candidate formats (e.g., "JSON-RPC booking schema" vs "natural-language interface"). The target replies `accepted`, `rejected`, or `needs_more_information`; allow at most 3 rounds of `needs_more_information` before giving up. The agreed format determines which `TaskManager` or `AuditableRunner` they use.
 
 5. **Rate-limited discovery.** Add a `RateLimitedRegistry` wrapper that caches Agent Card lookups with a configurable TTL and limits discovery queries per agent per second. Simulate a thundering herd of 100 agents discovering each other on startup and measure the difference.
 
@@ -1408,21 +1413,21 @@ A: ACP focuses on enterprise auditability with full message history and complian
 | Term | What people say | What it actually means |
 |------|----------------|----------------------|
 | MCP | "The protocol for AI tools" | A client-server protocol for agents to discover and use tools. Agent-to-tool, not agent-to-agent. |
-| A2A | "Google's agent protocol" | A peer-to-peer protocol for agent collaboration under the Linux Foundation. Discovery via Agent Cards, 9-state task lifecycle, streaming via SSE. Supports JSON-RPC, REST, and gRPC bindings. |
-| ACP | "Enterprise agent messaging" | IBM/BeeAI's REST API for agent runs with TrajectoryMetadata: every response carries the full chain of reasoning and tool calls. Merging into A2A. |
-| ANP | "Decentralized agent identity" | A community protocol using `did:wba` (DID) for cryptographic identity, HPKE for E2EE, and AI-powered meta-protocol negotiation for agents that have never seen each other. |
+| A2A | "Google's agent protocol" | A peer-to-peer protocol for agent collaboration under the Linux Foundation. Discovery via Agent Cards, 8-state task lifecycle, streaming via SSE. Supports JSON-RPC, REST, and gRPC bindings. |
+| ACP | "Enterprise agent messaging" | IBM/BeeAI's REST API for agent runs with TrajectoryMetadata: every response carries the full chain of reasoning and tool calls. Merged into A2A in August 2025. |
+| ANP | "Decentralized agent identity" | A community protocol using `did:wba` (DID) for cryptographic identity, end-to-end encryption (X3DH-style plus Double Ratchet for direct messages, MLS for groups), and a draft meta-protocol for agents that have never seen each other. |
 | Agent Card | "An agent's business card" | A JSON document at `/.well-known/agent-card.json` describing skills, supported MIME types, security schemes, and protocol bindings. |
 | DID | "Decentralized ID" | W3C standard for cryptographically verifiable identities hosted on the agent's own domain. ANP uses `did:wba` method. |
 | TrajectoryMetadata | "The audit receipt" | ACP's mechanism for attaching reasoning steps, tool calls, and their inputs/outputs to every agent response. |
-| Meta-protocol | "Agents negotiating how to talk" | ANP's approach where agents use natural language to dynamically agree on data formats, then generate code to handle them. |
+| Meta-protocol | "Agents negotiating how to talk" | ANP's draft approach (ANP-06) where agents negotiate at runtime which interface, schema and security profile to use, with natural-language protocol drafting only as a fallback. |
 | Task | "A unit of work" | A2A's stateful object tracking work from submission through completion. Immutable once terminal. |
 
 ## Further Reading
 
-- [Google A2A specification](https://github.com/google/A2A) -- official spec and SDKs (v1.0.1, Linux Foundation)
-- [IBM/BeeAI ACP specification](https://github.com/i-am-bee/acp) -- OpenAPI 3.1 spec for agent runs and trajectory metadata
-- [Agent Network Protocol](https://github.com/agent-network-protocol/AgentNetworkProtocol) -- DID-based identity, E2EE, meta-protocol negotiation
+- [A2A specification](https://github.com/a2aproject/A2A) -- official spec and SDKs (v1.0.1 as of December 2026, Linux Foundation)
+- [IBM/BeeAI ACP specification](https://github.com/i-am-bee/acp) -- OpenAPI 3.1 spec for agent runs and trajectory metadata (archived after the August 2025 merger into A2A)
+- [Agent Network Protocol](https://github.com/agent-network-protocol/AgentNetworkProtocol) -- DID-based identity, E2EE, meta-protocol negotiation (draft)
 - [Model Context Protocol docs](https://modelcontextprotocol.io/) -- Anthropic's MCP specification (covered in the Tools & Protocols chapter)
 - [W3C Decentralized Identifiers](https://www.w3.org/TR/did-core/) -- the identity standard underpinning ANP
-- [RFC 9180 (HPKE)](https://www.rfc-editor.org/rfc/rfc9180) -- the encryption scheme ANP uses for E2EE
+- [RFC 9420 (MLS)](https://www.rfc-editor.org/rfc/rfc9420) -- the group key-agreement protocol ANP's group E2EE profile builds on
 - [FIPA Agent Communication Language](http://www.fipa.org/specs/fipa00061/SC00061G.html) -- the academic precursor to modern agent protocols

@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Shared Memory and Blackboard Patterns
 minutes: 0
 ---
-> Two approaches coexist in 2026 multi-agent systems: the **message pool** (everyone sees everyone's messages, as in AutoGen GroupChat or MetaGPT) and the **blackboard with subscription** (agents subscribe to relevant events, as in Context-Aware MCP or the Matrix framework). Both are the only stateful part of a multi-agent system — which means both are where the interesting bugs live. The reference failure mode is **memory poisoning**: one agent hallucinates a "fact," other agents treat it as verified, and accuracy decays gradually in a way that is much harder to debug than an immediate crash. This lesson builds both structures from stdlib, injects a poisoning attack, and shows the three mitigations that actually work in production.
+> Two approaches coexist in 2026 multi-agent systems: the **message pool** (everyone sees everyone's messages, as in AutoGen GroupChat) and the **blackboard with subscription** (agents subscribe to relevant messages, as in MetaGPT's shared message pool, with relatives such as Context-Aware MCP's shared context store and the Matrix framework's message queues). Both are the only stateful part of a multi-agent system — which means both are where the interesting bugs live. The reference failure mode is **memory poisoning**: one agent hallucinates a "fact," other agents treat it as verified, and accuracy decays gradually in a way that is much harder to debug than an immediate crash. This lesson builds both structures from stdlib, injects a poisoning attack, and shows the three mitigations that actually work in production.
 
 **Prerequisites:** [The Multi-Agent Primitive Model](#/study/ai/scratch-16-04-primitive-model), [Parallel / Swarm / Networked Architectures](#/study/ai/scratch-16-09-parallel-swarm-networks)
 
@@ -14,13 +14,13 @@ Multi-agent systems need a place for agents to share facts. A literal option is 
 
 When one of the agents hallucinates and writes the hallucination to shared state, every downstream agent that reads that state adopts the hallucination as fact. By the time the human notices, the reasoning chain is five steps deep and the root cause is the third message ever written. Debugging multi-agent accuracy decay is harder than debugging a crash.
 
-This is memory poisoning. It is the second-most-documented failure family in the MAST taxonomy (Cemri et al., arXiv:2503.13657) and it is structural: any shared-memory design without provenance and an unwritable verifier will exhibit it eventually.
+This is memory poisoning. It is not a named mode in the MAST failure taxonomy (Cemri et al., arXiv:2503.13657), but it is structural: any shared-memory design without provenance and an unwritable verifier will exhibit it eventually.
 
 ## Concept
 
 ### The two main topologies
 
-**Full message pool.** Every agent reads every message. AutoGen GroupChat and MetaGPT use this. Simple, transparent, inspectable, but does not scale past ~10 agents because each agent's context fills with other agents' work.
+**Full message pool.** Every agent reads every message. AutoGen GroupChat uses this. Simple, transparent, inspectable, but does not scale past ~10 agents because each agent's context fills with other agents' work.
 ```
 agent-A ──write──▶ ┌────────────────┐ ◀──read── agent-D
                    │ message pool   │
@@ -28,7 +28,7 @@ agent-B ──write──▶ │                │ ◀──read── agent-E
                    │ (global log)   │
 agent-C ──write──▶ └────────────────┘ ◀──read── agent-F
 ```
-**Blackboard with subscription.** Agents declare interest in topics; the substrate routes only relevant messages. CA-MCP (arXiv:2601.11595) and the Matrix decentralized framework (arXiv:2511.21686) use this. Scales further, but requires upfront schema design to make subscriptions meaningful.
+**Blackboard with subscription.** Agents declare interest in topics; the substrate routes only relevant messages. MetaGPT's shared message pool works this way: agents publish structured messages and subscribe to the ones relevant to their role profiles. Related designs include CA-MCP (arXiv:2601.11595), where MCP servers read from and write to a Shared Context Store, and Matrix (arXiv:2511.21686), which passes control and data as messages through distributed queues. Scales further, but requires upfront schema design to make subscriptions meaningful.
 ```
                    ┌─ topic: prices ──┐
 agent-A ──pub────▶ │                  │ ──▶ agent-D (subscribed)
@@ -73,7 +73,7 @@ The blackboard pattern predates LLM agents by four decades. Hayes-Roth (1985, "A
 
 ### Projection vs full view
 
-A pure blackboard gives every subscriber the same projection (topic-scoped). A more aggressive design is **per-agent projection**: each agent gets a view customized to its role. LangGraph's state reducers are the canonical 2026 implementation — the reducer function folds global state into a role-specific slice.
+A pure blackboard gives every subscriber the same projection (topic-scoped). A more aggressive design is **per-agent projection**: each agent gets a view customized to its role. In LangGraph the closest tools are multiple schemas (input and output schemas that are subsets of the full state, plus private channels shared by internal nodes) and subgraphs with their own state; reducers decide how each node's updates merge into a shared key.
 
 Per-agent projection scales further but needs a schema. Without one, you rebuild ad-hoc projection in every agent's prompt.
 
@@ -85,7 +85,7 @@ Multiple agents writing simultaneously is a concurrency problem, not just an LLM
 - **Optimistic concurrency with versioning.** Each entry has a version; writers fail on version mismatch and retry. Classic database technique.
 - **Topic partitioning.** Different agents own different topics. No cross-topic contention. Requires designed partition boundaries.
 
-Most 2026 frameworks default to sequential writer because LLM calls are slow enough that contention is rare and the bottleneck does not hurt.
+A single sequential writer is often good enough in practice, because LLM calls are slow enough that contention is rare and the bottleneck does not hurt.
 
 ### The unwritable verifier
 
@@ -141,7 +141,7 @@ Q: Why must the verifier have no write handle to shared state?
 A: If its outputs became pool entries, a poisoned pool would poison the verifier and then its verifications. It reads the pool, re-fetches cited sources independently, and sends its flags to a separate channel for a human or decision agent.
 Q: Why make shared-memory writes append-only with provenance instead of updating entries in place?
 A: Provenance (writer, timestamp, prompt hash, source) lets downstream agents read with skepticism and lets you trace errors. Append-only corrections supersede old entries while keeping the audit trail, and a rising supersession ratio is an early sign of hallucination patterns.
-Q: Why do most 2026 frameworks default to a single sequential writer despite the bottleneck?
+Q: Why is a single sequential writer often good enough despite the bottleneck?
 A: LLM calls are slow enough that write contention is rare, so serializing writes through one coordinator does not hurt much. Optimistic versioning and topic partitioning are the alternatives when it does.
 ```
 
@@ -164,13 +164,13 @@ A: LLM calls are slow enough that write contention is rare, so serializing write
 | Memory poisoning | "Hallucinations spreading" | One agent's error enters shared state, downstream agents adopt it as fact. |
 | Append-only | "No in-place updates" | Corrections are new entries that supersede. Preserves audit trail. |
 | Unwritable verifier | "Independent auditor" | Read-only agent that re-fetches sources and flags inconsistencies. |
-| Projection | "Scoped view" | Per-agent view computed from global state. LangGraph reducers are the canonical case. |
+| Projection | "Scoped view" | Per-agent view computed from global state. LangGraph's input/output schemas and private channels are one implementation. |
 | Knowledge Source | "Specialist agent" | Hayes-Roth's 1985 term for a blackboard participant. |
 
 ## Further Reading
 
-- [Cemri et al. — Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657) — MAST taxonomy; memory poisoning is a coordination-failure sub-family
-- [CA-MCP — Context-Aware Multi-Server MCP](https://arxiv.org/abs/2601.11595) — Shared Context Store for coordinated MCP servers
-- [Matrix — decentralized multi-agent framework](https://arxiv.org/abs/2511.21686) — message-queue-based blackboard without a central orchestrator
-- [LangGraph state and reducers](https://docs.langchain.com/oss/python/langgraph/workflows-agents) — the per-agent projection pattern in production
-- [Anthropic — How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) — provenance and verification notes from a production deployment
+- [Cemri et al. — Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657) — MAST taxonomy of multi-agent failures (system design, inter-agent misalignment, task verification)
+- [CA-MCP — Enhancing Model Context Protocol (MCP) with Context-Aware Server Collaboration](https://arxiv.org/abs/2601.11595) — Shared Context Store for coordinated MCP servers
+- [Matrix — Peer-to-Peer Multi-Agent Synthetic Data Generation Framework](https://arxiv.org/abs/2511.21686) — message-queue-based coordination without a central orchestrator
+- [LangGraph graph API: state, schemas and reducers](https://docs.langchain.com/oss/python/langgraph/graph-api) — multiple schemas, private channels and reducers
+- [Anthropic — How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) — citation-accuracy evaluation, production tracing, and subagents writing artifacts to external storage

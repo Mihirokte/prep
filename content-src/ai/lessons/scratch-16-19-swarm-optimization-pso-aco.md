@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Swarm Optimization for LLMs (PSO, ACO)
 minutes: 0
 ---
-> Bio-inspired optimization is making an LLM comeback. **LMPSO** (arXiv:2504.09247) uses PSO where each particle's velocity is a prompt and the LLM generates the next candidate; works well on structured-sequence outputs (math expressions, programs). **Model Swarms** (arXiv:2410.11163) treats each LLM expert as a PSO particle on a model-weight manifold and reports **13.3% average gain** over 12 baselines on 9 datasets with just 200 instances. **SwarmPrompt** (ICAART 2025) hybridizes PSO + Grey Wolf for prompt optimization. **AMRO-S** (arXiv:2603.12933) is ACO-inspired pheromone specialists for multi-agent LLM routing — **4.7x speedup**, interpretable routing evidence, quality-gated asynchronous update that decouples inference from learning. This lesson implements PSO on prompt parameter space and ACO on agent routing, measures why these classical algorithms fit the LLM era, and when they do not.
+> Bio-inspired optimization is making an LLM comeback. **LMPSO** (arXiv:2504.09247) uses PSO where each particle's velocity is a prompt and the LLM generates the next candidate; works well on structured-sequence outputs (math expressions, programs). **Model Swarms** (arXiv:2410.11163, ICML 2025) treats each LLM expert as a PSO particle in weight space and reports a **13.3% average gain** over 12 model-composition baselines on 9 single-task datasets, using as few as 200 instances. **SwarmPrompt** (ICAART 2025) hybridizes PSO + Grey Wolf for prompt optimization. **AMRO-S** (arXiv:2603.12933) is ACO-inspired pheromone specialists for multi-agent LLM routing — **+1.90 average points** over the strongest routing baseline, up to **4.7x speedup** when scaling from 20 to 1000 concurrent processes, interpretable routing evidence, and a quality-gated asynchronous update that decouples inference from learning. This lesson implements PSO on prompt parameter space and ACO on agent routing, measures why these classical algorithms fit the LLM era, and when they do not.
 
 **Prerequisites:** [Parallel / Swarm / Networked Architectures](#/study/ai/scratch-16-09-parallel-swarm-networks), [Consensus and Byzantine Fault Tolerance for Agents](#/study/ai/scratch-16-14-consensus-and-bft)
 
@@ -32,7 +32,7 @@ Where `p_best` is particle's own best, `g_best` is swarm's best, `w, c1, c2` are
 
 ### PSO on LLM outputs — LMPSO
 
-arXiv:2504.09247 adapts PSO for LLM-generated structured outputs (math expressions, programs). Each particle is a candidate output. Velocity is a *prompt* that describes how to modify the current output toward the personal/global best. The LLM generates the new output from the velocity prompt. The "inertia" of the velocity is a prompt like "make small incremental changes."
+arXiv:2504.09247 adapts PSO for LLM-generated structured outputs. Each particle is a candidate output. Velocity is a *prompt* that describes how to modify the current output toward the personal/global best. The LLM generates the new output from the velocity prompt. The "inertia" of the velocity is a prompt like "make small incremental changes." The paper evaluates it on the Traveling Salesman Problem, heuristic improvement for TSP, and symbolic regression, and finds it most effective when solutions are structured sequences such as mathematical expressions or programs.
 
 This works well when:
 - The output is structured (parseable, evaluable).
@@ -43,9 +43,9 @@ It does not work well when fitness needs human review — the per-iteration cost
 
 ### Model Swarms
 
-arXiv:2410.11163 takes PSO off the output layer and into the *model* layer. Each "particle" is an expert LLM (parameters). The swarm moves the parameters toward the collective best via a gradient-free update. Reported: 13.3% average gain over 12 baselines on 9 datasets, with just 200 instances per iteration.
+arXiv:2410.11163 (ICML 2025) takes PSO off the output layer and into the *model* layer. Each "particle" is an expert LLM (parameters). Guided by the best-found checkpoints, the swarm moves the parameters toward the collective best via a gradient-free update, scored by a utility function. Reported: on single tasks it beats 12 model-composition baselines by 13.3% on average across 9 datasets (21.0% on the reasoning tasks), optimizing over as few as 200 instances.
 
-The key insight is that LLM expert models are already nearby in a shared parameter manifold (adapter weights, LoRA deltas). PSO on this low-dimensional subspace is cheap and effective.
+The key insight is that the experts share a parameter space. In the main experiments they are 10 LoRA adapters fine-tuned from the same Gemma-7B base on different data domains, so PSO over this low-dimensional adapter space is cheap and effective.
 
 ### ACO refresher (Dorigo 1992)
 
@@ -53,11 +53,11 @@ Ant Colony Optimization: ants traverse a graph; each path has a pheromone trail.
 
 ### AMRO-S — ACO for agent routing
 
-arXiv:2603.12933 uses ACO for multi-agent routing. Each task-type is a "destination"; each agent is a possible route. Pheromones strengthen routes that produce good outputs. Key contributions:
+arXiv:2603.12933 uses ACO for multi-agent routing. It models routing as path selection on a layered graph: each stage has candidate agent nodes (a backbone model paired with a reasoning method or role), and a fine-tuned small language model infers each query's intent. Pheromones, kept in separate task-specific "specialists" (math, code, general), strengthen paths that produce good outputs. Key contributions:
 
 - **Interpretable routing evidence.** Pheromone strength is a human-readable signal.
-- **Quality-gated asynchronous update.** Pheromones update only after quality checks pass, decoupling inference from learning.
-- **4.7x speedup** on the multi-agent routing benchmark.
+- **Quality-gated asynchronous update.** An LLM judge gates which trajectories reinforce pheromones, in the background, decoupling inference from learning.
+- **Measured results.** +1.90 average points over the strongest multi-agent routing baseline on five benchmarks, and a 4.7x wall-clock speedup when scaling from 20 to 1000 concurrent processes, with GSM8K accuracy staying at 96.1-96.4%.
 
 The quality gate matters: without it, fast-but-wrong agents accrue pheromone, and the system locks in on bad routes.
 
@@ -150,7 +150,7 @@ A: About $20, since cost is particles x iterations x per-eval cost. Start with 1
 | ACO | "Ant Colony Optimization" | Dorigo 1992. Path/route optimization via pheromone trails. |
 | LMPSO | "PSO with LLM generation" | arXiv:2504.09247. Velocity is a prompt; LLM produces candidates. |
 | Model Swarms | "PSO on expert weights" | arXiv:2410.11163. Gradient-free update on model parameter subspace. |
-| AMRO-S | "ACO for agent routing" | arXiv:2603.12933. Pheromone matrix over task-type × agent. |
+| AMRO-S | "ACO for agent routing" | arXiv:2603.12933. Task-specific pheromone specialists over a layered graph of agent nodes. |
 | p_best / g_best | "Personal / global best" | Per-particle and swarm-wide best solutions found so far. |
 | Pheromone | "Routing memory" | Strength on an edge; decays over time; deposits on quality. |
 | Quality-gated update | "Only learn from good runs" | Pheromone deposit conditioned on quality check. |

@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Supervisor / Orchestrator-Worker Pattern
 minutes: 0
 ---
-> One lead agent plans and delegates; specialized workers execute in parallel contexts and report back. This is the pattern behind Anthropic's Research system (Claude Opus 4 as lead, Sonnet 4 as subagents), measured at +90.2% over single-agent Opus 4 on internal research evals. Anthropic's engineering post reports that 80% of the variance on BrowseComp is explained by token usage alone — multi-agent wins largely because each subagent gets a fresh context window. This lesson builds the supervisor pattern from the primitives and covers the 2026 engineering lessons from production deployments.
+> One lead agent plans and delegates; specialized workers execute in parallel contexts and report back. This is the pattern behind Anthropic's Research system (Claude Opus 4 as lead, Sonnet 4 as subagents), measured at +90.2% over single-agent Opus 4 on internal research evals. Anthropic's engineering post reports that token usage alone explains 80% of the performance variance on BrowseComp — multi-agent wins largely because each subagent gets a fresh context window. This lesson builds the supervisor pattern from the primitives and covers the 2026 engineering lessons from production deployments.
 
 **Prerequisites:** [The Multi-Agent Primitive Model](#/study/ai/scratch-16-04-primitive-model)
 
@@ -12,9 +12,9 @@ minutes: 0
 
 Research is the prototypical task that single-agent systems fail. You ask "what changed in multi-agent systems between 2023 and 2026?" A single agent reads five papers sequentially, fills half its context with their text, and then has to reason about all of them together. It forgets the first paper by the time it reaches the fifth. It cannot parallelize.
 
-The supervisor pattern fixes this: one lead agent plans the search, delegates each sub-question to a worker, and synthesizes. Each worker gets its own 200k-token window for a narrow question. The lead never sees the raw papers — only the worker summaries.
+The supervisor pattern fixes this: one lead agent plans the search, delegates each sub-question to a worker, and synthesizes. Each worker gets its own context window for a narrow question. The lead never sees the raw papers — only the worker summaries.
 
-Anthropic's production Research system reports +90.2% on internal research evals vs a single Opus 4. The same post notes that 80% of the BrowseComp variance is explained by *token usage alone*. Fresh context per subagent is the main mechanism.
+Anthropic's production Research system reports +90.2% on internal research evals vs a single Opus 4. The same post notes that 80% of the BrowseComp performance variance is explained by *token usage alone* (the number of tool calls and the model choice explain most of the rest). Separate context windows per subagent are the main mechanism.
 
 ## Concept
 
@@ -40,7 +40,7 @@ The lead never reads the raw materials. The workers never see each other's work 
 
 Three mechanisms:
 
-1. **Fresh context per subagent.** A worker exploring "FIPA-ACL heritage" does not carry the 40k tokens the lead spent planning. It gets a 200k window for one question.
+1. **Fresh context per subagent.** A worker exploring "FIPA-ACL heritage" does not carry the 40k tokens the lead spent planning. It gets its own window for one question.
 2. **Specialization via prompt.** The lead's prompt is "decompose and synthesize," not "research." Each worker's prompt is narrow: "find what changed in X." Focused prompts produce focused outputs.
 3. **Parallelism.** Workers run concurrently. Wall-clock time is roughly `max(worker_times) + plan + synthesis`, not `sum(worker_times)`.
 
@@ -48,14 +48,14 @@ Three mechanisms:
 
 The Anthropic post lists several production lessons that are still 2026-relevant:
 
-- **Scale effort to query complexity.** Simple queries: one agent, 3-10 tool calls. Complex queries: 10+ agents. The lead must estimate this, not the caller.
-- **Broad then narrow.** Decompose into broad sub-questions first, then spawn more workers per sub-question if the answer warrants depth.
-- **Rainbow deployments.** Agents are long-running and stateful. Traditional blue-green does not work. Anthropic uses rainbow: gradual rollout of new versions while old ones drain.
-- **Token usage dominates.** Multi-agent is ~15× the tokens of single-agent. Only run it when the task value justifies the cost.
+- **Scale effort to query complexity.** Simple fact-finding: one agent, 3-10 tool calls. Direct comparisons: 2-4 subagents. Complex research: more than 10 subagents. The lead must estimate this, not the caller.
+- **Start wide, then narrow.** Subagents start with short, broad queries, see what is available, then progressively narrow their focus.
+- **Rainbow deployments.** Agents are long-running and stateful, so you cannot update every running agent at once. Anthropic uses rainbow deployments: traffic shifts gradually from old to new versions while both keep running.
+- **Token usage dominates.** In Anthropic's data, single agents use about 4× the tokens of a chat interaction and multi-agent systems about 15×. Only run multi-agent when the task value justifies the cost.
 
 ### The graph-native turn
 
-LangGraph originally shipped a `langgraph-supervisor` library with a high-level `create_supervisor` helper. In 2025 LangChain moved the recommendation to implementing the supervisor pattern via tool-calling directly, because tool calls give more control over *what the supervisor sees* (context engineering). The library still works; the docs now recommend the tool-calling form.
+LangGraph originally shipped a `langgraph-supervisor` library with a high-level `create_supervisor` helper. LangChain now recommends implementing the supervisor pattern via tool-calling directly, because tool calls give more control over *what the supervisor sees* (context engineering). The library still works and is being kept compatible with LangChain 1.0 (as of December 2026, [langgraph-supervisor README](https://github.com/langchain-ai/langgraph-supervisor-py)).
 
 ### The failure modes
 
@@ -93,7 +93,7 @@ Output shows the plan, the parallel worker traces with start/end timestamps, and
 
 Checklist before deploying a supervisor pattern:
 
-- **Model pairing.** Lead on a reasoning-tier model (Opus class, `o3` class). Workers on a faster, cheaper model (Sonnet, `o4-mini`).
+- **Model pairing.** Lead on a reasoning-tier model (Opus class). Workers on a faster, cheaper model (Sonnet class), mirroring Anthropic's Opus 4 lead with Sonnet 4 subagents.
 - **Worker timeout.** Any worker that exceeds 2× median runtime gets killed; the lead either re-spawns with narrower scope or proceeds without it.
 - **Token cap per worker.** Hard limit (say 10× the expected synthesis input) prevents a runaway worker from blowing the budget.
 - **Observability.** Trace the lead's plan, each worker's tool calls, and the synthesis. This is the basis for any post-hoc debugging.
@@ -103,15 +103,15 @@ Source: [AI Engineering from Scratch, phase 16, 05-supervisor-orchestrator-patte
 
 ```recall
 Q: What is the main mechanism behind the supervisor pattern's +90.2% gain on research evals?
-A: Fresh context per subagent: each worker gets its own window for one narrow question instead of carrying the lead's planning tokens. Anthropic reports that 80% of BrowseComp variance is explained by token usage alone.
+A: Fresh context per subagent: each worker gets its own window for one narrow question instead of carrying the lead's planning tokens. Anthropic reports that token usage alone explains 80% of BrowseComp performance variance.
 Q: When is the supervisor pattern the wrong choice?
 A: For sequential tasks where step 2 needs step 1's output, since parallelism buys nothing; for simple queries a single agent handles faster and cheaper; and when strict determinism for audit or replay matters more than adaptability.
 Q: Two workers return contradictory facts. What should the lead do, and what is the worst outcome?
 A: The lead should re-ask in another round or state the disagreement explicitly. Silently picking one side is the worst failure, because the user never learns there was a disagreement.
 Q: Why can multi-agent research not be the default for every query?
-A: It uses about 15x the tokens of a single agent. The lead should scale effort to complexity (one agent with 3-10 tool calls for simple queries, 10+ agents for complex ones) and only go multi-agent when the task value justifies the cost.
+A: Anthropic measured multi-agent systems at about 15x the tokens of a chat interaction (single agents about 4x). The lead should scale effort to complexity (one agent with 3-10 tool calls for simple queries, more than 10 subagents for complex ones) and only go multi-agent when the task value justifies the cost.
 Q: Why does Anthropic use rainbow deployments instead of blue-green for these agents?
-A: The agents are long-running and stateful, so a hot swap would break in-flight runs. Rainbow rolls new versions out gradually while old ones drain.
+A: The agents are long-running and stateful, so a hot swap would break in-flight runs. Rainbow shifts traffic gradually from old to new versions while both keep running.
 ```
 
 ===DEEPER===
@@ -132,13 +132,13 @@ A: The agents are long-running and stateful, so a hot swap would break in-flight
 | Orchestrator-worker | "Supervisor pattern" | Same thing, different name. The 2026 literature uses both. |
 | Fresh context | "Clean window" | A worker's context starts from its system prompt and assigned question, not the lead's history. |
 | Rainbow deployment | "Gradual rollout" | Long-running stateful agents need versioned drain-and-replace, not blue-green. |
-| Token dominance | "Context is the variable" | 80% of research-eval variance comes from total tokens used, not model choice, per Anthropic. |
+| Token dominance | "Context is the variable" | Token usage alone explains 80% of BrowseComp performance variance per Anthropic; tool calls and model choice are the other two factors. |
 | Scale effort | "Match agent count to complexity" | Lead estimates query difficulty, spawns 1 vs 10+ workers accordingly. |
 | Synthesis conflict | "Workers disagree" | Two workers return contradictory facts; the lead must surface disagreement, not silently pick one. |
 
 ## Further Reading
 
 - [Anthropic engineering — How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) — the production reference for supervisor pattern
-- [LangGraph workflows and agents](https://docs.langchain.com/oss/python/langgraph/workflows-agents) — tool-calling supervisor is now the recommended form
-- [LangGraph supervisor reference](https://reference.langchain.com/python/langgraph-supervisor) — the legacy helper, still used in 2026 production
+- [LangChain multi-agent: subagents](https://docs.langchain.com/oss/python/langchain/multi-agent/subagents) — the tool-calling supervisor form LangChain now recommends
+- [LangGraph supervisor reference](https://reference.langchain.com/python/langgraph-supervisor) — the library helper, still maintained but no longer the recommended default
 - [OpenAI cookbook — Orchestrating Agents: Routines and Handoffs](https://developers.openai.com/cookbook/examples/orchestrating_agents) — handoff-based supervisor variant

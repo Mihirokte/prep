@@ -22,17 +22,17 @@ From arXiv:2305.14325 (ICML 2024):
 
 1. Each of N agents produces an initial answer to the question.
 2. For round r = 2..R: each agent is shown the other agents' round r-1 answers and asked "considering these, give your updated answer."
-3. After R rounds, majority-vote the final answers.
+3. After R rounds, the agents converge on a final answer (the comparison baseline is majority voting over independent samples).
 
-The paper tests on MMLU, GSM8K, biographies, MATH, and factuality benchmarks. Debate consistently beats CoT and Self-Reflection.
+The paper tests six tasks: arithmetic, GSM8K, chess move prediction, biographies of computer scientists, MMLU, and chess move validity. Debate beats single-agent generation, self-reflection and majority voting on each of them.
 
 ### Two independent knobs
 
-Ablations from the same paper:
+Results and ablations from the same paper (main runs use 3 agents and 2 rounds):
 
-- **Agent count alone** (1 round, majority vote of N) beats single-agent on most tasks, but plateaus.
-- **Round count alone** (1 agent seeing its own prior reasoning) barely helps — reflection's known weakness.
-- **Both together** produces the big jumps. The multi-round exchange between multiple agents drives the gain.
+- **Agent count alone** (majority vote over N independent answers) beats a single agent on the reasoning tasks, but by much less than debate.
+- **Round count alone** (a single agent reflecting on its own answer) gives a modest boost on reasoning and hurts on the factuality tasks — reflection's known weakness.
+- **Both together** produces the big jumps. In the ablations, arithmetic accuracy rises as either agents or rounds increase, and rounds beyond four perform about the same as four.
 
 ### Why it works
 
@@ -43,13 +43,13 @@ Two mechanisms:
 
 ### Heterogeneous debate
 
-A-HMAD and related follow-ups use *different base models* for different agents. Llama + Claude + GPT debating reduces monoculture collapse (Lesson 26) because the correlated errors of one model family are not shared by the others.
+Du et al. already showed that the procedure works across model families: in one GSM8K example, ChatGPT and Bard each answer wrong alone but reach the right answer by debating. Later work pushes heterogeneity further: A-HMAD (Adaptive Heterogeneous Multi-Agent Debate, 2025) gives agents distinct specializations, and Heter-MAD (arXiv:2502.08788) reports that mixing outputs from different foundation models improves debate frameworks. Mixing families such as Llama, Claude and GPT reduces monoculture collapse (Lesson 26) because the correlated errors of one model family are not shared by the others.
 
-Downside: a weak model participating in a debate can drag the consensus toward its wrong answer (see "Should we be going MAD?", arXiv:2311.17371).
+Downside: debate is not a guaranteed win. "Should we be going MAD?" (Smit et al., arXiv:2311.17371) found that multi-agent debate systems in their current form do not reliably beat self-consistency or ensembling over multiple reasoning paths, and that they are sensitive to hyperparameters such as how strongly agents are pushed to agree.
 
 ### NLSOM — the 129-agent extension
 
-Zhuge et al. ("Mindstorms in Natural Language-Based Societies of Mind," arXiv:2305.17066) scaled this idea to 129-member societies. The result: specialization and self-organization emerge with scale, and the system outperforms single-agent on tasks like visual question answering.
+Zhuge et al. ("Mindstorms in Natural Language-Based Societies of Mind," arXiv:2305.17066) built natural-language societies of up to 129 members that solve problems by "interviewing" each other, and applied them to visual question answering, image captioning, text-to-image synthesis, 3D generation, egocentric retrieval and embodied AI tasks.
 
 ### Failure modes
 
@@ -64,7 +64,7 @@ Zhuge et al. ("Mindstorms in Natural Language-Based Societies of Mind," arXiv:23
 The demo shows two key effects:
 
 - A single round of exchange moves agents closer to the correct answer.
-- Extra rounds past round 2 show diminishing returns (matches Du et al.'s plateau).
+- Extra rounds past round 2 show diminishing returns in this toy (Du et al. saw their arithmetic curve flatten after four rounds).
 
 Run:
 ```
@@ -79,7 +79,7 @@ python3 code/main.py
 
 If you ship debate:
 
-- **Cap rounds at 3.** Du et al. show 3 rounds capture most of the gain. More is cost, not quality.
+- **Cap rounds at 3-4.** Du et al. ran their main experiments with 2 rounds and found rounds beyond four performed about the same as four. More is cost, not quality.
 - **Cap agents at 5.** Beyond 5, context bloat and cost dominate.
 - **Heterogeneous by default.** At least two different base models in the pool.
 - **Adversarial slot.** One agent prompted to disagree regardless. Breaks sycophancy.
@@ -90,14 +90,14 @@ Source: [AI Engineering from Scratch, phase 16, 07-society-of-mind-debate](https
 ```recall
 Q: Why does debate keep improving where self-consistency saturates?
 A: Self-consistency samples one model, so its errors correlate and averaging can land on a confidently wrong answer. Agents reading and revising against each other's differing reasoning decorrelate the errors further.
-Q: What did the Du et al. ablations show about agent count versus round count?
-A: More agents in one round beats a single agent but plateaus, and more rounds with a single agent barely helps, which is reflection's known weakness. The big gains come from both together.
+Q: What did the Du et al. results show about agent count versus round count?
+A: Majority voting over several agents beats a single agent but by much less than debate, and a single agent reflecting on itself gives only a modest boost and hurts on factuality tasks, which is reflection's known weakness. The big gains come from both together.
 Q: What are the benefit and the risk of heterogeneous debate with different base models?
-A: Different model families do not share the same correlated errors, which reduces monoculture collapse. But a weak model in the pool can drag the consensus toward its wrong answer.
+A: Different model families do not share the same correlated errors, which reduces monoculture collapse. But debate is not a guaranteed win: benchmarks such as "Should we be going MAD?" found debate does not reliably beat self-consistency and is sensitive to hyperparameters.
 Q: How do you counter a sycophancy cascade and topic drift in a debate?
 A: For sycophancy, where everyone defers to the most confident agent, add an adversarial slot prompted to argue the counter-position. For topic drift over many rounds, re-inject the original question every round.
-Q: Why cap a debate at 3 rounds and 5 agents?
-A: Du et al. show 3 rounds capture most of the gain, and beyond 5 agents context bloat and cost dominate. N agents x R rounds is N*R calls at growing context, so a question can cost over 10x a single CoT call.
+Q: Why cap a debate at 3-4 rounds and 5 agents?
+A: Du et al. found rounds beyond four performed about the same as four, and beyond 5 agents context bloat and cost dominate. N agents x R rounds is N*R calls at growing context, so a question can cost over 10x a single CoT call.
 ```
 
 ===DEEPER===
@@ -106,7 +106,7 @@ A: Du et al. show 3 rounds capture most of the gain, and beyond 5 agents context
 1. Run `code/main.py`, then set the round count to 5 and watch diminishing returns. At which round does additional convergence stop?
 2. Add a fourth agent with an adversarial role: always disagree with the current majority. Does this break or improve convergence?
 3. Plot (print) the agreement score per round (fraction of agents on the majority answer). When does it hit 1.0 and is that equivalent to "correct"?
-4. Read Du et al. Section 4 ablations. Replicate the "agents-only" vs "rounds-only" vs "both" result using this code.
+4. Read Du et al. Section 3.3 (analysis of agent count and rounds). Replicate the "agents-only" vs "rounds-only" vs "both" result using this code.
 5. Read "Should we be going MAD?" (arXiv:2311.17371) and list two debate variants beyond round-robin — e.g., judge-led, chain-of-debate, adversarial.
 
 ## Key Terms
@@ -119,7 +119,7 @@ A: Du et al. show 3 rounds capture most of the gain, and beyond 5 agents context
 | Rounds | "Exchange steps" | One round = each agent reads the others and updates once. |
 | Heterogeneous debate | "Mix model families" | Using different base models to decorrelate errors. |
 | Sycophancy cascade | "Everyone agrees with the loud one" | Debate failure where agents defer to the most confident agent regardless of correctness. |
-| NLSOM | "129-agent society" | Natural-language society of mind; Zhuge et al.'s scaled version. |
+| NLSOM | "129-agent society" | Natural-language society of mind; Zhuge et al.'s scaled version, with up to 129 members. |
 | Correlated error | "Same model, same bug" | Why self-consistency saturates; debate across different views decorrelates. |
 
 ## Further Reading

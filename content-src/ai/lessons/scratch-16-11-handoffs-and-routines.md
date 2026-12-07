@@ -45,7 +45,7 @@ The triage agent's system prompt makes it choose the right handoff based on the 
 
 Swarm is explicitly stateless between runs. The framework keeps a message history during a run, but it does not persist anything. Memory, continuity, long-running tasks — all the caller's problem.
 
-In production (OpenAI Agents SDK, March 2025) this was one of the main things that changed: the SDK adds built-in session management, guardrails, and tracing while keeping the handoff primitive.
+In production (the OpenAI Agents SDK, released March 2025) this was one of the main things that changed: the SDK added guardrails and tracing at launch and built-in Sessions for conversation memory in v0.2.0 (July 2025), while keeping the handoff primitive.
 
 ### When Swarm/handoffs fit
 
@@ -63,10 +63,10 @@ In production (OpenAI Agents SDK, March 2025) this was one of the main things th
 
 The production successor adds:
 
-- **Session state.** Persistent thread across runs.
+- **Sessions.** Persistent conversation history across runs (added in v0.2.0, July 2025).
 - **Guardrails.** Input/output validation hooks.
 - **Tracing.** Every tool call and handoff is logged.
-- **Handoff filters.** Control what context transfers on handoff.
+- **Handoff filters.** Control what context transfers on handoff (`input_filter` on a `handoff()`).
 
 The handoff primitive survives; production ergonomics get added around it.
 
@@ -138,12 +138,12 @@ A: Session state for a persistent thread across runs, guardrails for input and o
 | Active agent | "Who's speaking now" | The agent currently holding the conversation. Handoff changes this. |
 | Context transfer | "What moves on handoff" | Policy for what history the incoming agent sees: full, last N, or summarized. |
 | Handoff loop | "Agents ping-pong" | Failure mode where two agents keep handing back to each other. |
-| OpenAI Agents SDK | "Production Swarm" | March 2025 successor; adds sessions, guardrails, tracing on top of the handoff primitive. |
+| OpenAI Agents SDK | "Production Swarm" | March 2025 successor; adds guardrails and tracing (and, since July 2025, Sessions) on top of the handoff primitive. |
 | Handoff filter | "Gate on transfer" | SDK feature to inspect and modify context at the handoff boundary. |
 
 ## Further Reading
 
 - [OpenAI cookbook — Orchestrating Agents: Routines and Handoffs](https://developers.openai.com/cookbook/examples/orchestrating_agents) — the reference articulation
-- [OpenAI Swarm repo](https://github.com/openai/swarm) — original implementation, kept as conceptual reference
+- [OpenAI Swarm repo](https://github.com/openai/swarm) — original implementation, now marked as replaced by the Agents SDK and kept as an educational reference
 - [OpenAI Agents SDK docs](https://openai.github.io/openai-agents-python/) — production successor with sessions and tracing
-- [Anthropic handoff-in-Claude notes](https://docs.anthropic.com/en/docs/claude-code) — how Claude Code subagents use a handoff-like pattern via `Task`
+- [Claude Code subagents](https://code.claude.com/docs/en/sub-agents) — how Claude Code delegates to subagents with their own context windows via the `Agent` tool (as of December 2026)

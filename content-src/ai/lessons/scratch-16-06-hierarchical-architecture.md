@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Hierarchical Architecture and Its Failure Mode
 minutes: 0
 ---
-> Hierarchical is supervisor nested. Manager agents over sub-managers over workers. CrewAI `Process.hierarchical` is the textbook version: a `manager_llm` dynamically delegates tasks and validates outputs. The LangGraph equivalent is `create_supervisor(create_supervisor(...))`. It is the natural pattern when the task is a real org chart. It is also the pattern most likely to collapse into managerial looping — manager agents assign work poorly, misinterpret sub-outputs, or fail to reach consensus. Sequential often beats it.
+> Hierarchical is supervisor nested. Manager agents over sub-managers over workers. CrewAI `Process.hierarchical` is the textbook version: a manager (`manager_llm` or a custom `manager_agent`) delegates tasks and validates outputs. The LangGraph library equivalent is a `create_supervisor` whose agents are themselves compiled `create_supervisor` teams. It is the natural pattern when the task is a real org chart. It is also the pattern most likely to collapse into managerial looping — manager agents assign work poorly, misinterpret sub-outputs, or fail to reach consensus. Sequential often beats it.
 
 **Prerequisites:** [Supervisor / Orchestrator-Worker Pattern](#/study/ai/scratch-16-05-supervisor-orchestrator-pattern)
 
@@ -39,11 +39,11 @@ Every internal node plans, delegates, and synthesizes. Only leaves do work.
 
 ### Where it breaks
 
-Three failure modes the 2026 post-mortems keep finding:
+Three failure modes recur:
 
 1. **Task assignment error.** The manager reads the goal, hallucinates a decomposition, and delegates to the wrong sub-manager. Because the sub-manager obediently works on what it was given, the error only surfaces at the top synthesis — one level removed from where a human could have caught it.
 2. **Output misinterpretation.** Sub-manager returns "unable to verify claim X." Top manager summarizes as "claim X not confirmed." Meaning drifts at every level.
-3. **Consensus loops.** Two sub-managers disagree; top manager asks them to reconcile; they re-delegate down; workers re-run; sub-managers return slightly different answers; loop. CrewAI's `Process.hierarchical` guards against this with step limits, but the limit itself is now a hyperparameter.
+3. **Consensus loops.** Two sub-managers disagree; top manager asks them to reconcile; they re-delegate down; workers re-run; sub-managers return slightly different answers; loop. CrewAI bounds this with iteration limits (each agent's `max_iter`, default 20), but the limit itself is now a hyperparameter.
 
 ### The deciding question
 
@@ -51,18 +51,18 @@ Sequential (linear pipeline) vs hierarchical: does your task actually have indep
 
 ### Role-framework implementation
 
-CrewAI's `Process.hierarchical` wires a manager LLM over specialist crews. The manager:
+CrewAI's `Process.hierarchical` wires a manager (set `manager_llm` or `manager_agent`; one is required) over specialist agents. The manager:
 
 - receives the top-level task,
-- assigns subtasks to crews,
-- evaluates crew outputs,
+- assigns subtasks to agents,
+- evaluates their outputs,
 - decides whether to accept, re-delegate, or iterate.
 
-Documentation: https://docs.crewai.com/en/introduction (look for "Hierarchical Process" under Core Concepts).
+Documentation: https://docs.crewai.com/en/learn/hierarchical-process.
 
 ### Graph-framework implementation
 
-LangGraph uses nested `create_supervisor` calls. The inner supervisor has its own graph; the outer supervisor treats the inner graph as an opaque node. This is cleaner than CrewAI for debugging (you can step through each graph separately) but harder to express dynamic reshaping of the tree.
+LangGraph's `langgraph-supervisor` library nests supervisors: you compile an inner supervisor team and pass it as an agent to an outer `create_supervisor`. The outer supervisor treats the inner graph as an opaque node. This is cleaner than CrewAI for debugging (you can step through each graph separately) but harder to express dynamic reshaping of the tree. LangChain now recommends building supervisors directly with tool calling rather than with this library (as of December 2026, [langgraph-supervisor README](https://github.com/langchain-ai/langgraph-supervisor-py)).
 
 Reference: https://reference.langchain.com/python/langgraph-supervisor.
 
@@ -103,7 +103,7 @@ A: The manager delegates to the wrong sub-manager, and the sub-manager obedientl
 Q: Why are LLM managers more fragile than human managers in a hierarchy?
 A: A human manager has stable priors about what their reports know, while an LLM manager re-reasons the org every turn from whatever is in its context. Tiny context drift makes the whole tree misallocate work.
 Q: How does a consensus loop form, and what is the cost of CrewAI's guard against it?
-A: Two sub-managers disagree, the top manager asks them to reconcile, they re-delegate, workers re-run and return slightly different answers, and the cycle repeats. CrewAI caps it with step limits, but that limit becomes another hyperparameter to tune.
+A: Two sub-managers disagree, the top manager asks them to reconcile, they re-delegate, workers re-run and return slightly different answers, and the cycle repeats. CrewAI caps it with iteration limits (`max_iter`), but that limit becomes another hyperparameter to tune.
 Q: How do you decide between a sequential pipeline and a hierarchy?
 A: Ask whether the task really has independent sub-teams or is one linear flow pretending to be a tree. If it is linear use sequential; if the sub-teams are real use hierarchical with explicit reconciliation rules.
 Q: Why cap tree depth at 2, and what else should guard a shipped hierarchy?
@@ -133,7 +133,7 @@ A: Three levels already hide most errors from observability. Also set a reconcil
 
 ## Further Reading
 
-- [CrewAI introduction — Process.hierarchical](https://docs.crewai.com/en/introduction) — textbook hierarchical with a manager LLM
-- [LangGraph supervisor reference](https://reference.langchain.com/python/langgraph-supervisor) — nested supervisor via `create_supervisor`
-- [Anthropic engineering — Research system](https://www.anthropic.com/engineering/multi-agent-research-system) — why Anthropic deliberately chose flat supervisor over hierarchical
-- [Cemri et al. — Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657) — MAST taxonomy; section on coordination failures documents decomposition drift
+- [CrewAI hierarchical process](https://docs.crewai.com/en/learn/hierarchical-process) — textbook hierarchical with a manager LLM
+- [LangGraph supervisor reference](https://reference.langchain.com/python/langgraph-supervisor) — nested supervisors via `create_supervisor`
+- [Anthropic engineering — Research system](https://www.anthropic.com/engineering/multi-agent-research-system) — a production system with a single lead over parallel subagents, and the coordination limits it reports
+- [Cemri et al. — Why Do Multi-Agent LLM Systems Fail?](https://arxiv.org/abs/2503.13657) — MAST taxonomy; its inter-agent misalignment category covers failures such as task derailment

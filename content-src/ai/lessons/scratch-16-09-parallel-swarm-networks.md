@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Parallel / Swarm / Networked Architectures
 minutes: 0
 ---
-> Contrast with supervisor: no central decider. Agents read a shared event bus, pick up work asynchronously, write results back. LangGraph explicitly supports "Swarm Architecture" for decentralized, dynamic environments. Matrix (arXiv:2511.21686) represents both control and data flow as serialized messages passed through distributed queues to eliminate the orchestrator bottleneck. The tradeoff is explicit: determinism and traceability for scalability. Swarm fits tasks with many independent sub-problems; it does not fit tasks that need a single coherent plan.
+> Contrast with supervisor: no central decider. Agents read a shared event bus, pick up work asynchronously, write results back. LangGraph's `langgraph-swarm` library covers the related handoff style, where agents pass control directly to each other with no supervisor. Matrix (arXiv:2511.21686) represents both control and data flow as serialized messages passed through distributed queues to eliminate the orchestrator bottleneck. The tradeoff is explicit: determinism and traceability for scalability. Swarm fits tasks with many independent sub-problems; it does not fit tasks that need a single coherent plan.
 
 **Prerequisites:** [Supervisor / Orchestrator-Worker Pattern](#/study/ai/scratch-16-05-supervisor-orchestrator-pattern), [The Multi-Agent Primitive Model](#/study/ai/scratch-16-04-primitive-model)
 
@@ -46,13 +46,13 @@ No orchestrator. Each worker repeats: pull a task, process, write result (and op
 
 ### Matrix (arXiv:2511.21686)
 
-Matrix is the 2025 paper that takes swarm to its natural conclusion: both control flow and data flow are serialized messages on distributed queues. No central coordinator. Fault tolerance comes from message durability. Scalability is the message broker's problem, not the system's.
+Matrix (Wang et al., MLSys 2026) takes swarm to its natural conclusion for multi-agent synthetic data generation: both control flow and data flow are serialized messages on distributed queues, and there is no central orchestrator. Each task moves independently through lightweight agents, while heavy work such as LLM inference runs in distributed services. Built on Ray, it scales to tens of thousands of concurrent agentic workflows and reports 2-15× higher data-generation throughput under identical hardware resources.
 
-Contribution: a programming model where multi-agent coordination is "what message topic does this agent subscribe to?" rather than "which agent does the supervisor pick next?" This makes the system look like a pub/sub event mesh.
+The design shift: multi-agent coordination becomes "what message topic does this agent subscribe to?" rather than "which agent does the supervisor pick next?" This makes the system look like a pub/sub event mesh.
 
 ### Swarm in graph frameworks
 
-LangGraph 2025 docs explicitly describe "Swarm Architecture" as one of the multi-agent patterns: agents are nodes, but edges form a directed graph with cycles and any node can be activated from the pool. A worker picks from available work by condition, not by supervisor assignment.
+LangGraph's `langgraph-swarm` library (`create_swarm`, `create_handoff_tool`) uses the word "swarm" for a different, handoff-based design: agents transfer control to one another based on their specialties, and the system remembers which agent was last active. There is no supervisor, but there is also no shared work queue; one agent is active at a time. Treat it as decentralized routing, not as the queue-driven swarm described in this lesson.
 
 ### Failure mode: starvation and hot-spotting
 
@@ -136,7 +136,7 @@ A: A task may be pulled more than once if a worker crashes mid-run, so processin
 
 ## Further Reading
 
-- [LangGraph workflows and agents — Swarm Architecture](https://docs.langchain.com/oss/python/langgraph/workflows-agents) — explicit swarm support
-- [Matrix — A Decentralized Framework for Multi-Agent Systems](https://arxiv.org/abs/2511.21686) — full message-passing swarm
-- [Anthropic engineering — why supervisor not swarm in Research](https://www.anthropic.com/engineering/multi-agent-research-system) — why a specific production system explicitly chose supervisor over swarm
-- [AutoGen v0.4 actor-model docs](https://microsoft.github.io/autogen/stable/) — the event-driven actor rewrite, closer to swarm than v0.2's GroupChat
+- [langgraph-swarm](https://github.com/langchain-ai/langgraph-swarm-py) — LangGraph's handoff-based "swarm" library
+- [Matrix — Peer-to-Peer Multi-Agent Synthetic Data Generation Framework](https://arxiv.org/abs/2511.21686) — full message-passing swarm
+- [Anthropic engineering — How we built our multi-agent research system](https://www.anthropic.com/engineering/multi-agent-research-system) — a production orchestrator-worker system; notes that synchronous subagent execution creates bottlenecks and that asynchronous execution adds coordination and state-consistency challenges
+- [AutoGen v0.4 actor-model docs](https://microsoft.github.io/autogen/stable/) — the event-driven actor rewrite, closer to swarm than v0.2's GroupChat (AutoGen is archived as of December 2026)

@@ -4,7 +4,7 @@ chapter: ai-multi-agent-and-swarms
 title: Evaluation and Coordination Benchmarks
 minutes: 0
 ---
-> Five 2025-2026 benchmarks cover the multi-agent evaluation space. **MultiAgentBench / MARBLE** (ACL 2025, arXiv:2503.01935) evaluates star/chain/tree/graph topologies with milestone KPIs; **graph is best for research**, cognitive planning adds ~3% milestone achievement. **COMMA** evaluates multimodal asymmetric-information coordination; state-of-the-art models including GPT-4o struggle to beat a random baseline. **MedAgentBoard** (arXiv:2505.12371) covers four medical task categories and often finds multi-agent does not dominate single-LLM. **AgentArch** (arXiv:2509.10769) benchmarks enterprise agent architectures combining tool-use + memory + orchestration. **SWE-bench Pro** ([arXiv:2509.16941](https://arxiv.org/abs/2509.16941)) has 1865 problems across 41 repos spanning business apps, B2B services, and developer tools; frontier models score ~23% on Pro vs 70%+ on Verified — a reality check on contamination. Claude Opus 4.7 (April 2026) is reported at **64.3%** on Pro with explicit agent-teams coordination (no Anthropic primary source published yet — treat as preliminary); Verdent (agent scaffold) hits **76.1% pass@1** on Verified ([Verdent technical report](https://www.verdent.ai/blog/swe-bench-verified-technical-report)). **AAAI 2026 Bridge Program WMAC** (https://multiagents.org/2026/) is the 2026 community focal point. This lesson builds on MARBLE's metrics, runs a topology-vs-metric sweep, and pins the "just passing SWE-bench Verified is not evidence of generalization" rule.
+> Five 2025-2026 benchmarks cover the multi-agent evaluation space. **MultiAgentBench / MARBLE** (ACL 2025, arXiv:2503.01935) evaluates star/chain/tree/graph topologies with milestone KPIs; **graph is best for research**, cognitive planning adds ~3% milestone achievement. **COMMA** (arXiv:2410.07553, TMLR 2025) evaluates multimodal asymmetric-information coordination; it finds surprising weaknesses in GPT-4o and o4-mini, and many chain-of-thought reasoning models struggle to beat a random baseline in agent-agent collaboration. **MedAgentBoard** (arXiv:2505.12371, NeurIPS 2025 Datasets and Benchmarks) covers four medical task categories and finds multi-agent does not consistently beat strong single LLMs or specialized conventional methods. **AgentArch** (arXiv:2509.10769) benchmarks 18 enterprise agent configurations across orchestration, prompting style, memory and thinking tools. **SWE-bench Pro** ([arXiv:2509.16941](https://arxiv.org/abs/2509.16941)) has 1865 problems across 41 repos spanning business apps, B2B services, and developer tools; under a unified scaffold, coding models scored below 25% at launch (GPT-5: 23.3%), while OpenAI stopped reporting SWE-bench Verified because of flawed tests and training contamination ([OpenAI](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/)). Claude Opus 4.7 (April 2026) is reported at **64.3%** on Pro in Anthropic's launch benchmarks (as of April 2026, [Anthropic](https://www.anthropic.com/news/claude-opus-4-7)); Verdent (agent scaffold) hits **76.1% pass@1** on Verified ([Verdent technical report](https://www.verdent.ai/blog/swe-bench-verified-technical-report)). **WMAC 2026**, the AAAI 2026 Bridge Program on LLM-based multi-agent collaboration (January 2026, https://multiagents.org/2026/), was a 2026 community focal point. This lesson builds on MARBLE's metrics, runs a topology-vs-metric sweep, and pins the "just passing SWE-bench Verified is not evidence of generalization" rule.
 
 **Prerequisites:** [Voting, Self-Consistency, and Debate Topology](#/study/ai/scratch-16-15-voting-debate-topology), [Failure Modes: MAST, Groupthink, Monoculture, Cascading Errors](#/study/ai/scratch-16-23-failure-modes-mast-groupthink)
 
@@ -12,7 +12,7 @@ minutes: 0
 
 When a paper claims "our multi-agent system is better," the question is: better than what, on what, measured how? The 2023-2024 era of multi-agent evaluation was chaos — everyone picked their own metrics, their own baselines, and their own task sets. The 2025-2026 benchmarks imposed structure.
 
-Without shared benchmarks, you cannot compare two multi-agent systems meaningfully. Worse, without hold-out benchmarks, frontier models can contaminate. SWE-bench Verified became partially contaminated in training corpora by mid-2025; frontier scores inflated; Pro was designed as an uncontaminated reality check.
+Without shared benchmarks, you cannot compare two multi-agent systems meaningfully. Worse, without hold-out benchmarks, frontier models can contaminate. In February 2026 OpenAI stopped reporting SWE-bench Verified after finding that every frontier model it tested could reproduce gold patches or problem details for some tasks, and that at least 59.4% of an audited hard subset had flawed tests; it recommends SWE-bench Pro instead.
 
 This lesson enumerates the five canonical 2026 benchmarks, names what each measures, and teaches you to read benchmark claims skeptically.
 
@@ -20,52 +20,52 @@ This lesson enumerates the five canonical 2026 benchmarks, names what each measu
 
 ### MultiAgentBench (MARBLE) — ACL 2025
 
-arXiv:2503.01935. Evaluates four coordination topologies (star, chain, tree, graph) on research, coding, and planning tasks. Milestone-based KPIs track partial progress rather than only final success.
+arXiv:2503.01935. Covers six scenarios (research, Minecraft, database error analysis, coding, Werewolf, bargaining) and compares four coordination topologies (star, chain, tree, graph) in the research scenario. Milestone-based KPIs track partial progress rather than only final success.
 
 Measured results:
 
-- **Graph** topology best for research scenarios; supports any-to-any critique.
-- **Chain** best for stepwise-refinement coding.
-- **Star** best for fast-factual consolidation.
-- **Coordination tax** appears past ~4 agents on graph.
-- **Cognitive planning** adds ~3% milestone achievement across topologies.
+- **Graph** topology best for research scenarios (best task score, planning efficiency and token usage); supports any-to-any critique.
+- **Star** reached task scores similar to graph.
+- **Tree** did worst, with the highest token use and lowest task and coordination scores.
+- **Coordination tax**: in a 1/3/5/7-agent ablation, overall milestone KPI fell as agents were added.
+- **Cognitive planning** adds ~3% milestone achievement.
 
 Use when: you want to compare coordination topologies apples-to-apples. The MARBLE repo (https://github.com/ulab-uiuc/MARBLE) provides the evaluator.
 
 ### COMMA — multimodal asymmetric information
 
-Covers tasks where agents have different observation modalities and must coordinate without full information sharing. The reported result is uncomfortable: frontier models including GPT-4o struggle to beat a **random baseline** on agent-agent collaboration in COMMA. The signal is that multi-agent modalities are under-trained and under-evaluated — LLMs handle single-modality cooperation reasonably; multi-modality coordination collapses.
+Covers multimodal puzzles where agents have unequal access to information and must coordinate through language (arXiv:2410.07553, TMLR 2025). The reported result is uncomfortable: it finds surprising weaknesses in strong models including GPT-4o and o4-mini, and many chain-of-thought reasoning models (R1-Onevision, LLaVA-CoT) struggle to beat a **random baseline** in agent-agent collaboration. The signal is that multimodal communicative coordination is under-trained and under-evaluated.
 
 Use when: your system has multimodal or asymmetric-information coordination. The null result from COMMA is a warning to measure before claiming.
 
 ### MedAgentBoard — domain stress test
 
-arXiv:2505.12371. Four medical task categories: diagnosis, treatment planning, report generation, patient communication. Compares multi-agent vs single-LLM vs conventional rule-based systems.
+arXiv:2505.12371 (NeurIPS 2025 Datasets and Benchmarks). Four medical task categories: medical (visual) question answering, lay summary generation, structured EHR predictive modeling, and clinical workflow automation. Compares multi-agent vs single-LLM vs conventional methods.
 
-Finding: multi-agent does NOT dominate single-LLM on most categories. The multi-agent advantage is narrow — task decomposition helps when the subtasks are clearly separable (diagnosis + treatment); it hurts when coordination overhead exceeds specialization gain (report generation).
+Finding: multi-agent does NOT consistently dominate. It helps in specific scenarios, such as task completeness in clinical workflow automation, but does not consistently beat advanced single LLMs (for example on textual medical QA), and specialized conventional methods generally stay ahead on medical VQA and EHR-based prediction. The paper's conclusion is that the complexity and overhead of multi-agent collaboration must be weighed against the measured gain per task.
 
 Use when: your domain has clear-cut single-LLM baselines. If MedAgentBoard's lesson generalizes, many proposed multi-agent systems are over-engineered.
 
 ### AgentArch — enterprise architectures
 
-arXiv:2509.10769. Enterprise settings with tool use, memory, and orchestration layered together. Benchmark isolates the contribution of each layer: how much does adding tools help? Adding memory? Adding multi-agent orchestration?
+arXiv:2509.10769. An enterprise benchmark of 18 agentic configurations across state-of-the-art LLMs, varying four dimensions: orchestration strategy, agent prompt implementation (ReAct vs function calling), memory architecture, and thinking-tool integration. It finds strong model-specific architecture preferences (no one-size-fits-all), and the best models reached only 35.3% success on the more complex task and 70.8% on the simpler one.
 
 Use when: you are designing an enterprise agent stack and need to justify each layer. AgentArch helps avoid buying features you cannot measure the value of.
 
 ### SWE-bench Pro — the reality check
 
-arXiv:2509.16941. 1865 problems across 41 repositories spanning business apps, B2B services, and developer tools. Designed to be **uncontaminated** with later training cutoffs. Frontier models score ~23% on Pro vs 70%+ on Verified. The gap is the contamination signal.
+arXiv:2509.16941 (Scale AI). 1865 problems across 41 repositories spanning business apps, B2B services, and developer tools, split into a public set (11 repos), a held-out set (12 repos) and a commercial set from 18 proprietary startup repos. Designed to be **contamination-resistant**, with long-horizon tasks that often need multi-file patches. At launch, coding models under a unified scaffold scored below 25% (GPT-5: 23.3%), while state-of-the-art SWE-bench Verified scores were above 70%. Part of the gap is difficulty; part is contamination.
 
-April 2026 scores:
-- Claude Opus 4.7 on Pro: **64.3%** (reported with explicit agent-teams coordination; no Anthropic primary source published yet — treat as preliminary).
-- Verdent (agent scaffold) on Verified: **76.1% pass@1** ([technical report](https://www.verdent.ai/blog/swe-bench-verified-technical-report)).
-- Frontier raw scores on Pro without agent scaffolding: ~23-35% ([SWE-bench Pro paper](https://arxiv.org/abs/2509.16941)).
+Scores:
+- Claude Opus 4.7 on Pro: **64.3%** in Anthropic's launch benchmark table, up from Opus 4.6 (as of April 2026, [Anthropic](https://www.anthropic.com/news/claude-opus-4-7)).
+- Verdent (agent scaffold) on Verified: **76.1% pass@1** (as of December 2026, [technical report](https://www.verdent.ai/blog/swe-bench-verified-technical-report)).
+- Paper baselines on the Pro public set with a 50-turn, $2 cap: GPT-5 (high) 25.9%, Claude Opus 4.1 22.7%, GPT-4o 4.9% ([SWE-bench Pro paper](https://arxiv.org/abs/2509.16941)).
 
-The takeaway: "we beat SWE-bench Verified" is no longer evidence of capability. Pro is the current gating test. Agent-team scaffolding produces measurable gains on Pro (~30-40 point delta), which is one of the strongest empirical arguments for multi-agent coordination in 2026.
+The takeaway: "we beat SWE-bench Verified" is no longer evidence of capability; OpenAI stopped reporting it in February 2026 and recommends Pro ([OpenAI](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/)). Pro is the current gating test. Compare scores only when the scaffold, turn limit and budget match: vendor launch numbers and the paper's capped baselines are not measured the same way.
 
 ### AAAI 2026 WMAC
 
-AAAI 2026 Bridge Program — Workshop on Multi-Agent Coordination (https://multiagents.org/2026/). The 2026 community focal point for multi-agent AI research. Accepted papers and workshop proceedings are the canonical venue for evaluating new methods; defer to WMAC-accepted claims over arXiv preprints for production decisions.
+WMAC 2026, the AAAI 2026 Bridge Program on Advancing LLM-Based Multi-Agent Collaboration (https://multiagents.org/2026/), was held in Singapore on January 20, 2026. It is one 2026 community focal point for multi-agent AI research; its accepted papers are a useful filter, but still check each claim against the checklist below.
 
 ### Read benchmark claims skeptically — the 2026 checklist
 
@@ -121,11 +121,11 @@ Source: [AI Engineering from Scratch, phase 16, 24-evaluation-coordination-bench
 
 ```recall
 Q: Why is "we beat SWE-bench Verified" no longer evidence of capability?
-A: Verified became partially contaminated in training corpora by mid-2025, inflating scores. SWE-bench Pro was built to be uncontaminated, and frontier models score about 23% on it versus 70%+ on Verified, so the gap is the contamination signal.
+A: OpenAI found that every frontier model it tested had seen some Verified problems and solutions in training, and that most of an audited hard subset had flawed tests, so it stopped reporting Verified in February 2026. SWE-bench Pro was built to resist contamination with copyleft and proprietary repos; top models scored about 23% on its public set at launch versus 70%+ on Verified.
 Q: What does MedAgentBoard suggest about many proposed multi-agent systems?
-A: Multi-agent did not dominate single-LLM on most medical categories. Decomposition helped when subtasks were clearly separable, like diagnosis plus treatment, and hurt when coordination overhead exceeded the specialization gain, like report generation, so many systems may be over-engineered.
+A: Multi-agent did not consistently beat advanced single LLMs or specialized conventional methods. It helped in specific cases, such as task completeness in clinical workflow automation, but conventional methods stayed ahead on medical VQA and EHR prediction, so the overhead of multi-agent collaboration has to be justified per task.
 Q: Why include a random baseline in every coordination comparison?
-A: COMMA found frontier models including GPT-4o struggle to beat random on multimodal asymmetric-information coordination. If you cannot beat random by a large margin, the task may be ill-posed or the coordination is not real.
+A: COMMA found many chain-of-thought reasoning models struggle to beat a random agent on multimodal asymmetric-information coordination, and even GPT-4o and o4-mini showed surprising weaknesses. If you cannot beat random by a large margin, the task may be ill-posed or the coordination is not real.
 Q: A paper claims a multi-agent win from a single run against an untuned version of its own system. What is wrong with that claim?
 A: It fails two checklist items: frontier models are high-variance, so you need N trials with a p-value or confidence interval, and the baseline should be a single-LLM baseline, random, or prior multi-agent work. You should also check the split, contamination, task diversity and cost.
 Q: What do current benchmarks not measure well, and what should you do about it?
@@ -146,13 +146,13 @@ A: Long-horizon coordination over days, adversarial resilience, drift under depl
 | Term | What people say | What it actually means |
 |------|----------------|------------------------|
 | MARBLE | "MultiAgentBench" | ACL 2025; star/chain/tree/graph topologies with milestone KPIs. |
-| COMMA | "Multimodal benchmark" | Multimodal asymmetric-info coordination; frontier models struggle vs random. |
-| MedAgentBoard | "Domain stress test" | Four medical categories; often finds multi-agent does not dominate single-LLM. |
-| AgentArch | "Enterprise benchmark" | Tools + memory + orchestration layered. |
-| SWE-bench Pro | "Contamination-resistant" | 1865 problems, 41 repos; ~23% vs 70%+ on Verified (the contamination signal). |
+| COMMA | "Multimodal benchmark" | Multimodal asymmetric-info coordination puzzles; many reasoning models struggle vs random. |
+| MedAgentBoard | "Domain stress test" | Four medical categories; multi-agent does not consistently beat single LLMs or conventional methods. |
+| AgentArch | "Enterprise benchmark" | 18 configurations: orchestration, ReAct vs function calling, memory, thinking tools. |
+| SWE-bench Pro | "Contamination-resistant" | 1865 problems, 41 repos; ~23% at launch vs 70%+ on Verified. |
 | Milestone achievement | "Partial credit" | Benchmarks that reward progress, not only final success. |
 | Contamination | "Benchmark leaked into training" | Post-release, benchmarks drift into training corpora; scores inflate. |
-| WMAC | "AAAI 2026 Bridge Program" | Workshop on Multi-Agent Coordination; community focal point. |
+| WMAC | "AAAI 2026 Bridge Program" | Bridge Program on LLM-based multi-agent collaboration, January 2026. |
 
 ## Further Reading
 
@@ -160,5 +160,8 @@ A: Long-horizon coordination over days, adversarial resilience, drift under depl
 - [MARBLE repository](https://github.com/ulab-uiuc/MARBLE) — reference implementation
 - [MedAgentBoard](https://arxiv.org/abs/2505.12371) — domain stress test; multi-agent often does not dominate
 - [AgentArch](https://arxiv.org/abs/2509.10769) — enterprise agent architectures
-- [SWE-bench leaderboards](https://www.swebench.com/) — Verified and Pro scores for frontier models
+- [SWE-bench leaderboards](https://www.swebench.com/) — Verified and other SWE-bench splits
+- [SWE-Bench Pro leaderboard (Scale)](https://labs.scale.com/leaderboard/swe_bench_pro_public) — Pro public-set scores
+- [COMMA](https://arxiv.org/abs/2410.07553) — communicative multimodal multi-agent benchmark
+- [OpenAI — Why we no longer evaluate SWE-bench Verified](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/) — contamination and flawed-test analysis
 - [AAAI 2026 WMAC](https://multiagents.org/2026/) — the 2026 community focal point
