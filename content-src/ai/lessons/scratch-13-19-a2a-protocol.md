@@ -4,7 +4,7 @@ chapter: ai-tools-and-protocols
 title: A2A: Agent-to-Agent Protocol
 minutes: 0
 ---
-> MCP is agent-to-tool. A2A (Agent2Agent) is agent-to-agent — an open protocol for letting opaque agents built on different frameworks collaborate. Released by Google in April 2025, donated to the Linux Foundation in June 2025, reaching v1.0 in April 2026 with 150+ supporters including AWS, Cisco, Microsoft, Salesforce, SAP, and ServiceNow. It absorbed IBM's ACP and added the AP2 payments extension. This lesson walks the Agent Card, Task lifecycle, and the three protocol bindings, using the A2A 1.0.1 wire names.
+> MCP is agent-to-tool. A2A (Agent2Agent) is agent-to-agent — an open protocol for letting opaque agents built on different frameworks collaborate. Released by Google in April 2025, donated to the Linux Foundation in June 2025, and stable at v1.0 in March 2026. At its one-year mark in April 2026 the Linux Foundation reported more than 150 supporting organizations, including AWS, Cisco, Google, IBM, Microsoft, Salesforce, SAP, and ServiceNow ([Linux Foundation, April 2026](https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year)). It absorbed IBM's ACP and gained the AP2 payments extension. This lesson walks the Agent Card, Task lifecycle, and the three protocol bindings, using the A2A 1.0.1 wire names (the latest release as of December 2026, [A2A releases](https://github.com/a2aproject/A2A/releases)).
 
 **Prerequisites:** [MCP Fundamentals: Stateless Requests and JSON-RPC](#/study/ai/scratch-13-06-mcp-fundamentals), [Building an MCP Client: Discovery, Routing, and Dual-Era Fallback](#/study/ai/scratch-13-08-building-an-mcp-client)
 
@@ -151,8 +151,10 @@ Rationale: A2A enables competitors to collaborate without revealing internals. A
 - **2025-04-09.** Google announces A2A.
 - **2025-06-23.** Donated to Linux Foundation.
 - **2025-08.** Absorbs IBM's ACP.
-- **2025-09.** AP2 extension (Agent Payments) ships.
-- **2026-04.** v1.0 released with 150+ supporting organizations.
+- **2025-09.** Google announces AP2 (Agent Payments Protocol), usable as an A2A extension.
+- **2026-03.** v1.0.0 released, the first stable specification.
+- **2026-04.** At the one-year mark, the Linux Foundation reports more than 150 supporting organizations.
+- **2026-05.** v1.0.1 released.
 
 ### Relationship to MCP
 
@@ -209,7 +211,7 @@ A: Each entry in signatures is a JWS over the card's RFC 8785 canonical JSON wit
 
 4. Design an A2A agent that wraps an MCP server. Map each MCP tool to an A2A skill. Note the trade-offs — what opacity is lost?
 
-5. Read the A2A v1.0 announcement and identify the one feature that is not yet implemented by any framework as of April 2026. (Hint: it relates to multi-hop task delegation.)
+5. Read the A2A v1.0 specification's section on referencing earlier tasks (`referenceTaskIds`) and sketch how a writer agent could delegate a sub-task to a third agent. List what the original caller can and cannot observe about that second hop.
 
 ## Key Terms
 

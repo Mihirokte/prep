@@ -47,7 +47,7 @@ Those controls answer publication questions. Your production policy still answer
 | Admission | Did your policy approve this exact set? | Local pin and ledger entry |
 | Operations | Is it still safe, and what can replace it? | Drift checks, status sync, health, and rollback route |
 
-The Registry schema version and the MCP protocol version are independent. A record may use the published `2025-12-11` server schema while the live server supports MCP `2026-07-28`. Never infer one from the other.
+The Registry schema version and the MCP protocol version are independent. A record may use the published `2025-12-11` server schema (the latest published `server.json` schema as of December 2026, [Registry server.json changelog](https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/server-json/CHANGELOG.md)) while the live server supports MCP `2026-07-28`. Never infer one from the other.
 
 ## Seven Controls in One Admission Decision
 

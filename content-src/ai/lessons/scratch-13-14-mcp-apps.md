@@ -54,7 +54,9 @@ The extension identifier is `io.modelcontextprotocol/ui`. Both peers opt in. A c
       "io.modelcontextprotocol/protocolVersion": "2026-07-28",
       "io.modelcontextprotocol/clientCapabilities": {
         "extensions": {
-          "io.modelcontextprotocol/ui": {}
+          "io.modelcontextprotocol/ui": {
+            "mimeTypes": ["text/html;profile=mcp-app"]
+          }
         }
       },
       "io.modelcontextprotocol/clientInfo": {
@@ -65,7 +67,7 @@ The extension identifier is `io.modelcontextprotocol/ui`. Both peers opt in. A c
   }
 }
 ```
-`clientInfo` is recommended for diagnostics. It is self-reported data, not an authorization identity.
+`mimeTypes` is the required client setting for this extension: it lists the App content types the host can render. `clientInfo` is recommended for diagnostics. It is self-reported data, not an authorization identity.
 
 ### Discover before rendering
 
@@ -205,7 +207,7 @@ Use these defaults:
 - Treat tool arguments, tool results, resource text, and bridge messages as untrusted input.
 - Keep user consent in the host. The iframe cannot approve its own consequential action.
 
-Do not copy a fixed `sandbox` attribute from a tutorial into every host. The host must choose flags based on the App's origin model and its own isolation design.
+Do not copy a full `sandbox` attribute from a tutorial into every host. The Apps specification sets a floor: a web host wraps the View in a sandbox on a different origin from the host, that sandbox has at least the `allow-scripts` and `allow-same-origin` permissions, and the View loads with CSP that enforces the declared `ui.csp` domains ([MCP Apps specification, stable 2026-01-26](https://github.com/modelcontextprotocol/ext-apps/blob/main/specification/2026-01-26/apps.mdx)). Any further flags depend on the App's origin model and the host's own isolation design.
 
 An allowed domain is still an exfiltration path. `connectDomains: ["https://api.example.com"]` means any script that executes inside the App can send permitted data there. Exact origin matching prevents destination confusion, but it does not decide whether the payload is appropriate. Keep connect access empty by default, avoid placing bearer tokens in the iframe, proxy narrow operations through the host when practical, limit response and request sizes, and audit which user action caused each outbound request. Treat `resourceDomains` separately from `connectDomains`; permission to load a font or script should not grant arbitrary data upload.
 

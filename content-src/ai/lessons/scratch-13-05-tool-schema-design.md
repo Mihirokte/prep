@@ -4,7 +4,7 @@ chapter: ai-tools-and-protocols
 title: Tool Schema Design: Naming, Descriptions, Parameter Constraints
 minutes: 0
 ---
-> A correct tool fails silently when the model cannot tell when to use it. Naming, descriptions, and parameter shapes drive 10 to 20 percentage-point swings in tool-selection accuracy on benchmarks like StableToolBench and MCPToolBench++. This lesson names the design rules that separate a tool a model picks reliably from a tool a model mis-fires.
+> A correct tool fails silently when the model cannot tell when to use it. Naming, descriptions, and parameter shapes decide whether the model picks the right tool. This lesson names the design rules that separate a tool a model picks reliably from a tool a model mis-fires.
 
 **Prerequisites:** [Tool calling](#/study/ai/ai-tool-calling), [Structured outputs](#/study/ai/ai-structured-outputs)
 
@@ -23,7 +23,7 @@ Imagine an agent with 30 tools. Every user query triggers tool selection: the mo
 
 **No tool picked when one fits.** The user asks for a stock price; the model replies with a plausible but hallucinated number. Cause: the description says "retrieve financial data" but the model did not map "stock price" to that.
 
-Composio's 2025 field guide measured 10 to 20 percentage-point accuracy swings on internal benchmarks purely from renaming and rewriting descriptions. Anthropic's Agent SDK documentation claims similar. Databricks' agent patterns doc goes further: on a registry of 50 tools with ambiguous descriptions, selection accuracy dropped to 62 percent; after a description rewrite, the same registry hit 89 percent.
+Composio's field guide reports that inconsistent tool names confuse models and lower invocation accuracy, and that splitting "do-everything" tools into atomic ones makes behaviour more reliable. Anthropic's engineering guide on writing tools for agents says even small refinements to tool descriptions can yield dramatic improvements, and credits precise description refinements for Claude Sonnet 3.5 reaching state-of-the-art on SWE-bench Verified ([Anthropic, September 2025](https://www.anthropic.com/research/writing-tools-for-agents)).
 
 Description and name quality is the cheapest lever you have.
 
@@ -31,7 +31,7 @@ Description and name quality is the cheapest lever you have.
 
 ### Naming rules
 
-1. **`snake_case`.** Every provider's tokenizer handles it cleanly. `camelCase` fragments across token boundaries on some tokenizers.
+1. **`snake_case`.** Composio's field guide standardises on it because inconsistent casing confuses models. OpenAI function names may contain only `a-z`, `A-Z`, `0-9`, underscores and dashes, up to 64 characters.
 2. **Verb-noun order.** `get_weather`, not `weather_get`. Mirrors natural English.
 3. **No tense markers.** `get_weather`, not `got_weather` or `get_weather_later`.
 4. **Stable.** Renaming is a breaking change. Version tools by adding new names, not mutating old ones.
@@ -40,7 +40,7 @@ Description and name quality is the cheapest lever you have.
 
 ### Description pattern
 
-The two-sentence pattern that consistently improves selection accuracy:
+The two-sentence pattern this lesson's linter enforces:
 ```
 Use when {condition}. Do not use for {close-but-wrong-cases}.
 ```
@@ -51,7 +51,7 @@ Do not use for historical weather or multi-day forecasts.
 ```
 The "Do not use for" line is what disambiguates against close-competitor tools in the registry.
 
-Stay under 1024 characters. OpenAI truncates longer descriptions on strict mode.
+Stay under 1024 characters, the limit Composio's field guide recommends. OpenAI's API reference sets no description length limit, but function definitions are injected into the model's context and billed as input tokens on every request.
 
 Include format hints: "Accepts city names in English. Returns temperature in Celsius unless `units` says otherwise." The model uses these to fill parameters correctly.
 
@@ -61,7 +61,7 @@ A monolithic tool:
 ```python
 do_everything(action: str, target: str, options: dict)
 ```
-looks DRY but forces the model to pick `action` and `options` from strings and untyped dicts, the two worst surfaces for selection. Benchmarks show 15 to 30 percent worse selection on monolithic tools.
+looks DRY but forces the model to pick `action` and `options` from strings and untyped dicts, the two worst surfaces for selection.
 
 Atomic tools:
 ```python
@@ -89,7 +89,7 @@ When a tool call fails, the error message reaches the model. Write errors for th
 BAD  : TypeError: object of type 'NoneType' has no attribute 'lower'
 GOOD : Invalid input: 'city' is required. Example: {"city": "Bengaluru"}.
 ```
-The good error teaches the model what to do next. Benchmarks show typed error messages cut retry counts in half on weak models.
+The good error teaches the model what to do next. Anthropic's tool-writing guide gives the same advice: make error responses communicate specific, actionable improvements rather than opaque error codes or tracebacks.
 
 ### Versioning
 
@@ -106,11 +106,11 @@ Descriptions land in the model's context verbatim. A malicious server can embed 
 
 ### Benchmarks
 
-- **StableToolBench.** Measures selection accuracy on a fixed registry. Used to compare schema-design choices.
-- **MCPToolBench++.** Extends StableToolBench to MCP servers; captures discovery and selection.
-- **SafeToolBench.** Measures safety under adversarial tool sets (poisoned descriptions).
+- **StableToolBench.** Tool-learning benchmark built on ToolBench, with a virtual API server (caching plus API simulators) and a stable evaluation system using solvable pass and win rates ([arXiv 2403.07714](https://arxiv.org/abs/2403.07714)). Useful for comparing schema-design choices on a fixed tool set.
+- **MCPToolBench++.** Large-scale MCP tool-use benchmark built on over 4,000 MCP servers from more than 40 categories, with single-step and multi-step tool calls ([arXiv 2508.07575](https://arxiv.org/abs/2508.07575)).
+- **SafeToolBench.** Prospective benchmark for tool-utilization safety, covering malicious user instructions and diverse toolsets ([arXiv 2509.07315](https://arxiv.org/abs/2509.07315)).
 
-All three are open; a full evaluation loop runs in under an hour on a modest GPU setup. Include one in your CI (eval-driven development is covered in a future phase).
+Include a tool-use evaluation in your CI (eval-driven development is covered in a future phase).
 
 ## Use It
 
@@ -133,9 +133,9 @@ Source: [AI Engineering from Scratch, phase 13, 05-tool-schema-design](https://g
 Q: Why does a "Do not use for" sentence improve tool selection?
 A: The model picks tools by reading descriptions, and close competitors like search_contacts and get_customer_details look alike if both just say "look up people". Naming the close-but-wrong cases disambiguates them.
 Q: Why do monolithic tools with an action string select worse than atomic tools?
-A: The model has to pick action and options from free strings and untyped dicts, the two worst surfaces for selection, and benchmarks show 15 to 30 percent worse selection. Atomic tools with tight descriptions and typed schemas are picked by name; split once action has more than three values.
+A: The model has to pick action and options from free strings and untyped dicts, the two worst surfaces for selection. Atomic tools with tight descriptions and typed schemas are picked by name; split once action has more than three values.
 Q: How should you write a tool's error message, and why?
-A: Write it for the model, for example "Invalid input: 'city' is required. Example: {"city": "Bengaluru"}." rather than a raw TypeError. The message reaches the model and teaches it what to do next, and typed errors cut retry counts in half on weak models.
+A: Write it for the model, for example "Invalid input: 'city' is required. Example: {"city": "Bengaluru"}." rather than a raw TypeError. The message reaches the model and teaches it what to do next, which is why Anthropic advises specific, actionable error responses over opaque codes or tracebacks.
 Q: You need to change get_weather's argument types. What is the safe way?
 A: Add a new version such as get_weather_v2 and deprecate the old tool, since renaming or changing argument types is a breaking change. Adding optional parameters is safe, and removal needs a deprecated flag and one release cycle.
 Q: How do you mark an optional field under OpenAI strict mode?
@@ -168,12 +168,12 @@ A: Strict mode requires every field in required, so the model cannot omit one. T
 | Tool-selection accuracy | "Did it pick right?" | Percentage of queries where the model calls the correct tool |
 | Description linter | "CI for schemas" | Automated audit that enforces naming, length, disambiguation rules |
 | Namespace prefix | "notes_*" | Shared name prefix that groups related tools in large registries |
-| StableToolBench | "Selection benchmark" | Public benchmark for measuring tool-selection accuracy |
+| StableToolBench | "Selection benchmark" | Public tool-learning benchmark built on ToolBench with a virtual API server and stable pass/win-rate evaluation |
 
 ## Further Reading
 
-- [Composio — How to build tools for AI agents: field guide](https://composio.dev/blog/how-to-build-tools-for-ai-agents-a-field-guide) — naming, descriptions, and measured accuracy lifts
+- [Composio — How to build tools for AI agents: field guide](https://composio.dev/blog/how-to-build-tools-for-ai-agents-a-field-guide) — naming, descriptions, and the under-1024-character guideline
 - [OneUptime — Tool schemas for agents](https://oneuptime.com/blog/post/2026-01-30-tool-schemas/view) — parameter design patterns from production
-- [Databricks — Agent system design patterns](https://docs.databricks.com/aws/en/generative-ai/guide/agent-system-design-patterns) — registry-level design with measurable benchmarks
-- [Anthropic — Building agents with the Claude Agent SDK](https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk) — description patterns for Claude-based agents
-- [OpenAI — Function calling best practices](https://platform.openai.com/docs/guides/function-calling#best-practices) — description length, strict-mode requirements, atomic-tool guidance
+- [Anthropic — Writing effective tools for AI agents](https://www.anthropic.com/research/writing-tools-for-agents) — namespacing, actionable error responses, and evaluation-driven description tuning
+- [Anthropic — Building agents with the Claude Agent SDK](https://claude.com/resources/articles/building-agents-with-the-claude-agent-sdk) — tools as the primary building blocks of Claude-based agents
+- [OpenAI — Function calling best practices](https://developers.openai.com/api/docs/guides/function-calling#best-practices-for-defining-functions) — naming and description guidance, strict-mode requirements, and the soft limit of fewer than 20 functions per turn

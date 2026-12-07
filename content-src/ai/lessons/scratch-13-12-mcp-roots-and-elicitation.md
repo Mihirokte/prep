@@ -32,7 +32,7 @@ The first is scope and authorization. The second is interactive disambiguation. 
 
 Earlier MCP revisions let a client advertise Roots and notify a server when the list changed. Roots were informational guidance. They did not constrain what the server process could read, did not authorize the caller, and did not create an operating-system sandbox.
 
-MCP 2026-07-28 deprecates `roots/list` and `notifications/roots/list_changed` for new designs. Prefer one of these explicit replacements:
+MCP 2026-07-28 deprecates the Roots feature, including `roots/list`, for new designs and removes `notifications/roots/list_changed` outright. Prefer one of these explicit replacements:
 
 - A `workspaceUri` or `directory` tool argument when scope varies per call.
 - A resource URI when the operation already targets a resource.

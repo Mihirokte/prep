@@ -228,7 +228,7 @@ Content-Type: text/event-stream
 Cache-Control: no-cache
 X-Accel-Buffering: no
 ```
-The 2026 Streamable HTTP specification recommends `X-Accel-Buffering: no` so compatible proxies deliver events immediately.
+The `2026-07-28` Streamable HTTP specification, the current revision as of December 2026, says servers should send `X-Accel-Buffering: no` so compatible proxies deliver events immediately ([MCP Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)).
 
 For quiet long-lived streams, periodically emit an SSE comment:
 ```text

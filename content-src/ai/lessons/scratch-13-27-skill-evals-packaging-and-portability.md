@@ -466,8 +466,8 @@ Use the explicit syntax supported by the first host:
 
 | Host | Explicit invocation |
 |---|---|
-| Codex | `skill-release-gate`, or choose it from `/skills`, then provide the evaluation request |
-| Claude Code | `/skill-release-gate` followed by the evaluation request |
+| Codex | `$skill-release-gate`, or choose it from `/skills`, then provide the evaluation request (as of December 2026, [OpenAI: Build skills](https://learn.chatgpt.com/docs/build-skills)) |
+| Claude Code | `/skill-release-gate` followed by the evaluation request (as of December 2026, [Claude Code skills](https://code.claude.com/docs/en/skills)) |
 | Portable fallback | `Use skill-release-gate to evaluate the target bundle.` |
 
 Run these as separate agent turns, replacing every placeholder with the

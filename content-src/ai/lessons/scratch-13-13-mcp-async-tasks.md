@@ -22,7 +22,7 @@ minutes: 0
 
 Tasks first appeared as an experimental core feature in 2025-11-25. The July 2026 redesign moves them into the official `io.modelcontextprotocol/tasks` extension so clients and servers can opt into the extra lifecycle without expanding the core protocol for everyone.
 
-The extension specification remains a draft surface even though it is the current official home for Tasks. Pin the extension version supported by your SDK, run conformance scenarios, and isolate wire adapters from your worker and storage domain.
+The extension now has a published `2026-07-28` specification revision alongside an ongoing draft (as of December 2026, [Tasks extension specification](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks)). Pin the extension version supported by your SDK, run conformance scenarios, and isolate wire adapters from your worker and storage domain.
 
 Use a task when the operation has one or more of these properties:
 
@@ -458,6 +458,6 @@ A: tasks/get, tasks/update, and tasks/cancel. The extension uses tasks/get, task
 
 ## Further Reading
 
-- [Official MCP Tasks extension](https://tasks.extensions.modelcontextprotocol.io/specification/draft/tasks)
+- [Official MCP Tasks extension (2026-07-28)](https://tasks.extensions.modelcontextprotocol.io/specification/2026-07-28/tasks)
 - [MCP 2026-07-28 Multi Round-Trip Requests](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/mrtr)
 - [MCP 2026-07-28 Streamable HTTP](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http)

@@ -4,7 +4,7 @@ chapter: ai-tools-and-protocols
 title: MCP Auth in Production: Issuer-Bound Enrollment and Tokens
 minutes: 0
 ---
-> [MCP Authorization: CIMD, Issuer Binding, PKCE, and Step-Up](#/study/ai/scratch-13-16-mcp-security-oauth-2-1) built the OAuth 2.1 state machine. This lesson hardens its production boundaries for MCP 2026-07-28: Client ID Metadata Documents first, deprecated dynamic registration only for compatibility, authorization-response issuer validation, issuer-keyed client credentials, JWKS refresh, and audience-pinned tokens on every stateless request.
+> [MCP Authorization: CIMD, Issuer Binding, PKCE, and Step-Up](#/study/ai/scratch-13-16-mcp-security-oauth-2-1) built the OAuth 2.1 state machine. This lesson hardens its production boundaries for MCP 2026-07-28 (the current revision as of December 2026, [MCP versioning](https://modelcontextprotocol.io/specification/versioning)): Client ID Metadata Documents first, deprecated dynamic registration only for compatibility, authorization-response issuer validation, issuer-keyed client credentials, JWKS refresh, and audience-pinned tokens on every stateless request.
 >
 > **Spec note (2026-07-28):** Dynamic Client Registration is deprecated in favor of Client ID Metadata Documents. DCR remains a compatibility mechanism. When it is used, the client declares the correct `application_type`. A client validates a present RFC 9207 `iss` value and never reuses credentials across authorization-server issuers.
 
@@ -27,7 +27,7 @@ The [MCP Authorization: CIMD, Issuer Binding, PKCE, and Step-Up](#/study/ai/scra
 
 The first gap is enrollment and credential isolation. A real org may run hundreds of MCP servers and thousands of MCP clients. The 2026-07-28 revision prefers a **Client ID Metadata Document**: the client uses an HTTPS URL with a path that it controls as its identifier, and the authorization server pulls the metadata. RFC 7591 dynamic registration remains only as a deprecated compatibility path. When DCR is unavoidable, the request declares the correct `application_type`. The client stores registrations under the authorization-server issuer and access tokens under the `(issuer, resource)` pair. A changed issuer means a new enrollment, and a different resource means a separately audience-bound token.
 
-The second gap is key rotation. JWT validation depends on the authorization server's signing keys, published as a JSON Web Key Set (JWKS). The authorization server rotates these on a schedule (often hourly, sometimes faster under incident response). An MCP server that fetches JWKS once at boot validates fine until the rotation window — then every request fails until restart. Production wires JWKS as a cached value with a refresh job that overwrites the cache before the previous keys expire, plus a fall-back fetch on cache miss for the case where a token signed by a key newer than the cache arrives.
+The second gap is key rotation. JWT validation depends on the authorization server's signing keys, published as a JSON Web Key Set (JWKS). The authorization server rotates these on a schedule, and may rotate early during incident response. An MCP server that fetches JWKS once at boot validates fine until the rotation window — then every request fails until restart. Production wires JWKS as a cached value with a refresh job that overwrites the cache before the previous keys expire, plus a fall-back fetch on cache miss for the case where a token signed by a key newer than the cache arrives.
 
 The third gap is audience binding. [MCP Authorization: CIMD, Issuer Binding, PKCE, and Step-Up](#/study/ai/scratch-13-16-mcp-security-oauth-2-1) introduced RFC 8707 resource indicators. In production, that indicator becomes a hard claim check on every request. The MCP server compares `token.aud` against its own canonical resource URL and rejects mismatches with HTTP 401. This is the only defense against an upstream MCP server (or a malicious client holding a token meant for one server) replaying that token against another server in the same trust mesh.
 
@@ -138,9 +138,9 @@ Content-Type: application/json
   "response_types": ["code"],
   "token_endpoint_auth_method": "none",
   "scope": "mcp:tools.invoke",
-  "client_name": "Cursor",
-  "software_id": "com.cursor.cursor",
-  "software_version": "0.42.0"
+  "client_name": "Example MCP Client",
+  "software_id": "com.example.mcp-client",
+  "software_version": "1.0.0"
 }
 ```
 The server responds with `client_id` and a `registration_access_token` for later updates:
@@ -314,7 +314,8 @@ python3 code/main.py
 python3 -m unittest discover -s code/tests -v
 ```
 The first command prints the issuer-bound enrollment and token-validation
-transcript. The second reports eighteen passing checks. Neither command opens a
+transcript. The second runs the lesson's unit tests (thirty at the pinned source
+commit). Neither command opens a
 network listener or writes credentials.
 
 1. Authorization server publishes RFC 8414 metadata at `/.well-known/oauth-authorization-server`.

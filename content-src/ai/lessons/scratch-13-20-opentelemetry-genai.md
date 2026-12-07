@@ -4,7 +4,7 @@ chapter: ai-tools-and-protocols
 title: OpenTelemetry GenAI: Tracing Tool Calls End-to-End
 minutes: 0
 ---
-> An agent calls five tools, three MCP servers, and two sub-agents. You need one trace across all of it. The OpenTelemetry GenAI semantic conventions (stable attributes in v1.37 and up) are the 2026 standard, natively supported by Datadog, Langfuse, Arize Phoenix, OpenLLMetry, and AgentOps. This lesson names the required attributes, walks the span hierarchy (agent → LLM → tool), and ships a stdlib span emitter you can plug into any OTel exporter.
+> An agent calls five tools, three MCP servers, and two sub-agents. You need one trace across all of it. The OpenTelemetry GenAI semantic conventions give those spans shared attribute names. They are still at Development status, and since November 2026 they live in their own repository with a first standalone release, v0.1.0 (as of December 2026, [semantic-conventions-genai](https://github.com/open-telemetry/semantic-conventions-genai)). Datadog ingests GenAI spans from semconv v1.37 and up ([Datadog](https://www.datadoghq.com/blog/llm-otel-semantic-convention/)), and Langfuse and Arize Phoenix also accept `gen_ai.*` spans. This lesson names the core attributes, walks the span hierarchy (agent → LLM → tool), and ships a stdlib span emitter you can plug into any OTel exporter.
 
 **Prerequisites:** [Building an MCP Server: Stateless Python and TypeScript](#/study/ai/scratch-13-07-building-an-mcp-server), [Building an MCP Client: Discovery, Routing, and Dual-Era Fallback](#/study/ai/scratch-13-08-building-an-mcp-client)
 
@@ -17,11 +17,11 @@ minutes: 0
 
 ## The Problem
 
-A debug from February 2026: user reports "my agent sometimes takes 30 seconds to respond; other times 3 seconds." No traces. Logs show the LLM call, but not the tool dispatch, not the MCP server round-trip, not the sub-agent. You guess. Eventually you find: one MCP server occasionally hangs on a cold-start.
+A typical report: a user says "my agent sometimes takes 30 seconds to respond; other times 3 seconds." No traces. Logs show the LLM call, but not the tool dispatch, not the MCP server round-trip, not the sub-agent. You guess. Eventually you find: one MCP server occasionally hangs on a cold-start.
 
 Without end-to-end tracing, you cannot find this. OTel GenAI fixes it.
 
-The conventions settled in 2025-2026 under the OpenTelemetry semantic-conventions group. They define stable attribute names so Datadog, Langfuse, Phoenix, OpenLLMetry, and AgentOps all parse the same spans. Instrument once; ship to any backend.
+The conventions are developed by the OpenTelemetry GenAI semantic-conventions group and remain at Development status, so names can still change between releases. They define shared attribute names so backends such as Datadog, Langfuse, and Phoenix can read the same spans. Instrument once; ship to any backend that understands them.
 
 ## The Concept
 
@@ -36,12 +36,14 @@ agent.invoke_agent  (top, INTERNAL span)
 ```
 The whole thing nests under one trace id. Span ids link the parent-child relationships.
 
-### Required attributes
+The labels above are this lesson's shorthand. The conventions recommend span names built from attributes: `{gen_ai.operation.name} {gen_ai.request.model}` for an inference span (for example `chat gpt-4o`), `execute_tool {gen_ai.tool.name}` for a tool span, and `invoke_agent {gen_ai.agent.name}` for an agent span.
 
-Per the 2025-2026 semconv:
+### Core attributes
 
-- `gen_ai.operation.name` — `"chat"`, `"text_completion"`, `"embeddings"`, `"execute_tool"`, `"invoke_agent"`.
-- `gen_ai.provider.name` — `"openai"`, `"anthropic"`, `"google"`, `"azure_openai"`.
+Per the current GenAI conventions, an inference span requires only `gen_ai.operation.name` and `gen_ai.provider.name`. The rest below are conditionally required or recommended:
+
+- `gen_ai.operation.name` — `"chat"`, `"generate_content"`, `"text_completion"`, `"embeddings"`, `"execute_tool"`, `"invoke_agent"`.
+- `gen_ai.provider.name` — `"openai"`, `"anthropic"`, `"gcp.gemini"`, `"azure.ai.openai"`, `"aws.bedrock"`.
 - `gen_ai.request.model` — requested model string (e.g. `"gpt-4o-2024-08-06"`).
 - `gen_ai.response.model` — the model actually served.
 - `gen_ai.usage.input_tokens` / `gen_ai.usage.output_tokens`.
@@ -59,22 +61,23 @@ For agent spans:
 
 ### Span kinds
 
-- `SpanKind.CLIENT` for calls crossing a process boundary (LLM provider, MCP server).
-- `SpanKind.INTERNAL` for the agent's own loop steps and tool execution.
+- `SpanKind.CLIENT` for calls crossing a process boundary (LLM provider, MCP server, a remote agent).
+- `SpanKind.INTERNAL` for the agent's own loop steps, in-process agents, and tool execution.
 
 ### Opt-in content capture
 
-By default, spans carry metrics and timing — not prompts or completions. Large payloads and PII are off by default. Set `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental` and specific content-capture env vars to include content. Review carefully before enabling in prod.
+By default, spans carry metrics and timing — not prompts or completions. Large payloads and PII are off by default. In the OpenTelemetry Python GenAI instrumentations, set `OTEL_SEMCONV_STABILITY_OPT_IN=gen_ai_latest_experimental` to emit the latest conventions and `OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT` (for example `span_only`) to include content ([opentelemetry-instrumentation-openai-v2](https://github.com/open-telemetry/opentelemetry-python-contrib/tree/main/instrumentation-genai/opentelemetry-instrumentation-openai-v2)). Review carefully before enabling in prod.
 
-### Events on spans
+### Content attributes and events
 
-Token-level events can be added as span events:
+Current conventions carry content in opt-in attributes rather than per-message events:
 
-- `gen_ai.content.prompt` — input messages.
-- `gen_ai.content.completion` — output messages.
-- `gen_ai.content.tool_call` — tool call as recorded.
+- `gen_ai.input.messages` — input messages sent to the model.
+- `gen_ai.output.messages` — messages returned by the model.
+- `gen_ai.system_instructions` — system instructions, when the API passes them separately.
+- `gen_ai.tool.call.arguments` / `gen_ai.tool.call.result` — on tool spans.
 
-Events time-order within a span for detailed replay.
+The same content can instead be recorded on a `gen_ai.client.inference.operation.details` event, which lets you store input and output details independently from traces. Early conventions (v1.26 and v1.27) used span events named `gen_ai.content.prompt` and `gen_ai.content.completion`; treat those names as legacy.
 
 ### Exporters
 
@@ -90,23 +93,23 @@ All speak OTLP, the wire format. Your code does not care.
 
 ### Propagation across MCP
 
-When an MCP client calls a server, inject the W3C traceparent header into the request. Streamable HTTP supports standard headers. Stdio does not carry HTTP headers natively; the spec's 2026 roadmap discusses adding a `_meta.traceparent` field on JSON-RPC calls.
+When an MCP client calls a server, inject W3C trace context into the request. MCP 2026-07-28 reserves the `traceparent`, `tracestate`, and `baggage` keys in `params._meta` for OpenTelemetry trace context ([MCP basic protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic/index), [OTel MCP conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md)). This works on every transport, including stdio, which has no HTTP headers.
 
-Until that ships: include the traceparent in the `_meta` of every request manually. Server logs the trace id.
+Put the traceparent in the `_meta` of every request. The server extracts it, uses it as the remote parent of its span, and logs the trace id.
 
 ### Metrics
 
 Alongside spans, the GenAI semconv defines metrics:
 
-- `gen_ai.client.token.usage` — histogram.
 - `gen_ai.client.operation.duration` — histogram.
-- `gen_ai.tool.execution.duration` — histogram.
+- `gen_ai.client.inference.operation.input_tokens` / `gen_ai.client.inference.operation.output_tokens` — histograms that replaced the older `gen_ai.client.token.usage` in v0.1.0.
+- `gen_ai.execute_tool.duration` — histogram.
 
 Use these for dashboards that do not need per-call detail.
 
 ### AgentOps layer
 
-AgentOps (founded 2024) specializes in GenAI observability. It wraps popular frameworks (LangGraph, Pydantic AI, CrewAI) to emit OTel spans automatically. Useful if your stack uses a supported framework; use manual instrumentation otherwise.
+AgentOps is an agent-observability platform built on OpenTelemetry. It wraps popular frameworks (for example LangGraph, CrewAI, AutoGen, and the OpenAI Agents SDK) to record traces automatically ([AgentOps docs](https://docs.agentops.ai/v2/introduction)). Useful if your stack uses a supported framework; use manual instrumentation otherwise.
 
 ## Use It
 
@@ -132,10 +135,10 @@ Q: Which spans are CLIENT and which are INTERNAL in an agent trace?
 A: CLIENT is for calls that cross a process boundary, such as the LLM provider or an MCP server. INTERNAL is for the agent's own loop steps and tool execution.
 Q: Why are prompts and completions left out of spans by default?
 A: Large payloads and PII are off by default, so spans carry only metrics and timing. You opt in with OTEL_SEMCONV_STABILITY_OPT_IN and content-capture env vars, after careful review for production.
-Q: How do you keep one trace across an MCP call, and why does stdio need extra work?
-A: Inject the W3C traceparent into the request. Streamable HTTP carries it as a standard header, but stdio has no HTTP headers, so until the roadmap's _meta.traceparent field ships you put it in each request's _meta manually.
+Q: How do you keep one trace across an MCP call, including over stdio?
+A: Inject W3C trace context into the request's params._meta. MCP 2026-07-28 reserves the traceparent, tracestate and baggage keys there, so the same mechanism works on Streamable HTTP and on stdio, which has no HTTP headers.
 Q: What do the shared gen_ai.* attribute names buy you?
-A: Datadog, Langfuse, Phoenix, OpenLLMetry and AgentOps all parse the same spans, and all exporters speak OTLP. You instrument once and ship to any backend without rewriting tool code.
+A: Backends that understand the conventions, such as Datadog, Langfuse and Phoenix, read the same spans, and exporters speak OTLP. You instrument once and ship to any of those backends without rewriting tool code.
 ```
 
 ===DEEPER===
@@ -143,11 +146,11 @@ A: Datadog, Langfuse, Phoenix, OpenLLMetry and AgentOps all parse the same spans
 
 1. Run `code/main.py`. Count the spans and identify which is CLIENT vs INTERNAL.
 
-2. Turn on content capture (env var) and confirm `gen_ai.content.prompt` and `gen_ai.content.completion` events appear. Note the implications for PII.
+2. Turn on content capture (the lab reads `OTEL_CAPTURE_CONTENT=1`, a lab-only switch) and confirm the lab's content events (named `gen_ai.content.prompt` and `gen_ai.content.completion` in the lab code, the legacy names) appear. Rename them to the current opt-in attributes `gen_ai.input.messages` and `gen_ai.output.messages`. Note the implications for PII.
 
-3. Add the tool-execution metric `gen_ai.tool.execution.duration` and emit it as a histogram sample per call.
+3. Add the tool-execution metric `gen_ai.execute_tool.duration` and emit it as a histogram sample per call.
 
-4. Propagate a traceparent from a parent agent span into an MCP request's `_meta.traceparent` field. Verify the MCP server would see the same trace id.
+4. Propagate a traceparent from a parent agent span into an MCP request's `params._meta.traceparent` field. Verify the MCP server would see the same trace id.
 
 5. Read the OTel GenAI semconv spec. Identify one attribute listed in the semconv that this lesson's code does NOT emit. Add it.
 
@@ -156,7 +159,7 @@ A: Datadog, Langfuse, Phoenix, OpenLLMetry and AgentOps all parse the same spans
 | Term | What people say | What it actually means |
 |------|----------------|------------------------|
 | OTel | "OpenTelemetry" | Open standard for traces, metrics, logs |
-| GenAI semconv | "GenAI semantic conventions" | Stable attribute names for LLM / tool / agent spans |
+| GenAI semconv | "GenAI semantic conventions" | Shared attribute names for LLM / tool / agent spans, still at Development status |
 | `gen_ai.*` | "The attribute namespace" | All GenAI attributes share this prefix |
 | Span | "Timed operation" | A unit of work with a start, end, and attributes |
 | Trace | "Cross-span ancestry" | Tree of spans sharing a trace id |
@@ -168,8 +171,8 @@ A: Datadog, Langfuse, Phoenix, OpenLLMetry and AgentOps all parse the same spans
 
 ## Further Reading
 
-- [OpenTelemetry — GenAI semconv](https://opentelemetry.io/docs/specs/semconv/gen-ai/) — canonical conventions for GenAI spans, metrics, and events
-- [OpenTelemetry — GenAI spans](https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/) — LLM and tool-execution span attribute list
-- [OpenTelemetry — GenAI agent spans](https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-agent-spans/) — agent-level `invoke_agent` span
-- [open-telemetry/semantic-conventions — GenAI spans](https://github.com/open-telemetry/semantic-conventions/blob/main/docs/gen-ai/gen-ai-spans.md) — GitHub-hosted source of truth
+- [OpenTelemetry — GenAI semconv](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/README.md) — canonical conventions for GenAI spans, metrics, and events (moved out of the main semantic-conventions repository in 2026)
+- [OpenTelemetry — GenAI inference spans](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md) — LLM span attribute list
+- [OpenTelemetry — GenAI tool execution](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md) — `execute_tool` span and `gen_ai.execute_tool.duration` metric
+- [OpenTelemetry — GenAI agent spans](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md) — agent-level `invoke_agent` span
 - [Datadog — LLM OTel semantic convention](https://www.datadoghq.com/blog/llm-otel-semantic-convention/) — production integration walkthrough

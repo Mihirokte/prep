@@ -49,7 +49,7 @@ The host owns the admission and consumption gates. A server cannot force a clien
 
 ## JSON Schema Is a Runtime Boundary
 
-In MCP `2026-07-28`, `inputSchema` and `outputSchema` use JSON Schema. When `$schema` is absent, the default dialect is 2020-12.
+In MCP `2026-07-28` (the current revision as of December 2026, [MCP versioning](https://modelcontextprotocol.io/specification/versioning)), `inputSchema` and `outputSchema` use JSON Schema. When `$schema` is absent, the default dialect is 2020-12.
 
 The input schema must be a schema object. A tool with no arguments should still say exactly what it accepts:
 ```json
@@ -60,11 +60,13 @@ The input schema must be a schema object. A tool with no arguments should still 
 ```
 This is stricter than `{ "type": "object" }`, which accepts arbitrary properties.
 
-An output schema is optional. Once a server publishes one, every complete tool
-result commits to returning conforming `structuredContent`, including results
-with `isError: true`. The error flag classifies execution outcome; it does not
-waive the published output contract. Clients should validate the result instead
-of trusting the descriptor.
+An output schema is optional. Once a server publishes one, the specification
+says the server must provide structured results that conform to it, and it
+does not carve out an exception for `isError: true`. This lesson therefore
+treats every complete tool result, including error results, as committed to
+conforming `structuredContent`. The error flag classifies execution outcome;
+it does not waive the published output contract. Clients should validate the
+result instead of trusting the descriptor.
 
 ### Structured content is any JSON value
 
@@ -161,14 +163,16 @@ The protocol constrains the annotation:
 - header names are unique without regard to case;
 - the property type is string, integer, or boolean;
 - `number` is not allowed;
-- the annotation appears only on a direct member of `inputSchema.properties`;
+- the annotation appears only on a property that is statically reachable from the `inputSchema` root through a chain of `properties` keys;
 - integer values stay within `-9007199254740991` through `9007199254740991`.
 
 The location rule is syntactic and fail-closed. Walk the entire schema tree,
-not just the properties your validator happens to understand. Reject an
-annotation under a nested object's `properties`, a `oneOf` branch, `items`, a
-definition reached by `$ref`, or any output schema. Resolving a reference does
-not turn the referenced node into a direct top-level property.
+not just the properties your validator happens to understand. Nested object
+properties are allowed when every step is a `properties` key. Reject an
+annotation reached through a `oneOf`, `anyOf`, `allOf`, or `not` branch,
+`items` or another array keyword, an `if`/`then`/`else` branch, a definition
+reached by `$ref`, or any output schema. Resolving a reference does not make
+the referenced node statically reachable.
 
 This lesson adds a deployment policy: reject descriptors that mirror names such as `password`, `secret`, `token`, `api_key`, or `authorization`. The official specification advises server authors not to mirror sensitive parameters. A client can turn that advice into a hard admission rule.
 
@@ -176,18 +180,20 @@ Audit the header name, not its value. The sample code records `Mcp-Param-Region`
 
 ### Encode values before building HTTP headers
 
-A parameter value may travel as plain text only when it is a non-empty string
-of visible ASCII characters from `!` through `~` and does not resemble the
-encoding sentinel. Everything else uses this exact form:
+The specification requires base64 encoding whenever a value cannot be sent as
+a plain ASCII header value: it contains non-ASCII characters or control
+characters, has leading or trailing whitespace, or matches the sentinel
+pattern (starts with `=?base64?` and ends with `?=`). The encoded form is:
 ```text
 =?base64?{Base64UTF8}?=
 ```
 `Base64UTF8` is standard base64 over the exact UTF-8 bytes. Do not trim,
-normalize, or replace the value first. Encode Unicode, empty strings, spaces,
-tabs, control characters, CR or LF, leading or trailing whitespace, and any
-value beginning with `=?base64?`. Encoding a sentinel-looking value again is
-what lets the receiver recover the literal original text instead of decoding
-it as transport syntax.
+normalize, or replace the value first. The lesson's encoder is stricter than
+the specification: it sends plain text only for a non-empty string of visible
+ASCII characters from `!` through `~` that does not begin with `=?base64?`,
+and it also encodes empty strings and interior spaces or tabs. Encoding a
+sentinel-looking value again is what lets the receiver recover the literal
+original text instead of decoding it as transport syntax.
 
 Booleans render as lowercase `true` or `false`. Integers render in base 10 and
 must stay inside the JavaScript safe integer range. Values outside that range
@@ -394,8 +400,9 @@ The lesson is complete when these statements are true:
 - Plain visible ASCII remains plain; Unicode, control, padded, empty, and
   sentinel-looking values round-trip through exact base64 UTF-8 encoding.
 - Mirrored integers outside the JavaScript safe range are rejected.
-- Annotations under `oneOf`, `items`, nested objects, `$ref` definitions, or
-  output schemas are rejected during admission.
+- Annotations under `oneOf`, `items`, `$ref` definitions, or output schemas
+  are rejected during admission, while annotations on nested properties
+  reached only through `properties` keys are admitted.
 - Case-insensitive recognized header names pass only when the decoded value
   exactly matches the body; missing or mismatched copies produce HTTP `400`
   and JSON-RPC `-32020`.
@@ -410,7 +417,7 @@ The lesson is complete when these statements are true:
 | Empty cursor treated as false | Final pages disappear | Continue whenever `nextCursor` is present and non-null |
 | Sensitive value mirrored | Secret appears in proxy, WAF, or trace data | Reject the descriptor and keep secrets in protected request data |
 | Raw Unicode or whitespace mirrored | Gateway and origin disagree or the value is normalized | Use exact base64 UTF-8 sentinel encoding and compare after decoding |
-| Annotation hidden in a schema branch | A client misses routing metadata during admission | Traverse the entire schema tree and allow only direct top-level properties |
+| Annotation hidden in a schema branch | A client misses routing metadata during admission | Traverse the entire schema tree and allow only properties reached through `properties` keys |
 | Large integer mirrored | JavaScript intermediary rounds the routing value | Reject values outside the JavaScript safe integer range |
 | Header and body disagree | Gateway routes one target while the origin executes another | Reject before dispatch with HTTP `400` and JSON-RPC `-32020` |
 | Output schema ignored | Downstream code consumes corrupt structure | Validate before model or application use |

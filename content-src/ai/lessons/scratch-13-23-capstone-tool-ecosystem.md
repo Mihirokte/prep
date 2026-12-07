@@ -80,7 +80,7 @@ Protocol names are only the first layer. Production tests must exercise serializ
 
 ### Stateless MCP changes the integration boundary
 
-Revision `2026-07-28` removes protocol sessions and the `initialize` / `notifications/initialized` handshake. It also removes `Mcp-Session-Id`. Every request carries these namespaced `_meta` fields:
+Revision `2026-07-28` (the current MCP revision as of December 2026, [MCP versioning](https://modelcontextprotocol.io/specification/versioning)) removes protocol sessions and the `initialize` / `notifications/initialized` handshake. It also removes `Mcp-Session-Id`. Every request carries these namespaced `_meta` fields:
 ```json
 {
   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
@@ -259,5 +259,5 @@ A: Receiver-side collector data with trace and parent assertions. A receiver-sid
 - [MCP Tasks extension](https://tasks.extensions.modelcontextprotocol.io/specification/draft/tasks) for `tasks/get`, `tasks/update`, `tasks/cancel`, and final results carried by terminal tasks.
 - [MCP Apps SDK](https://github.com/modelcontextprotocol/ext-apps/blob/main/docs/overview.md) for `App` and `app.callServerTool`.
 - [A2A protocol](https://a2a-protocol.org/latest/) for Agent Cards, message delivery, tasks, artifacts, and transport bindings.
-- [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) for trace and attribute conventions.
+- [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/README.md) for trace and attribute conventions.
 - [Agent Skills specification](https://agentskills.io/specification) for the portable package contract used by the procedural layer.

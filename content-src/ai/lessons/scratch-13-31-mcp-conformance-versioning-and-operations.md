@@ -36,7 +36,7 @@ Conformance is a set of observable invariants. Build a harness that captures tho
 
 ## Start With Version Eras
 
-MCP `2026-07-28` uses self-contained per-request metadata. A modern request carries `params._meta.io.modelcontextprotocol/protocolVersion` and `params._meta.io.modelcontextprotocol/clientCapabilities`. The exact namespaced keys matter; bare `protocolVersion` or `clientCapabilities` aliases are malformed. When mirrored routing headers are present at the HTTP boundary, their values must agree with the JSON-RPC body. Modern successful results carry `resultType`.
+MCP `2026-07-28` (the current revision as of December 2026, [MCP versioning](https://modelcontextprotocol.io/specification/versioning)) uses self-contained per-request metadata. A modern request carries `params._meta.io.modelcontextprotocol/protocolVersion` and `params._meta.io.modelcontextprotocol/clientCapabilities`. The exact namespaced keys matter; bare `protocolVersion` or `clientCapabilities` aliases are malformed. When mirrored routing headers are present at the HTTP boundary, their values must agree with the JSON-RPC body. Modern successful results carry `resultType`.
 
 Versions through `2025-11-25` use the earlier initialization era. A legacy result without `resultType` is interpreted as complete only after the client has selected that earlier era.
 
@@ -55,7 +55,7 @@ Strict mode requires proof of modern behavior. A successful `server/discover` pr
 
 ### Fallback mode
 
-Fallback mode performs one bounded modern probe. A timeout, empty reply, closed connection, or unrecognized response is inconclusive. It does not prove that the peer is legacy. Only an endpoint explicitly configured or allowlisted for compatibility may then receive a bounded legacy probe, and the client selects the legacy branch only after validating that probe's `initialize` result and negotiated legacy revision.
+Fallback mode performs one bounded modern probe. A timeout, empty reply, closed connection, or unrecognized response is inconclusive. It does not prove that the peer is legacy. The specification lets a dual-era client fall back to `initialize` when a modern HTTP request returns an empty body or an unrecognized error, or when a stdio probe times out ([MCP versioning](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)). This lesson's policy is stricter: only an endpoint explicitly configured or allowlisted for compatibility may then receive a bounded legacy probe, and the client selects the legacy branch only after validating that probe's `initialize` result and negotiated legacy revision.
 
 Fallback is not “try legacy after any error.” A recognized modern error contains useful correction information. Downgrading after it can hide a header mismatch, missing capability declaration, or unsupported version.
 
@@ -170,7 +170,7 @@ An unknown or unadvertised discriminator cannot be safely treated as complete. T
 
 The same raw response can therefore contain an acceptable unknown field and an unacceptable unknown result type. Test both cases.
 
-The discriminator is only the first layer. Validate the method-specific payload after it. A complete `tools/list` result needs a `tools` array whose descriptors have unique non-empty names, useful descriptions, and object-root `inputSchema` values. A `task` result is valid only for an eligible `tools/call` with the Tasks capability and requires `taskId`, known status, creation and update timestamps, and `ttlMs`, plus a valid optional polling interval. A complete `completion/complete` result requires a `completion` object with no more than 100 string values, an optional non-negative integer `total` that is not smaller than the returned values, and an optional Boolean `hasMore`. A well-spelled `resultType` cannot make a malformed payload conformant.
+The discriminator is only the first layer. Validate the method-specific payload after it. A complete `tools/list` result needs a `tools` array whose descriptors have unique non-empty names and object-root `inputSchema` values. The sample harness also requires a description on each tool, although the specification makes `description` optional. A `task` result is valid only for an eligible `tools/call` with the Tasks capability and requires `taskId`, known status, creation and update timestamps, and `ttlMs`, plus a valid optional polling interval. A complete `completion/complete` result requires a `completion` object with no more than 100 string values, an optional non-negative integer `total` that is not smaller than the returned values, and an optional Boolean `hasMore`. A well-spelled `resultType` cannot make a malformed payload conformant.
 
 ## The Notification Invariant
 

@@ -221,7 +221,7 @@ Expected checkpoints:
 
 A client pinned to 2025-11-25 may still use the older server-initiated `sampling/createMessage` flow over a live connection. Keep that behavior in a version-specific adapter only. Do not make the sessionful path the architecture for a 2026-07-28 server.
 
-Official SDKs can translate modern `input_required` handlers for older peers. That shim is a compatibility boundary, not permission to add new session-dependent logic.
+Official SDKs can bridge the eras for you. In the Python SDK, a tool that asks for input through `Resolve` returns an MRTR result on a 2026-07-28 connection and sends a live `elicitation/create` on a 2025-11-25 connection ([Python SDK: serving legacy clients](https://py.sdk.modelcontextprotocol.io/run/legacy-clients/)). That shim is a compatibility boundary, not permission to add new session-dependent logic.
 
 Source: [AI Engineering from Scratch, phase 13, 11-mcp-sampling](https://github.com/rohitg00/ai-engineering-from-scratch/tree/3f9715c62a3bedcffb68a260f1a65ee2dd9cc10a/phases/13-tools-and-protocols/11-mcp-sampling), with its code and notebook. MIT licence, (c) Rohit Ghumare and contributors.
 

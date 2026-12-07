@@ -332,7 +332,7 @@ A: server/discover with supported revisions and capabilities. Servers must imple
 - **Subscription ID:** The original listen request ID, repeated in notification metadata.
 - **Invalid parameters:** JSON-RPC error `-32602`, used for an invalid or unknown resource URI.
 - **Unsupported protocol version:** JSON-RPC error `-32022`, including `supported` and `requested` revisions.
-- **`server/discover`:** Mandatory server method that returns supported revisions, capabilities, identity, and optional cache hints.
+- **`server/discover`:** Mandatory server method that returns supported revisions, capabilities, identity, and required cache hints.
 
 ## Further Reading
 

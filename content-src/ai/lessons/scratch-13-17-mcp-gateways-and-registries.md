@@ -30,7 +30,7 @@ Connecting one client directly to one server is simple. A larger deployment need
 
 A gateway sits between clients and backend MCP servers. It presents one MCP endpoint, applies cross-cutting policy, and forwards approved requests.
 
-Older gateway designs often multiplexed one client session into several backend sessions and rewrote `Mcp-Session-Id`. That is a legacy compatibility design. The 2026-07-28 core has no protocol sessions.
+Older gateway designs often multiplexed one client session into several backend sessions and rewrote `Mcp-Session-Id`. That is a legacy compatibility design. The 2026-07-28 core (the current MCP revision as of December 2026, [MCP versioning](https://modelcontextprotocol.io/specification/versioning)) has no protocol sessions.
 
 ## The Concept
 
@@ -163,7 +163,7 @@ A Registry `server.json` provides publication metadata. A package-backed record 
   ]
 }
 ```
-Publication metadata does not carry the gateway's security decision. Keep verified publisher and provenance evidence in separate admission state:
+Publication metadata does not carry the gateway's security decision. The `$schema` URL above is the one the Registry documentation uses as of December 2026 ([generic server.json reference](https://github.com/modelcontextprotocol/registry/blob/main/docs/reference/server-json/generic-server-json.md)). Keep verified publisher and provenance evidence in separate admission state:
 ```json
 {
   "registryName": "com.example/notes",

@@ -57,7 +57,7 @@ A generic runtime might use these scopes:
 | Plugin | A signed plugin bundle | Plugin publisher and installer |
 | Built-in | Runtime package | Runtime vendor |
 
-As of August 2026, Codex documents project discovery from `$CWD/.agents/skills` through ancestor directories up to the repository root, plus user, administrator, and built-in locations. It supports symlinked skill directories. Duplicate names may both appear rather than being merged. Those are Codex behaviors, not requirements of `SKILL.md`; verify the current [Codex skill documentation](https://learn.chatgpt.com/docs/build-skills) when writing an adapter.
+As of December 2026, Codex documents project discovery from `$CWD/.agents/skills` through ancestor directories up to the repository root, plus user (`$HOME/.agents/skills`), administrator (`/etc/codex/skills`), and built-in system locations. It supports symlinked skill directories. Duplicate names may both appear rather than being merged. Those are Codex behaviors, not requirements of `SKILL.md`; verify the current [Codex skill documentation](https://learn.chatgpt.com/docs/build-skills) when writing an adapter.
 
 Never invent precedence from directory names. Declare it as policy and test it. The lesson lab uses an explicit integer rank for each `Scope` so the same candidate set always resolves the same way.
 
@@ -153,8 +153,11 @@ Codex currently budgets the initial skill list at 2 percent of the context
 window when the context-window size is known. The 8,000-character value is a
 fallback only when that size is unknown; it is not a second cap combined with
 the 2 percent rule. When the catalog exceeds the applicable budget,
-descriptions may be shortened or omitted. Treat those figures as current
-Codex policy, not a property of the Agent Skills standard.
+descriptions are shortened first, and some skills may be omitted with a
+warning. The `skills.max_context_tokens` setting changes the budget, up to
+10,000 tokens. Treat those figures as current Codex policy (as of December
+2026, [OpenAI: Build skills](https://learn.chatgpt.com/docs/build-skills)),
+not a property of the Agent Skills standard.
 
 ### Resource paths are a trust boundary
 

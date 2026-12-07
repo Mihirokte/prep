@@ -61,7 +61,7 @@ Every box is independently configurable. Removing one weakens a different proper
 | Sandbox | What can executing code reach? | Read-only base, scoped workspace, no network | That the requested change is desirable |
 | Verification gate | Did the result meet the contract? | Tests, diff scope, artifact hash | That future actions are authorized |
 
-A runtime's `allowed-tools` field usually affects capability or permission prompting. It is not operating-system isolation. It may save repeated approval prompts in a trusted workflow, but it does not prevent the allowed tool from reading an unexpected path or executing unsafe project code unless the tool and sandbox enforce those boundaries.
+A runtime's `allowed-tools` field usually affects capability or permission prompting. The Agent Skills specification marks it experimental, with support varying by host (as of December 2026, [Agent Skills specification](https://agentskills.io/specification)); in Claude Code it pre-approves listed tools while the skill is active ([Claude Code skills](https://code.claude.com/docs/en/skills)). It is not operating-system isolation. It may save repeated approval prompts in a trusted workflow, but it does not prevent the allowed tool from reading an unexpected path or executing unsafe project code unless the tool and sandbox enforce those boundaries.
 
 ### Threat-model the complete package
 
@@ -368,6 +368,6 @@ A: Deny it without printing the value, and require a separately authorized secre
 
 - [Agent Skills: using scripts](https://agentskills.io/skill-creation/using-scripts) for script interfaces, error handling, and structured output.
 - [Client implementation guide](https://agentskills.io/client-implementation/adding-skills-support) for trust, activation, and tool-mediated resource access.
-- [OpenAI: Build skills](https://learn.chatgpt.com/docs/build-skills) for the distinction between skill policy and current Codex sandbox controls.
+- [OpenAI: Build skills](https://learn.chatgpt.com/docs/build-skills) for skill invocation policy (`allow_implicit_invocation`) and declared tool dependencies in ChatGPT and Codex.
 - [NIST SP 800-190](https://csrc.nist.gov/pubs/sp/800/190/final) for container security risks and controls.
 - [SLSA specification](https://slsa.dev/spec/v1.2/) for software supply-chain provenance and integrity.

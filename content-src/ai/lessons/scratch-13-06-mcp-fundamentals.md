@@ -20,7 +20,7 @@ minutes: 0
 
 An MCP server can receive two consecutive requests from different clients, with different capabilities, on the same process or HTTP worker. If the server remembers what the previous request declared, it can apply the wrong permissions or return the wrong wire shape.
 
-MCP `2026-07-28` removes that ambiguity. The protocol core is stateless. A server must decide how to handle the current request from the current request, not from connection history.
+MCP `2026-07-28` removes that ambiguity. It is the current protocol revision (as of December 2026, [MCP versioning](https://modelcontextprotocol.io/specification/versioning)). The protocol core is stateless. A server must decide how to handle the current request from the current request, not from connection history.
 
 This changes the mental model. The old sequence was connection first, handshake second, operations third. The modern sequence is simpler:
 

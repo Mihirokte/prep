@@ -27,7 +27,7 @@ A remote MCP server may read private records, write external systems, or trigger
 - Which operations did the user approve?
 - Does this exact request still fit that approval?
 
-The 2026-07-28 authorization profile hardens client enrollment and issuer handling. It prefers Client ID Metadata Documents, deprecates Dynamic Client Registration, requires the right `application_type` on DCR, validates RFC 9207 issuer responses, and forbids credential reuse across issuers.
+The 2026-07-28 authorization profile (the current MCP revision as of December 2026, [MCP versioning](https://modelcontextprotocol.io/specification/versioning)) hardens client enrollment and issuer handling. It prefers Client ID Metadata Documents, deprecates Dynamic Client Registration, requires the right `application_type` on DCR, validates RFC 9207 issuer responses, and forbids credential reuse across issuers.
 
 These rules complement the stateless core. They do not restore a core handshake or `Mcp-Session-Id`.
 

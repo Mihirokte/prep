@@ -24,7 +24,7 @@ result, and remove it. This proves the lifecycle with an observable result.
 
 ### Preflight for the real-host lab
 
-The real-host checkpoint requires Node.js, `npx`, Python 3, one selected
+The real-host checkpoint requires Node.js (the `skills` CLI needs 22.20 or later as of December 2026, [skills CLI](https://github.com/vercel-labs/skills)), `npx`, Python 3, one selected
 skill-capable host, and write access to the project or user scope you choose in
 the installer. Verify the local commands first:
 ```bash
@@ -82,8 +82,9 @@ npx skills add rohitg00/ai-engineering-from-scratch --skill skill-contract-revie
 ```
 Choose the agent host and scope you are using. The installer should list
 `skill-contract-reviewer` and the destination it wrote. `--full-depth` is
-required because this lesson's skill is a nested bundle with references, a
-script, and an asset.
+required because the `skills` CLI otherwise searches only its standard skill
+container directories, and this bundle lives in a lesson's `outputs/`
+directory ([skills CLI docs](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md)).
 
 Set `SKILL_ROOT` to the absolute directory reported by the installer. It must
 be the directory containing the installed `SKILL.md`, not the lesson source
@@ -104,7 +105,7 @@ directory, use the syntax supported by that host:
 
 | Host | Explicit invocation |
 |---|---|
-| Codex | `skill-contract-reviewer`, or choose it from `/skills`, then provide the review request |
+| Codex | `$skill-contract-reviewer`, or choose it from `/skills`, then provide the review request |
 | Claude Code | `/skill-contract-reviewer` followed by the review request |
 | Portable fallback | `Use skill-contract-reviewer to review the target package.` |
 

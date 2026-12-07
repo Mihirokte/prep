@@ -88,6 +88,8 @@ Recognized modern errors remain modern even when the peer is on the legacy allow
 
 Do not treat `-32601` as positive legacy evidence. It only makes an explicitly allowlisted peer eligible for one legacy probe. The same rule applies to a timeout, connection close, or empty response.
 
+This is deliberately stricter than the spec's default. The stdio binding says a dual-era client should treat any error other than a recognized modern error, or no response within a reasonable timeout, as a legacy server and fall back to `initialize`, without keying the fallback to one error code ([MCP stdio transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio)). The allowlist below adds operator intent on top of that rule.
+
 ### Allowlisting is operator intent, not evidence
 
 Legacy compatibility must be an explicit property of one pinned peer configuration:
