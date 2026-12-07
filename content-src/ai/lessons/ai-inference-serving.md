@@ -17,10 +17,15 @@ sequenceDiagram
     participant G as GPU decode step
     participant D as Finished
     Q->>S: admit
-    S->>G: batched step
-    G-->>S: token done
-    G->>D: sequence done
-    D-->>S: free slot
+    loop every decode step
+        S->>G: batched step
+        G-->>S: token done
+        opt a sequence completes
+            G->>D: sequence done
+            D-->>S: free slot
+            Q->>S: admit a waiting request into the slot
+        end
+    end
 ```
 
 ## Paged attention

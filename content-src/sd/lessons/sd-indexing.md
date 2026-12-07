@@ -18,9 +18,11 @@ sequenceDiagram
     participant DB
     App->>DB: SELECT * FROM posts (N rows)
     DB-->>App: N posts
-    App->>DB: SELECT author WHERE post=1
-    App->>DB: SELECT author WHERE post=2
-    Note over App,DB: …N more round trips
+    loop for each of the N posts
+        App->>DB: SELECT author WHERE post = this post
+        DB-->>App: author
+    end
+    Note over App,DB: 1 + N round trips
 ```
 
 Fix it with a **join** or a single batched `WHERE id IN (…)` — turning N+1 queries into 1 or 2. ORMs cause this silently; the fix is eager-loading.

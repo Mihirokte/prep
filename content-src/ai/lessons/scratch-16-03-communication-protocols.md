@@ -57,7 +57,7 @@ MCP is covered in depth in the Tools & Protocols chapter. Quick recap: MCP stand
 ```mermaid
 sequenceDiagram
     participant Agent as Agent (client)
-    participant MCP1 as MCP Server (database, API...
+    participant MCP1 as MCP Server (database, API, files)
     Agent->>MCP1: list tools
     MCP1-->>Agent: tool definitions
     Agent->>MCP1: call tool X
@@ -80,14 +80,17 @@ sequenceDiagram
     participant Remote as Remote Agent
     Client->>Remote: GET /.well-known/agent-card.json
     Remote-->>Client: Agent Card (skills, modes, security)
-    Client->>Remote: POST /message:send (returnImmediately)
-    Remote-->>Client: Task (TASK_STATE_SUBMITTED or TASK_ST...
-    Client->>Remote: GET /tasks/{id}
-    Remote-->>Client: Task status + artifacts
-    Client->>Remote: POST /message:stream
-    Remote-->>Client: SSE: statusUpdate
-    Remote-->>Client: SSE: artifactUpdate
-    Remote-->>Client: SSE: statusUpdate TASK_STATE_COMPLETE...
+    alt send, then poll
+        Client->>Remote: POST /message:send (returnImmediately)
+        Remote-->>Client: Task (TASK_STATE_SUBMITTED or TASK_STATE_WORKING)
+        Client->>Remote: GET /tasks/{id}
+        Remote-->>Client: Task status + artifacts
+    else stream
+        Client->>Remote: POST /message:stream
+        Remote-->>Client: SSE: statusUpdate
+        Remote-->>Client: SSE: artifactUpdate
+        Remote-->>Client: SSE: statusUpdate TASK_STATE_COMPLETED
+    end
 ```
 #### The Real Agent Card
 
@@ -270,7 +273,7 @@ sequenceDiagram
     ACP->>ACP: Process request...
     ACP->>Audit: Log trajectory: reasoning + tool calls
     ACP-->>Client: Response + TrajectoryMetadata
-    Note over Audit: Every step recorded: tool_name, tool_...
+    Note over Audit: Every step recorded: tool_name, tool_input, tool_output
 ```
 #### Agent Discovery in ACP
 
@@ -438,7 +441,7 @@ sequenceDiagram
     B->>B: Verify signature with public key
     B-->>A: Issue access token
     A->>B: Subsequent requests use token
-    Note over A: Trust = TLS domain verification + DID...
+    Note over A: Trust = TLS domain verification + DID signatures
 ```
 Trust comes from three sources:
 1. **Domain-level TLS** verifies the DID document host

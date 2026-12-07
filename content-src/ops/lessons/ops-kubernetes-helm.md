@@ -16,10 +16,13 @@ sequenceDiagram
     participant P as Running pods
     participant S as Service, stable IP
     Y->>D: declare
-    D->>CL: reconcile
-    CL->>P: create or reschedule
-    P-->>CL: report actual state
-    CL->>P: replace crashed pod
+    loop continuously
+        D->>CL: reconcile
+        P-->>CL: report actual state
+        opt actual state differs from desired
+            CL->>P: create, reschedule or replace pods
+        end
+    end
     S->>P: route to healthy pods
 ```
 

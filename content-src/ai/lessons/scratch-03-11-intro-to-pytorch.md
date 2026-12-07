@@ -168,12 +168,14 @@ sequenceDiagram
     participant M as Model
     participant L as Loss fn
     participant O as Optimizer
-    D->>M: batch = next(dataloader)
-    M->>L: predictions = model(batch)
-    L->>L: loss = criterion(predictions, targets)
-    L->>M: loss.backward()
-    O->>M: optimizer.step()
-    O->>O: optimizer.zero_grad()
+    loop each batch
+        D->>M: batch = next(dataloader)
+        M->>L: predictions = model(batch)
+        L->>L: loss = criterion(predictions, targets)
+        L->>M: loss.backward()
+        O->>M: optimizer.step()
+        O->>O: optimizer.zero_grad()
+    end
 ```
 The canonical pattern:
 ```python

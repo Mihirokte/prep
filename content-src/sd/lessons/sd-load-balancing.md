@@ -22,11 +22,18 @@ sequenceDiagram
     participant S1 as Server 1
     participant S2 as Server 2
     participant S3 as Server 3 (dead)
+    loop health checks, on every server
+        LB->>S3: healthz probe
+        opt probe fails
+            LB-->>S3: ejected, no more traffic
+        end
+    end
     Client->>LB: request
-    LB->>S1: least-conn
-    LB->>S2: least-conn
-    LB->>S3: healthz probe
-    LB-->>S3: ejected on fail
+    alt Server 1 has the fewest connections
+        LB->>S1: least-conn
+    else Server 2 has the fewest connections
+        LB->>S2: least-conn
+    end
 ```
 
 ```check

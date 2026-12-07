@@ -29,11 +29,15 @@ sequenceDiagram
     participant Cache
     participant DB
     App->>Cache: GET key
-    Cache-->>App: miss
-    App->>DB: SELECT …
-    DB-->>App: row
-    App->>Cache: SET key (with TTL)
-    App-->>App: return row
+    alt hit
+        Cache-->>App: value
+    else miss
+        Cache-->>App: miss
+        App->>DB: SELECT …
+        DB-->>App: row
+        App->>Cache: SET key (with TTL)
+    end
+    App-->>App: return the value
 ```
 
 Alternatives: **write-through** (write to cache and DB together — consistent, slower writes), **write-back** (write to cache, flush later — fast, risks loss on crash).

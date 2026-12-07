@@ -59,12 +59,16 @@ sequenceDiagram
     participant Q as Hypothesis queue
     participant R as Experiment runner
     participant T as In-flight tasks
-    S->>Q: pop highest UCB
-    S->>R: create_task(run(hypothesis))
-    R-->>T: Result (task completes)
-    S->>T: await wait(FIRST_COMPLETED)
-    S->>S: update UCB stats
-    S->>Q: re-queue follow-ups
+    loop until the queue is empty and no task is in flight
+        S->>Q: pop highest UCB
+        S->>R: create_task(run(hypothesis))
+        R-->>T: Result (task completes)
+        S->>T: await wait(FIRST_COMPLETED)
+        S->>S: update UCB stats
+        opt a high-yield result
+            S->>Q: re-queue follow-ups
+        end
+    end
 ```
 Three slots run concurrently. The main loop never blocks on a single experiment. The scheduler keeps starting new tasks as soon as a slot frees, until both the queue is empty and no tasks are in flight.
 

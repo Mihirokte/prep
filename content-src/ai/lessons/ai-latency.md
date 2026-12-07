@@ -19,8 +19,10 @@ sequenceDiagram
     U->>R: query
     R->>P: context
     P->>D: first token
-    D->>D: next token
-    D->>U: stream
+    loop until the output is complete
+        D->>D: next token
+        D->>U: stream
+    end
 ```
 
 Total latency is roughly: upstream work + prefill (scales with input length) + output length x per-token latency. Long input hurts TTFT; long output hurts total time through the per-token term.

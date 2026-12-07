@@ -75,9 +75,12 @@ sequenceDiagram
     participant P as Policy
     participant H as Human
     A->>P: proposed action + args
-    P-->>A: low risk, run
-    P->>H: high risk, show exact action
-    H-->>A: approve or reject
+    alt low risk
+        P-->>A: run
+    else high risk
+        P->>H: show exact action
+        H-->>A: approve or reject
+    end
     Note over A: caps always on
 ```
 

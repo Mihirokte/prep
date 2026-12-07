@@ -22,9 +22,11 @@ sequenceDiagram
     participant SME as Service expert
     Alert->>P: page (SLO burn / errors)
     P->>P: assess + attempt mitigation
-    P->>IC: escalate (impact is broad)
-    IC->>SME: pull in owning team
-    IC->>IC: coordinate until resolved
+    opt stuck, or the impact is broad
+        P->>IC: escalate
+        IC->>SME: pull in owning team
+        IC->>IC: coordinate until resolved
+    end
 ```
 
 **On-call** is the rotation that makes someone responsible for responding. Healthy on-call is *sustainable*: reasonable rotations, alerts that are actually actionable (see the alerting lesson), and enough runbooks that the responder isn't starting from zero.

@@ -76,10 +76,14 @@ sequenceDiagram
     participant G as Generator
     participant E as Evaluator
     participant R as Result
-    G->>E: candidate
-    E-->>G: feedback, revise
-    Note over G,E: repeats until it passes or a cap is hit
-    E->>R: accepted
+    loop until it passes or a cap is hit
+        G->>E: candidate
+        alt fails the criteria
+            E-->>G: feedback, revise
+        else passes
+            E->>R: accepted
+        end
+    end
 ```
 
 Use it when you have clear evaluation criteria and iteration measurably improves the output, for example literary translation or complex search where a first draft rarely lands.

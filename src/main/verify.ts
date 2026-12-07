@@ -766,6 +766,30 @@ async function curriculumPages(h: AppHandles, win: BrowserWindow) {
     check('a sequence diagram is drawn in full at once, with no replay controls', drawn.svg && drawn.lines === msgs && drawn.buttons === 0, `${seqLesson.l.id}: ${drawn.lines}/${msgs} messages drawn, ${drawn.buttons} buttons`)
   } else check('the seed has a lesson with a sequence diagram', false)
 
+  // Conditions are drawn as frames: the support bot's two alt frames, each
+  // with its else divider, in the theme's edge colour, every message drawn.
+  const framed = c.courses.flatMap((x) => x.chapters.flatMap((ch) => ch.lessons.map((ll) => ({ co: x.key, l: ll })))).find((x) => x.l.id === 'ai-case-support-bot')
+  if (framed) {
+    await visit(win, `#/study/${framed.co}/${framed.l.id}`)
+    const src = /```mermaid\n([\s\S]*?)```/.exec(framed.l.body)?.[1] ?? ''
+    const want = { alt: src.split('\n').filter((x) => /^\s*alt\b/.test(x)).length, msgs: src.split('\n').filter((x) => /(-->>|->>)\s*[^:]+:/.test(x)).length }
+    const got = await waitFor(
+      () =>
+        js<{ alt: number; dividers: number; lines: number; stroke: string; edge: string }>(
+          win,
+          `(() => { const d = document.querySelector('[data-diagram=sequence]'); const f = d ? [...d.querySelectorAll('g[data-frame=alt]')] : []; const r = f[0]?.querySelector('rect'); const probe = document.createElement('div'); probe.style.color = 'var(--edge)'; document.body.append(probe); const edge = getComputedStyle(probe).color; probe.remove(); return { alt: f.length, dividers: f.reduce((n, g) => n + g.querySelectorAll('line[stroke-dasharray]').length, 0), lines: d ? d.querySelectorAll('svg line[marker-end], svg path[marker-end]').length : 0, stroke: r ? getComputedStyle(r).stroke : '', edge } })()`,
+        ),
+      (v) => v.alt > 0,
+      4000,
+      'the framed sequence diagram',
+    ).catch(() => ({ alt: 0, dividers: 0, lines: 0, stroke: '', edge: '' }))
+    check(
+      'a sequence diagram draws alt frames with their else dividers, in the theme',
+      want.alt === 2 && got.alt === want.alt && got.dividers === want.alt && got.lines === want.msgs && got.stroke !== '' && got.stroke !== 'none' && got.stroke === got.edge,
+      `${JSON.stringify(got)} want ${JSON.stringify(want)}`,
+    )
+  } else check('the seed has the support-bot lesson', false)
+
   // A fence with no renderer (the retired flow and steps blocks, or anything
   // unknown) renders as a plain code block and never breaks the page.
   const target = c.courses[0].chapters[0].lessons[0]

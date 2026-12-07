@@ -32,10 +32,21 @@ sequenceDiagram
     participant PB as Provider B
     participant Lg as Cost and logs
     App->>GW: one endpoint
-    GW->>C: read and write
-    GW->>PA: route or fallback
-    GW-->>PB: fallback
+    GW->>C: read
+    alt cache hit
+        C-->>GW: cached response
+    else cache miss
+        GW->>PA: route to the chosen provider
+        alt Provider A answers
+            PA-->>GW: response
+        else Provider A fails or is down
+            GW->>PB: fallback
+            PB-->>GW: response
+        end
+        GW->>C: write
+    end
     GW->>Lg: usage
+    GW-->>App: response
 ```
 
 What a gateway buys you: routing (pick a model per request), fallback (retry another provider when one fails or is down), caching (reuse repeated calls), budgets (per-key and per-tenant spend limits), and centralised logs (one place for cost and latency across providers). The named options recur consistently: LiteLLM (open-source, self-hosted, no per-token markup) for teams willing to operate it, OpenRouter (managed, zero-setup, many models), Portkey (managed, enterprise governance). All fast-moving, verify current capabilities.

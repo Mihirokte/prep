@@ -29,12 +29,18 @@ sequenceDiagram
     participant C as Check citations
     participant H as Human agent
     U->>G: question
-    G->>R: query
-    R->>L: top-k chunks
-    L->>C: draft plus sources
-    C->>U: grounded answer
-    C-->>H: low confidence
-    G-->>H: out of scope
+    alt out of scope
+        G-->>H: hand off, out of scope
+    else in scope
+        G->>R: query
+        R->>L: top-k chunks
+        L->>C: draft plus sources
+        alt grounded and confident
+            C->>U: grounded answer
+        else low confidence
+            C-->>H: hand off, low confidence
+        end
+    end
 ```
 
 The spine is RAG: retrieve relevant help content, generate an answer grounded in it, and cite sources. Two gates bracket the model: an input guard screens scope and safety, and a citation check gates the output. Both can route to a human.

@@ -39,10 +39,13 @@ sequenceDiagram
     participant CI as Eval suite in CI
     participant Prod as Production
     Dev->>CI: new prompt or model
-    CI-->>Dev: score drop, block merge
-    Dev->>Prod: ship behind A/B
-    Prod-->>Dev: online signal
-    Note over Dev: harvest failures into set
+    alt score drops past the threshold
+        CI-->>Dev: score drop, block merge
+    else score holds
+        Dev->>Prod: ship behind A/B
+        Prod-->>Dev: online signal
+        Note over Dev: harvest failures into set
+    end
 ```
 
 ## Trade-offs

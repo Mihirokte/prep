@@ -23,10 +23,12 @@ sequenceDiagram
     participant Inp as InputHandler
     participant Board
     participant Disp as Display
-    G->>Inp: read move
-    G->>Board: makeMove
-    Board->>G: hasWinner
-    G->>Disp: render
+    loop until a win or a draw
+        G->>Inp: read move
+        G->>Board: makeMove
+        Board->>G: hasWinner
+        G->>Disp: render
+    end
 ```
 
 Payoff: swapping console input for a GUI touches only `InputHandler`; changing win conditions touches only `Board`. Each concern is independently testable.

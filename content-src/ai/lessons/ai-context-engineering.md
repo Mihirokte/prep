@@ -88,9 +88,11 @@ sequenceDiagram
     participant A as Agent
     participant W as Context window
     participant N as Notes (external)
-    A->>W: near limit, summarize
-    W-->>N: persist decisions and open bugs
-    N-->>A: reload after reset, small and high-signal
+    opt near the context limit
+        A->>W: summarize
+        W-->>N: persist decisions and open bugs
+        N-->>A: reload after reset, small and high-signal
+    end
     Note over A: just-in-time retrieval for the rest
 ```
 

@@ -17,7 +17,9 @@ sequenceDiagram
     Client->>Cmd: execute()
     Cmd->>Recv: acts on
     Cmd->>Hist: push for undo
-    Hist->>Cmd: pop -> undo()
+    opt the client asks to undo
+        Hist->>Cmd: pop -> undo()
+    end
 ```
 
 - **Adapter** — convert a third-party/legacy interface into the one your system expects, when you can't modify it. Wrapping a legacy `XMLPaymentGateway` behind your `PaymentProcessor` interface; wrapping several vendors' SDKs behind one common interface.

@@ -75,13 +75,18 @@ sequenceDiagram
     participant H as Harness
     participant C as Critic
     participant R as Reviser
-    H->>C: critique(draft, round=1)
-    C-->>H: Critique{scores, suggestions}
-    H->>R: revise(draft, suggestions)
-    R-->>H: revised draft
-    H->>H: convergence check
-    H-->>H: stop with reason
-    H->>C: critique(draft, round=2)
+    loop round n, until a stop condition fires
+        H->>C: critique(draft, round=n)
+        C-->>H: Critique{scores, suggestions}
+        H->>R: revise(draft, suggestions)
+        R-->>H: revised draft
+        H->>H: convergence check
+        alt target met, plateau, or round at the max
+            H-->>H: stop with reason
+        else no stop condition
+            Note over H: run round n plus 1
+        end
+    end
 ```
 The harness owns the round counter, the trace, and the convergence check. The critic owns the score. The reviser owns the diff. None of the three touches the others' state.
 

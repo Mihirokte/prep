@@ -17,8 +17,13 @@ sequenceDiagram
     User->>DNS: resolve name
     DNS->>User: nearest IP
     User->>PoP: request asset
-    PoP->>User: hit, cached
-    PoP-->>Origin: miss, fetch
+    alt hit
+        PoP->>User: cached copy
+    else miss
+        PoP-->>Origin: fetch
+        Origin-->>PoP: asset, cached until its TTL
+        PoP->>User: asset
+    end
 ```
 
 **DNS** is the internet's lookup layer: it turns a name (`api.example.com`) into an IP. It matters in system design for two reasons: it's the *first* hop of every request (a slow or failed DNS resolution stalls everything), and it's a coarse routing tool — **geo-DNS** can return different IPs by region to send users to the nearest data centre, and DNS-level failover can redirect traffic away from a dead region. TTLs on DNS records trade propagation speed against lookup load.

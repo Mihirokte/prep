@@ -21,8 +21,11 @@ sequenceDiagram
     CD->>Canary: route 1% of traffic to new version
     Canary->>Mon: error rate, latency
     Mon-->>CD: within thresholds?
-    CD->>Fleet: promote to 100%
-    Note over CD,Fleet: if unhealthy: auto-rollback
+    alt healthy
+        CD->>Fleet: promote to 100%
+    else unhealthy
+        CD->>Canary: auto-rollback to the last good version
+    end
 ```
 
 **Rollback** is the safety net under all of this. The rule: you should always be able to get back to the last known-good version *fast* and without thinking. This is far easier when releases are **immutable versioned artifacts** (roll back = redeploy the previous artifact) and when database changes are **backward compatible** — a schema the old code can't read makes rollback impossible.

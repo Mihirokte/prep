@@ -54,8 +54,13 @@ sequenceDiagram
     participant P as subprocess.Popen
     participant R as SandboxResult
     H->>S: call
-    S->>P: exec
-    S->>R: SandboxResult
+    alt any axis refuses (name, argv, path, structure)
+        S->>R: denied (-100), no subprocess
+    else every axis passes
+        S->>P: exec
+        P-->>S: output and exit code, under the timeout
+        S->>R: SandboxResult
+    end
 ```
 
 The denylist is a frozenset of executable basenames. Aliases (`/bin/rm`, `/usr/bin/rm`) all resolve to the same basename. The argv inspector knows the interpreter shape: any argv where argv[0] is an interpreter and any later arg starts with `-c` or `-e` is denied. Shell metacharacters (`;`, `|`, `&`, `>`, `<`, backticks, `$()`) cause refusal when the call did not explicitly request a shell.

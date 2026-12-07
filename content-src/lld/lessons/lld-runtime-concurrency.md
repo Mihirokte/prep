@@ -18,11 +18,14 @@ sequenceDiagram
     participant Pool as Worker pool
     participant CPU as CPU heavy work
     Req->>EL: incoming work
-    EL->>IO: wait without blocking
-    IO-->>EL: completion
-    EL->>Pool: offload
-    Pool->>CPU: CPU heavy work
-    CPU-->>EL: result
+    alt the work waits on I/O
+        EL->>IO: wait without blocking
+        IO-->>EL: completion
+    else the work is CPU heavy
+        EL->>Pool: offload
+        Pool->>CPU: CPU heavy work
+        CPU-->>EL: result
+    end
 ```
 
 Async does not mean parallel. An async handler that parses a huge document still occupies the event-loop thread until it yields. During that time, completed network calls cannot run their callbacks. Move sustained CPU work to worker threads or processes, and bound the queue feeding them.

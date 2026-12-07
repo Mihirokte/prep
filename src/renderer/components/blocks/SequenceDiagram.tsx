@@ -124,14 +124,22 @@ export default function SequenceDiagram({ chart }: { chart: string }) {
     let y = HEAD_H + 20
     let depth = 0
     const rows: Row[] = []
+    const span = colW * actors.length
+    // A frame's condition wraps inside the frame, beside its tag.
+    const frameLabel = (type: string, text: string, d: number) =>
+      text ? wrapText(`[${text}]`, Math.max(80, span - (4 + d * 8) * 2 - tagWidth(type) - 32), SMALL) : []
     for (const it of items) {
       if (it.kind === 'start') {
-        rows.push({ it, y, h: 28, lines: [], depth })
+        const lines = frameLabel(it.type, it.text, depth)
+        const h = Math.max(28, lines.length * 16 + 12)
+        rows.push({ it, y, h, lines, depth })
         depth++
-        y += 32
+        y += h + 4
       } else if (it.kind === 'else') {
-        rows.push({ it, y, h: 24, lines: [], depth: depth - 1 })
-        y += 28
+        const lines = frameLabel(it.type, it.text || it.type, depth - 1)
+        const h = Math.max(24, lines.length * 16 + 8)
+        rows.push({ it, y, h, lines, depth: depth - 1 })
+        y += h + 4
       } else if (it.kind === 'end') {
         depth = Math.max(0, depth - 1)
         rows.push({ it, y, h: 8, lines: [], depth })
@@ -154,7 +162,7 @@ export default function SequenceDiagram({ chart }: { chart: string }) {
         y += h + 12
       }
     }
-    return { colW, width, height: y + 8, x, rows, left, span: colW * actors.length }
+    return { colW, width, height: y + 8, x, rows, left, span }
   }, [W, fonts, actors, items])
 
   if (actors.length < 1) return <pre className="diagram my-8 p-4">{chart}</pre>
@@ -258,8 +266,13 @@ export default function SequenceDiagram({ chart }: { chart: string }) {
   )
 }
 
+/** Width of a frame's corner tag ("alt", "loop"), at the 12px label size. */
+const tagWidth = (type: string) => type.length * 8 + 16
+
 /** The loop / alt / opt ... frames: a labelled box from each start row to its
- *  end row, inset by nesting depth, with dashed dividers at else / and. */
+ *  end row, inset by nesting depth, with dashed dividers at else / and. The
+ *  frame and its tag use the control-edge colour, so a frame reads as a
+ *  boundary and never as one more lifeline. */
 function frames(rows: Row[], left: number, span: number) {
   const out: React.ReactNode[] = []
   const stack: { row: Row; dividers: Row[] }[] = []
@@ -275,27 +288,27 @@ function frames(rows: Row[], left: number, span: number) {
       const y = open.row.y
       const h = r.y + r.h - y
       const tag = open.row.it.type
-      const tagW = tag.length * 8 + 16
+      const tagW = tagWidth(tag)
       out.push(
-        <g key={`f${i}`}>
-          <rect x={x} y={y} width={w} height={h} rx={6} fill="none" stroke="var(--line-strong)" />
-          <path d={`M${x} ${y + 22}H${x + tagW}L${x + tagW + 8} ${y + 14}V${y}`} fill="none" stroke="var(--line-strong)" />
+        <g key={`f${i}`} data-frame={tag}>
+          <rect x={x} y={y} width={w} height={h} rx={6} fill="none" stroke="var(--edge)" />
+          <path d={`M${x} ${y + 22}H${x + tagW}L${x + tagW + 8} ${y + 14}V${y}`} fill="none" stroke="var(--edge)" />
           <text x={x + 8} y={y + 16} fontSize={12} fontWeight={600}>
             {tag}
           </text>
-          {open.row.it.text && (
-            <text x={x + tagW + 16} y={y + 16} fontSize={12} className="lbl">
-              [{open.row.it.text}]
+          {open.row.lines.map((ln, k) => (
+            <text key={k} x={x + tagW + 16} y={y + 16 + k * 16} fontSize={12} className="lbl">
+              {ln}
             </text>
-          )}
+          ))}
           {open.dividers.map((d, k) => (
             <g key={k}>
-              <line x1={x} y1={d.y + 4} x2={x + w} y2={d.y + 4} stroke="var(--line-strong)" strokeDasharray="5 4" />
-              {d.it.kind === 'else' && (
-                <text x={x + 8} y={d.y + 20} fontSize={12} className="lbl">
-                  [{d.it.text || d.it.type}]
+              <line x1={x} y1={d.y + 4} x2={x + w} y2={d.y + 4} stroke="var(--edge)" strokeDasharray="5 4" />
+              {d.lines.map((ln, j) => (
+                <text key={j} x={x + 8} y={d.y + 20 + j * 16} fontSize={12} className="lbl">
+                  {ln}
                 </text>
-              )}
+              ))}
             </g>
           ))}
         </g>,

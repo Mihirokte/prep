@@ -19,10 +19,11 @@ sequenceDiagram
     participant Q as Main queue
     participant W as Worker
     participant DLQ as Dead letter queue
-    Q->>W: message (attempt 1)
-    W-->>Q: fail, requeue
-    Q->>W: message (attempt 2, 3…)
-    W-->>DLQ: still failing → move to DLQ
+    loop attempts 1 to N, while processing fails
+        Q->>W: message (attempt n)
+        W-->>Q: fail, requeue
+    end
+    W-->>DLQ: still failing after N attempts, move to DLQ
     Note over DLQ: inspect, fix, replay later
 ```
 

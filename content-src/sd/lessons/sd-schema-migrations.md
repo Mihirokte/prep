@@ -41,11 +41,17 @@ sequenceDiagram
     participant P as Primary database
     participant R as Read replica
     participant Ck as Checkpoint
-    Job->>Guard: may run
-    Guard->>P: small batch
-    P-->>R: replicate
-    R-->>Guard: lag signal
-    Job->>Ck: last key
+    loop each small batch, until the key range is done
+        Job->>Guard: may run?
+        alt production signals are healthy
+            Guard->>P: small batch
+            P-->>R: replicate
+            R-->>Guard: lag signal
+            Job->>Ck: last key
+        else lag or load is too high
+            Guard-->>Job: wait, rate-limited
+        end
+    end
 ```
 
 ## Validate the meaning

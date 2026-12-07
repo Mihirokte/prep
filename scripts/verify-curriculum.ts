@@ -8,6 +8,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { Chapter, Content, Course, Lesson, Pattern } from '../src/shared/types'
 import { buildCurriculum, buildPatternCurriculum, dsaStart, lessonKind, nextUnread, parsePrerequisites, progressOf, stripPrerequisites } from '../src/shared/curriculum'
+import { lintSequence } from '../src/shared/blocks'
 
 const results: [string, boolean, string][] = []
 const check = (name: string, ok: boolean, detail = '') => results.push([name, ok, detail])
@@ -121,6 +122,57 @@ const dsaDrills = seed.areas.find((a) => a.key === 'dsa')?.drills ?? []
 const seedDsa = buildPatternCurriculum(families, dsaDrills)
 check(`seed DSA: all ${dsaDrills.length} problems numbered exactly once`, seedDsa.total === dsaDrills.length && seedDsa.unplaced.length === 0 && new Set(Object.values(seedDsa.home).map((h) => h.number)).size === dsaDrills.length)
 check(`seed DSA: one module per pattern (${seed.patterns.length})`, seedDsa.modules.length === seed.patterns.length)
+
+// ---- 3. sequence diagrams: alternatives drawn as alternatives ----
+const lintOk = (src: string) => lintSequence(src).errors.length === 0
+const seqOf = (...lines: string[]) => ['sequenceDiagram', '    participant A', '    participant B', ...lines].join('\n')
+check('lint: alt / else / end is accepted', lintOk(seqOf('alt hit', 'A->>B: cached', 'else miss', 'A->>B: fetch', 'end')))
+check('lint: opt and loop frames nest', lintOk(seqOf('loop each step', 'A->>B: step', 'opt cap hit', 'B-->>A: stop', 'end', 'end')))
+check('lint: an unclosed frame is an error', !lintOk(seqOf('alt hit', 'A->>B: cached')))
+check('lint: else outside alt is an error', !lintOk(seqOf('loop x', 'A->>B: y', 'else z', 'A->>B: w', 'end')))
+check('lint: a frame without a condition is an error', !lintOk(seqOf('opt', 'A->>B: y', 'end')))
+check('lint: an empty branch is an error', !lintOk(seqOf('alt a', 'else b', 'A->>B: y', 'end')))
+check('lint: a stray end is an error', !lintOk(seqOf('A->>B: y', 'end')))
+
+const allLessons = seed.courses.flatMap((co) => co.chapters.flatMap((ch) => ch.lessons))
+const diagramsOf = (id: string) => {
+  const l = allLessons.find((x) => x.id === id)
+  return [...`${l?.body ?? ''}\n${l?.deeper ?? ''}`.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => m[1])
+}
+/** The frames (by their opening line) a message sits inside, outermost first. */
+const branchOf = (src: string, message: string): string[] | null => {
+  const path: string[] = []
+  for (const raw of src.split('\n')) {
+    const line = raw.trim()
+    if (/^(alt|opt|loop|par)\b/.test(line)) path.push(line)
+    else if (/^(else|and)\b/.test(line)) path[path.length - 1] = line
+    else if (line === 'end') path.pop()
+    else if (line.startsWith(message)) return [...path]
+  }
+  return null
+}
+const support = diagramsOf('ai-case-support-bot')[0] ?? ''
+const answered = branchOf(support, 'C->>U')
+const handedOff = branchOf(support, 'C-->>H')
+check(
+  'seed: the support bot answers and hands off on different branches of one alt',
+  !!answered && !!handedOff && answered.length === handedOff.length && answered.at(-1)?.startsWith('alt') === true && handedOff.at(-1)?.startsWith('else') === true,
+  JSON.stringify({ answered, handedOff }),
+)
+check('seed: the support bot guard hands out-of-scope questions off instead of retrieving', branchOf(support, 'G-->>H')?.at(-1)?.startsWith('alt') === true && branchOf(support, 'G->>R')?.at(-1)?.startsWith('else') === true)
+const gateway = diagramsOf('ai-eval-and-gateway-tools')[0] ?? ''
+const primary = branchOf(gateway, 'PA-->>GW')
+const fallback = branchOf(gateway, 'GW->>PB')
+check(
+  'seed: the gateway calls the fallback provider only on the branch where the primary fails',
+  !!primary && !!fallback && primary.at(-1)?.startsWith('alt') === true && fallback.at(-1)?.startsWith('else') === true && fallback.length === primary.length,
+  JSON.stringify({ primary, fallback }),
+)
+const loops = diagramsOf('ai-agent-loop')
+check('seed: both agent-loop diagrams draw the loop as a loop frame', loops.length === 2 && loops.every((d) => branchOf(d, 'M->>')?.[0]?.startsWith('loop') === true))
+const seqBlocks = allLessons.flatMap((l) => [...`${l.body}\n${l.deeper ?? ''}`.matchAll(/```mermaid\n([\s\S]*?)```/g)].map((m) => ({ id: l.id, src: m[1] })))
+const badSeq = seqBlocks.filter((b) => !lintOk(b.src))
+check(`seed: all ${seqBlocks.length} sequence diagrams pass the block lint`, badSeq.length === 0, badSeq.slice(0, 3).map((b) => b.id).join())
 
 let failed = 0
 for (const [name, ok, detail] of results) {

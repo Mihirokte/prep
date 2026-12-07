@@ -89,10 +89,16 @@ sequenceDiagram
     participant R as Repo (sandbox)
     participant T as Tests
     participant H as Human
-    A->>R: search and read, apply patch
-    A->>T: run tests
-    T-->>A: failing assertion and line
-    Note over A: re-plan, caps enforced
+    loop until tests pass or a cap is hit
+        A->>R: search and read, apply patch
+        A->>T: run tests
+        alt tests fail
+            T-->>A: failing assertion and line
+            Note over A: re-plan, caps enforced
+        else tests pass
+            T-->>A: all green
+        end
+    end
     A->>H: tests green, review diff
     H-->>A: approve, open PR
 ```

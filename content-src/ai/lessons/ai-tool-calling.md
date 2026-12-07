@@ -18,10 +18,12 @@ sequenceDiagram
     participant T as Tool
     U->>A: request
     A->>L: prompt + tool schemas
-    L-->>A: tool call + args
-    A->>T: run with args
-    T-->>A: result
-    A->>L: result as observation
+    loop while the model replies with a tool call
+        L-->>A: tool call + args
+        A->>T: run with args
+        T-->>A: result
+        A->>L: result as observation
+    end
     L-->>A: final answer
 ```
 

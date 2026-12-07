@@ -20,9 +20,11 @@ sequenceDiagram
     participant Q as Request queue
     participant Elev as Elevator loop
     Ctrl->>Q: enqueue(floor request)
-    Elev->>Q: dequeue (blocks if empty)
-    Q-->>Elev: request
-    Elev->>Elev: move + open doors
+    loop elevator control loop
+        Elev->>Q: dequeue (blocks if empty)
+        Q-->>Elev: request
+        Elev->>Elev: move + open doors
+    end
 ```
 
 **Semaphores** — a counting lock with N permits, for Scarcity: at most 5 elevators moving, at most 10 concurrent downloads. Always release in a `finally`.

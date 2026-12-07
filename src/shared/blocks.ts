@@ -34,11 +34,19 @@ const SEQ_ID = '[A-Za-z][A-Za-z0-9_]*'
 const SEQ_PARTICIPANT = new RegExp(`^participant\\s+(${SEQ_ID})(?:\\s+as\\s+(.+))?$`)
 const SEQ_NOTE = new RegExp(`^Note\\s+(?:over|left of|right of)\\s+(${SEQ_ID}(?:\\s*,\\s*${SEQ_ID})?)\\s*:\\s*(.+)$`)
 const SEQ_MESSAGE = new RegExp(`^(${SEQ_ID})\\s*(-->>|->>|-->|->)\\s*(${SEQ_ID})\\s*:\\s*(.+)$`)
+/** Frames that show control flow, and the divider each one allows. */
+const SEQ_FRAMES: Record<string, string | null> = { alt: 'else', opt: null, loop: null, par: 'and' }
+const SEQ_FRAME = /^(alt|opt|loop|par)(?:\s+(.*))?$/
+const SEQ_DIVIDER = /^(else|and)(?:\s+(.*))?$/
 
 /** A strict line grammar for the Mermaid `sequenceDiagram` subset lessons use:
  *  a `sequenceDiagram` header, then `participant X` / `participant X as Label`,
  *  messages `X->>Y: text` (also `-->>`, `->`, `-->`), `Note over X: text`
- *  (also `Note over X,Y`, `left of`, `right of`) and `%%` comments. Every line
+ *  (also `Note over X,Y`, `left of`, `right of`), `%%` comments, and the
+ *  control-flow frames: `alt cond` / `else cond` / `end` for alternatives,
+ *  `opt cond` / `end` for an optional step, `loop cond` / `end` for a
+ *  repeat, and `par label` / `and label` / `end` for parallel steps. Frames
+ *  nest, every frame needs a label, and every frame must close. Every line
  *  of this subset is valid Mermaid, so a block that passes also parses in
  *  Mermaid. Returns the errors and the distinct participants. */
 export function lintSequence(src: string): { errors: string[]; participants: string[] } {
@@ -55,6 +63,13 @@ export function lintSequence(src: string): { errors: string[]; participants: str
   const lines = src.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('%%'))
   if (lines[0] !== 'sequenceDiagram') errors.push('the first line must be "sequenceDiagram"')
   let m: RegExpExecArray | null
+  // Open frames, innermost last, and whether each has a step inside its
+  // current branch yet (an empty branch says nothing).
+  const open: { type: string; steps: number }[] = []
+  const step = () => {
+    const top = open[open.length - 1]
+    if (top) top.steps++
+  }
   for (const line of lines.slice(1)) {
     if ((m = SEQ_PARTICIPANT.exec(line))) {
       add(m[1])
@@ -62,12 +77,35 @@ export function lintSequence(src: string): { errors: string[]; participants: str
     } else if ((m = SEQ_NOTE.exec(line))) {
       for (const id of m[1].split(',')) add(id.trim())
       text(m[2], line)
+      step()
     } else if ((m = SEQ_MESSAGE.exec(line))) {
       add(m[1])
       add(m[3])
       text(m[4], line)
-    } else errors.push(`unsupported line "${line}" (allowed: participant, X->>Y: text, X-->>Y: text, Note over X: text)`)
+      step()
+    } else if ((m = SEQ_FRAME.exec(line))) {
+      const label = (m[2] ?? '').trim()
+      if (!label) errors.push(`"${m[1]}" needs a label saying when it applies: "${line}"`)
+      else text(label, line)
+      step()
+      open.push({ type: m[1], steps: 0 })
+    } else if ((m = SEQ_DIVIDER.exec(line))) {
+      const top = open[open.length - 1]
+      const label = (m[2] ?? '').trim()
+      if (!top || SEQ_FRAMES[top.type] !== m[1]) errors.push(`"${m[1]}" outside ${m[1] === 'else' ? 'an alt' : 'a par'} frame: "${line}"`)
+      else {
+        if (top.steps === 0) errors.push(`an empty branch before "${line}"`)
+        top.steps = 0
+      }
+      if (!label) errors.push(`"${m[1]}" needs a label saying when it applies: "${line}"`)
+      else text(label, line)
+    } else if (line === 'end') {
+      const top = open.pop()
+      if (!top) errors.push('"end" with no open frame')
+      else if (top.steps === 0) errors.push(`an empty ${top.type} frame or branch`)
+    } else errors.push(`unsupported line "${line}" (allowed: participant, X->>Y: text, X-->>Y: text, Note over X: text, alt/else/opt/loop/par/and ... end)`)
   }
+  for (const f of open) errors.push(`"${f.type}" frame is never closed with "end"`)
   if (participants.length < 2) errors.push(`needs at least 2 participants, has ${participants.length}`)
   return { errors, participants }
 }

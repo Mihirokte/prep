@@ -15,10 +15,11 @@ sequenceDiagram
     participant M as Model, plans next step
     participant B as Budget check
     participant T as Tool
-    M->>B: propose a step
-    B->>T: within caps, run tool
-    T-->>M: observe result, append, re-plan
-    Note over M,T: repeats until task complete or cap hit
+    loop until the task is complete or a cap is hit
+        M->>B: propose a step
+        B->>T: within caps, run tool
+        T-->>M: observe result, append, re-plan
+    end
     B-->>M: task complete or cap hit, answer
 ```
 
@@ -94,12 +95,17 @@ sequenceDiagram
     participant M as Model
     participant G as Guard
     participant T as Tool
-    M->>G: propose step N
-    G-->>M: under caps, proceed
-    M->>T: call tool
-    T-->>M: result appended
-    Note over M: re-plan on full transcript
-    G->>M: cap hit, force stop
+    loop each step N, until the guard forces a stop
+        M->>G: propose step N
+        alt under caps
+            G-->>M: proceed
+            M->>T: call tool
+            T-->>M: result appended
+            Note over M: re-plan on full transcript
+        else cap hit
+            G->>M: force stop
+        end
+    end
 ```
 
 ### Worked example

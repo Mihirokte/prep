@@ -17,10 +17,13 @@ sequenceDiagram
     participant S as Small model
     participant B as Frontier model
     R->>Rt: classify
-    Rt->>S: easy
-    S->>R: answer
-    Rt->>B: hard
-    B->>R: answer
+    alt easy
+        Rt->>S: easy request
+        S->>R: answer
+    else hard
+        Rt->>B: hard request
+        B->>R: answer
+    end
 ```
 
 The thing that gets tested is evaluation: you must track accuracy split by route and periodically sample the easy bucket for misroutes that actually needed the frontier model. A router that is 2 percent too aggressive can wipe out its own savings in retries and bad answers.

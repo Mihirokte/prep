@@ -54,9 +54,11 @@ sequenceDiagram
     participant Tokenizer
     Trainer->>DataLoader: iter(dataloader)
     DataLoader->>Dataset: __len__
-    DataLoader->>Dataset: __getitem__(i)
-    Dataset->>Dataset: window = ids[start:start+T+1]
-    Dataset->>DataLoader: (input_ids, target_ids)
+    loop each index i in the batch
+        DataLoader->>Dataset: __getitem__(i)
+        Dataset->>Dataset: window = ids[start:start+T+1]
+        Dataset->>DataLoader: (input_ids, target_ids)
+    end
     DataLoader->>Trainer: batch (B,T) input, (B,T) target
     Note over Tokenizer: tokenizer.encode runs once at build time
 ```

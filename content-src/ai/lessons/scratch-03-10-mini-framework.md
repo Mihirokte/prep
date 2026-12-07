@@ -95,14 +95,16 @@ sequenceDiagram
     participant M as Model
     participant L as Loss
     participant O as Optimizer
-    DL->>M: batch of inputs
-    M->>M: forward pass (layer by layer)
-    M->>L: predictions
-    L->>L: compute loss
-    L->>M: backward pass (gradients)
-    M->>O: parameters + gradients
-    O->>M: updated parameters
-    O->>O: zero gradients
+    loop each batch
+        DL->>M: batch of inputs
+        M->>M: forward pass (layer by layer)
+        M->>L: predictions
+        L->>L: compute loss
+        L->>M: backward pass (gradients)
+        M->>O: parameters + gradients
+        O->>M: updated parameters
+        O->>O: zero gradients
+    end
 ```
 ### Module Hierarchy
 ```text
