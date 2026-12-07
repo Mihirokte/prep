@@ -44,8 +44,10 @@ export function createHandlers(ctx: HandlerContext): Record<string, Handler> {
     'progress:set': ([key, value], via) => {
       const k = webKey(str(key, 200, 'key'), via)
       const v = str(value, via === 'web' ? 8_000_000 : 50_000_000, 'value')
-      return via === 'web' ? progress.setMerged(k, v) : progress.set(k, v)
+      // Every write merges, whichever device sent it; only progress:reset empties.
+      return progress.set(k, v)
     },
+    'progress:reset': () => progress.reset(),
     'progress:remove': ([key]) => progress.remove(str(key, 200, 'key')),
     'agent:run': ([req]) => {
       const r = (req ?? {}) as { message?: unknown; transcript?: unknown; context?: unknown }

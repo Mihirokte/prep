@@ -1,12 +1,19 @@
 // Progress import and seed migration checks. Run with `npm run verify:progress`.
 // 1. Progress files: valid files parse, bad files fail with a clear error,
 //    invalid records are skipped and reported, and merge never drops learner state.
-// 2. Seed migration: a store at every committed older seed revision, with
+// 2. Cross-device writes: the Mac window and the phone both merge, so a stale
+//    Mac state written before it syncs cannot undo a phone's read lesson, and
+//    Reset empties progress from both devices for good.
+// 3. Seed migration: a store at every committed older seed revision, with
 //    learner edits, deletions and created records, migrates to the current seed
 //    without losing that work, and the result is valid.
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { ProgressStore } from '../src/main/progress'
+import { PROGRESS_KEY, mergePersisted, parsePersisted } from '../src/shared/progressMerge'
+import reducer, { importAll, rateRecall, resetAll, syncFrom } from '../src/renderer/store/progressSlice'
 import type { Content } from '../src/shared/types'
 import { validateContent } from '../src/shared/validate'
 import { entityHashes, mergeSeed } from '../src/shared/seedMerge'
@@ -61,7 +68,90 @@ check('merge keeps the larger time and the first solve date', merged.problems['p
 check('merge keeps the more-reviewed card', merged.recall['c-1'].seen === 6)
 check('merge into empty progress equals the file', JSON.stringify(mergeProgress({ lessons: {}, problems: {}, recall: {} }, good)) === JSON.stringify(good))
 
-// ---- 2. seed migration from every committed older revision ----
+// ---- 2. cross-device writes through the main-process store ----
+const lessonsIn = (raw: string | null) => (parsePersisted(raw)?.lessons ?? {}) as ProgressState['lessons']
+// The same blob redux-persist writes from either device.
+const blob = (p: Partial<ProgressState> & { resetAt?: string }) =>
+  JSON.stringify({
+    lessons: JSON.stringify(p.lessons ?? {}),
+    problems: JSON.stringify(p.problems ?? {}),
+    recall: JSON.stringify(p.recall ?? {}),
+    ...(p.resetAt ? { resetAt: JSON.stringify(p.resetAt) } : {}),
+    _persist: '{"version":1,"rehydrated":true}',
+  })
+const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString()
+const dir = mkdtempSync(path.join(tmpdir(), 'prep-progress-'))
+try {
+  const file = path.join(dir, 'progress.json')
+  const disk = new ProgressStore(file)
+  await disk.init()
+
+  // The race: the phone reads a lesson; the Mac window, still holding its older
+  // state, writes before useSync has merged the phone's change in.
+  await disk.set(PROGRESS_KEY, blob({ lessons: { 'l-mac': { status: 'read', updatedAt: ago(300) } } })) // Mac, earlier
+  await disk.set(PROGRESS_KEY, blob({ lessons: { 'l-mac': { status: 'read', updatedAt: ago(300) }, 'l-phone': { status: 'read', updatedAt: ago(60) } } })) // phone
+  await disk.set(PROGRESS_KEY, blob({ lessons: { 'l-mac': { status: 'read', updatedAt: ago(300) }, 'l-new': { status: 'read', updatedAt: ago(30) } } })) // stale Mac
+  const raced = lessonsIn(disk.get(PROGRESS_KEY))
+  check('race: a stale Mac write before syncing keeps the lesson the phone read', raced['l-phone']?.status === 'read')
+  check('race: the stale Mac write still adds its own newer lesson', raced['l-new']?.status === 'read' && raced['l-mac']?.status === 'read')
+  await disk.set(PROGRESS_KEY, blob({ lessons: { 'l-phone': { status: 'unread', updatedAt: ago(600) } } }))
+  check('race: an older Mac record never replaces the newer phone record', lessonsIn(disk.get(PROGRESS_KEY))['l-phone']?.status === 'read')
+  await disk.set(PROGRESS_KEY, 'not json at all')
+  check('race: a corrupt write from the Mac changes nothing', Object.keys(lessonsIn(disk.get(PROGRESS_KEY))).length === 3)
+  const reread = new ProgressStore(file)
+  await reread.init()
+  check('race: the merged progress is what is saved on disk', lessonsIn(reread.get(PROGRESS_KEY))['l-phone']?.status === 'read')
+
+  // Reset: empties what both devices wrote, then a stale copy adds only what is newer.
+  const phoneBefore: ProgressState = {
+    lessons: { 'l-phone': { status: 'read', updatedAt: ago(60) } },
+    problems: { 'p-phone': { status: 'solved', updatedAt: ago(60), solvedAt: ago(60) } },
+    recall: { 'c-old': { box: 2, due: ago(0), seen: 3 } },
+  }
+  await disk.set(PROGRESS_KEY, blob(phoneBefore))
+  const resetAt = await disk.reset()
+  const emptied = parsePersisted(disk.get(PROGRESS_KEY))
+  check(
+    'reset: empties progress written by both the Mac and the phone',
+    !!emptied && Object.keys(emptied.lessons).length + Object.keys(emptied.problems).length + Object.keys(emptied.recall).length === 0 && emptied.resetAt === resetAt,
+  )
+  const after = new Date(Date.parse(resetAt) + 5).toISOString()
+  // The phone, still holding its pre-reset state, writes it back with one new read lesson.
+  await disk.set(PROGRESS_KEY, blob({ ...phoneBefore, lessons: { ...phoneBefore.lessons, 'l-later': { status: 'read', updatedAt: after } } }))
+  // The Mac window, holding the state from before the reset, writes too.
+  await disk.set(PROGRESS_KEY, blob({ lessons: { 'l-mac': { status: 'read', updatedAt: ago(300) } } }))
+  const later = parsePersisted(disk.get(PROGRESS_KEY))
+  check(
+    'reset: a later stale phone write adds only what is newer than the reset',
+    !!later && Object.keys(later.lessons).join() === 'l-later' && Object.keys(later.problems).length === 0 && Object.keys(later.recall).length === 0,
+  )
+  await disk.set(PROGRESS_KEY, blob({ lessons: {}, resetAt: new Date(Date.now() + 86400000).toISOString() }))
+  check('reset: a device cannot move the reset time by writing one', parsePersisted(disk.get(PROGRESS_KEY))?.resetAt === resetAt && 'l-later' in lessonsIn(disk.get(PROGRESS_KEY)))
+  const afterRestart = new ProgressStore(file)
+  await afterRestart.init()
+  await afterRestart.set(PROGRESS_KEY, blob(phoneBefore))
+  check('reset: the reset time survives a restart', Object.keys(lessonsIn(afterRestart.get(PROGRESS_KEY))).join() === 'l-later')
+
+  // The renderer side of a reset: the Mac window empties itself, a stale phone
+  // empties when it syncs, and a file import after a reset is still a restore.
+  const stored = parsePersisted(disk.get(PROGRESS_KEY)) as ProgressState
+  const macState = reducer(reducer(phoneBefore, resetAll(resetAt)), syncFrom(stored))
+  check('reset: the Mac window is empty after Reset, apart from what came after it', Object.keys(macState.lessons).join() === 'l-later' && macState.resetAt === resetAt)
+  const phoneState = reducer({ ...phoneBefore, lessons: { ...phoneBefore.lessons, 'l-mine': { status: 'read', updatedAt: ago(90) } } }, syncFrom(stored))
+  check(
+    'reset: a phone that syncs after the reset drops its old progress and keeps newer progress',
+    Object.keys(phoneState.lessons).join() === 'l-later' && Object.keys(phoneState.problems).length === 0 && Object.keys(phoneState.recall).length === 0,
+  )
+  const rated = reducer(macState, rateRecall({ id: 'c-new', good: true }))
+  check('reset: a card reviewed after the reset is kept', 'c-new' in reducer(rated, syncFrom(stored)).recall)
+  const restored = reducer(macState, importAll(good))
+  check('reset: importing an older Export file after a reset restores it', restored.lessons['l-1']?.status === 'read' && restored.problems['p-1']?.status === 'solved' && 'c-1' in restored.recall)
+  check('reset: the restored records survive the next merged write', Object.keys(parsePersisted(mergePersisted(disk.get(PROGRESS_KEY), blob(restored)))?.lessons ?? {}).sort().join() === 'l-1,l-later')
+} finally {
+  rmSync(dir, { recursive: true, force: true })
+}
+
+// ---- 3. seed migration from every committed older revision ----
 const root = process.cwd()
 const seed = JSON.parse(readFileSync(path.join(root, 'seed', 'content.json'), 'utf8')) as Content
 const git = (...args: string[]) => execFileSync('git', args, { cwd: root, encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })

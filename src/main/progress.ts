@@ -1,5 +1,5 @@
 import { readFile, rename } from 'node:fs/promises'
-import { PROGRESS_KEY, mergePersisted } from '../shared/progressMerge'
+import { PROGRESS_KEY, mergePersisted, resetPersisted } from '../shared/progressMerge'
 import { TODOS_KEY, mergeTodosRaw } from '../shared/todos'
 import { bus } from './events'
 import { isMissing, writeAtomic } from './fsutil'
@@ -35,22 +35,26 @@ export class ProgressStore {
     return Object.prototype.hasOwnProperty.call(this.data, key) ? this.data[key] : null
   }
 
-  /** Replace the value. The Mac window uses this, so Reset still empties progress;
-   *  the to-do list always merges because deleted items are tombstones. */
+  /** Merge the value into what is stored, so no device (the Mac window holding
+   *  an older state, or a phone that was offline) can ever erase newer progress
+   *  made elsewhere. Progress and the to-do list merge record by record, newer
+   *  wins; any other key is the Mac window's own and is replaced. */
   set(key: string, value: string): Promise<void> {
-    this.data[key] = key === TODOS_KEY ? mergeTodosRaw(this.get(key), value) : value
+    if (key === PROGRESS_KEY) this.data[key] = mergePersisted(this.get(key), value)
+    else if (key === TODOS_KEY) this.data[key] = mergeTodosRaw(this.get(key), value)
+    else this.data[key] = value
     bus.emit('progress', key)
     return this.flush()
   }
 
-  /** Merge the value into what is stored, so a phone that was offline or stale
-   *  can never erase newer progress made elsewhere. */
-  setMerged(key: string, value: string): Promise<void> {
-    if (key === PROGRESS_KEY) this.data[key] = mergePersisted(this.get(key), value)
-    else if (key === TODOS_KEY) this.data[key] = mergeTodosRaw(this.get(key), value)
-    else throw new Error(`key ${key} cannot be written from here`)
-    bus.emit('progress', key)
-    return this.flush()
+  /** Empty the progress on every device. The stored blob keeps the time of the
+   *  reset, so a stale copy written back later adds only what is newer. */
+  async reset(): Promise<string> {
+    const at = new Date().toISOString()
+    this.data[PROGRESS_KEY] = resetPersisted(at)
+    bus.emit('progress', PROGRESS_KEY)
+    await this.flush()
+    return at
   }
 
   remove(key: string): Promise<void> {

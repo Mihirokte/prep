@@ -20,6 +20,7 @@ const api: PrepApi = {
     get: (key) => ipcRenderer.invoke('progress:get', key),
     set: (key, value) => ipcRenderer.invoke('progress:set', key, value),
     remove: (key) => ipcRenderer.invoke('progress:remove', key),
+    reset: () => ipcRenderer.invoke('progress:reset'),
     onChanged: (cb) => {
       const handler = (_e: IpcRendererEvent, key: string) => cb(key)
       ipcRenderer.on('progress:changed', handler)

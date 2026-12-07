@@ -59,6 +59,8 @@ export interface PrepApi {
     get(key: string): Promise<string | null>
     set(key: string, value: string): Promise<void>
     remove(key: string): Promise<void>
+    /** Mac only: empty the progress on every device; resolves with the reset time. */
+    reset?(): Promise<string>
     /** Fires with the key after any device wrote it (and with '*' after a phone reconnects). */
     onChanged(cb: (key: string) => void): () => void
   }

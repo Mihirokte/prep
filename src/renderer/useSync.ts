@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { PROGRESS_KEY, mergeProgress, parsePersisted } from '../shared/progressMerge'
 import { TODOS_KEY, type Todo, mergeTodos, newTodoId, parseTodos } from '../shared/todos'
 import { store, useAppDispatch } from './store'
-import { importAll, type ProgressState } from './store/progressSlice'
+import { syncFrom, type ProgressState } from './store/progressSlice'
 
 /** Keeps this window in step with progress written from another device. Other
- *  devices' newer records are merged into the live state, never the reverse. */
+ *  devices' newer records are merged into the live state, never the reverse,
+ *  and a reset made on the Mac empties this device as well. */
 export function useProgressSync(): void {
   const dispatch = useAppDispatch()
   useEffect(
@@ -15,10 +16,11 @@ export function useProgressSync(): void {
         void window.prep.progress.get(PROGRESS_KEY).then((raw) => {
           const incoming = parsePersisted(raw)
           if (!incoming) return
-          const { lessons, problems, recall } = store.getState().progress
-          const current = { lessons, problems, recall: recall ?? {} }
-          // Only dispatch when something is actually newer, or a write would echo forever.
-          if (JSON.stringify(mergeProgress(current, incoming)) !== JSON.stringify(current)) dispatch(importAll(incoming as ProgressState))
+          const { lessons, problems, recall, resetAt } = store.getState().progress
+          const current = { lessons, problems, recall: recall ?? {}, ...(resetAt ? { resetAt } : {}) }
+          // Only dispatch when something is actually newer (a record, or a reset
+          // that empties this device too), or a write would echo forever.
+          if (JSON.stringify(mergeProgress(current, incoming)) !== JSON.stringify(current)) dispatch(syncFrom(incoming as ProgressState))
         })
       }),
     [dispatch],

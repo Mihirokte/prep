@@ -30,12 +30,16 @@ export interface RecallCard {
   /** ISO time the card is next due. */
   due: string
   seen: number
+  /** ISO time of the last review, so a reset can tell old cards from new ones. */
+  updatedAt?: string
 }
 
 export interface ProgressState {
   lessons: Record<string, LessonProgress>
   problems: Record<string, ProblemProgress>
   recall: Record<string, RecallCard>
+  /** ISO time progress was last reset; records not newer than it are dropped on merge. */
+  resetAt?: string
 }
 
 /** Days until a card returns, by box. Box 0 is "again": due immediately. */
@@ -44,6 +48,18 @@ export const RECALL_DAYS = [0, 1, 3, 7, 16, 35]
 const initialState: ProgressState = { lessons: {}, problems: {}, recall: {} }
 
 const now = () => new Date().toISOString()
+
+/** An imported file is a deliberate restore, so records from before the last
+ *  reset count as written just after it: they survive the reset, and anything
+ *  written since the reset still wins over them. */
+function afterReset(file: ProgressState, resetAt: string | undefined): ProgressState {
+  if (!resetAt) return file
+  const floor = Date.parse(resetAt)
+  const just = new Date(floor + 1).toISOString()
+  const lift = <V extends { updatedAt?: string }>(rs: Record<string, V>) =>
+    Object.fromEntries(Object.entries(rs).map(([id, r]) => [id, (Date.parse(r.updatedAt ?? '') || 0) > floor ? r : { ...r, updatedAt: just }]))
+  return { lessons: lift(file.lessons), problems: lift(file.problems), recall: lift(file.recall ?? {}) }
+}
 
 export const progressSlice = createSlice({
   name: 'progress',
@@ -71,7 +87,7 @@ export const progressSlice = createSlice({
       const cur = state.recall[action.payload.id] ?? { box: 0, due: '', seen: 0 }
       const box = action.payload.good ? Math.min(cur.box + 1, RECALL_DAYS.length - 1) : 0
       const due = new Date(Date.now() + RECALL_DAYS[box] * 86400000).toISOString()
-      state.recall[action.payload.id] = { box, due, seen: cur.seen + 1 }
+      state.recall[action.payload.id] = { box, due, seen: cur.seen + 1, updatedAt: now() }
     },
     setProblemNotes(state, action: PayloadAction<{ id: string; notes: string }>) {
       const cur = state.problems[action.payload.id] ?? { status: 'none', updatedAt: '' }
@@ -81,12 +97,19 @@ export const progressSlice = createSlice({
       const cur = state.problems[action.payload.id] ?? { status: 'none', updatedAt: '' }
       state.problems[action.payload.id] = { ...cur, code: action.payload.code, updatedAt: now() }
     },
-    /** Import merges into current progress; see mergeProgress. */
+    /** Import a progress file: merges into current progress (see mergeProgress),
+     *  and restores records from before the last reset. */
     importAll(state, action: PayloadAction<ProgressState>) {
+      return mergeProgress(state, afterReset(action.payload, state.resetAt))
+    },
+    /** Take in what another device wrote: newer records win, and a newer reset
+     *  empties this window too. */
+    syncFrom(state, action: PayloadAction<ProgressState>) {
       return mergeProgress(state, action.payload)
     },
-    resetAll() {
-      return initialState
+    /** Empty progress as of the given reset time (from progress:reset). */
+    resetAll(_state, action: PayloadAction<string | undefined>) {
+      return { ...initialState, resetAt: action.payload ?? now() }
     },
   },
 })
@@ -100,6 +123,7 @@ export const {
   setProblemNotes,
   setProblemCode,
   importAll,
+  syncFrom,
   resetAll,
 } = progressSlice.actions
 
