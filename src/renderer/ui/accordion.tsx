@@ -17,13 +17,13 @@ function AccordionTrigger({ className, children, ...props }: React.ComponentProp
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          'group flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3.5 text-left text-[14px] leading-5 text-ink transition-colors duration-[var(--dur-1)] hover:bg-wash disabled:pointer-events-none',
+          'group flex min-w-0 flex-1 items-center justify-between gap-4 px-4 py-3.5 text-left text-[14px] leading-5 text-ink hover:bg-wash disabled:pointer-events-none',
           className,
         )}
         {...props}
       >
         <span className="flex min-w-0 flex-1 items-center gap-3">{children}</span>
-        <IconForward className="size-4 shrink-0 text-ink-2 transition-transform duration-[var(--dur-2)] ease-[var(--ease)] group-hover:text-ink group-data-[state=open]:rotate-90" />
+        <IconForward className="size-4 shrink-0 text-ink-2 group-hover:text-ink group-data-[state=open]:rotate-90" />
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
   )
@@ -33,7 +33,7 @@ function AccordionContent({ className, children, ...props }: React.ComponentProp
   return (
     <AccordionPrimitive.Content
       data-slot="accordion-content"
-      className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down"
+      className="overflow-hidden"
       {...props}
     >
       <div className={cn('px-4 pt-1 pb-6', className)}>{children}</div>

@@ -151,7 +151,7 @@ export default function App() {
         <>
           {drawerOpen && <div className="fixed inset-0 z-30 bg-[var(--scrim)]" onClick={() => setDrawerOpen(false)} aria-hidden="true" />}
           <div
-            className={cn('fixed inset-y-0 left-0 z-40 transition-transform duration-200 ease-[var(--ease)]', drawerOpen ? 'translate-x-0' : '-translate-x-full')}
+            className={cn('fixed inset-y-0 left-0 z-40', drawerOpen ? 'translate-x-0' : '-translate-x-full')}
             {...(drawerOpen ? {} : { inert: true })}
           >
             <Sidebar hash={hash} open jobsNav={JOBS_NAV} />

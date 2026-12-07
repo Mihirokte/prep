@@ -15,31 +15,6 @@ export function useWidth<T extends HTMLElement>(): [React.RefObject<T | null>, n
   return [ref, w]
 }
 
-/** True once the element has been on screen (and stays true), or live while on screen. */
-export function useInView<T extends HTMLElement>(once = true): [React.RefObject<T | null>, boolean] {
-  const ref = useRef<T | null>(null)
-  const [seen, setSeen] = useState(false)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const io = new IntersectionObserver(
-      ([e]) => {
-        if (e.isIntersecting) {
-          setSeen(true)
-          if (once) io.disconnect()
-        } else if (!once) setSeen(false)
-      },
-      { threshold: 0.25 },
-    )
-    io.observe(el)
-    return () => io.disconnect()
-  }, [once])
-  return [ref, seen]
-}
-
-export const prefersReducedMotion = (): boolean =>
-  typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-
 /** Re-render once fonts are ready, so measured text widths are real. */
 export function useFontsReady(): boolean {
   const [ready, setReady] = useState(false)
@@ -59,7 +34,6 @@ let ctx: CanvasRenderingContext2D | null = null
 const cache = new Map<string, number>()
 const SYSTEM = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
 export const BODY_FONT = `16px ${SYSTEM}`
-export const LABEL_FONT = `12px ${SYSTEM}`
 
 export function textWidth(text: string, font = BODY_FONT, tracking = 0): number {
   const key = `${font}|${tracking}|${text}`

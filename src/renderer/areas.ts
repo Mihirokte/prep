@@ -1,14 +1,15 @@
 import type { Course } from '../shared/types'
 
-// The home index, in learning order (from scratch): DSA → LLD → System Design
-// → Architecture → Production & Ops → Security. DSA is drill-only (links to
-// its problem list); each study area links to its course page.
+// The courses, in learning order (from scratch): DSA, LLD, System Design,
+// Architecture, Production & Ops, Security, AI. DSA is a curriculum of
+// patterns (#/dsa, one module per pattern); each study course links to its
+// curriculum map. Company research follows as reference.
 export interface HomeArea {
   key: string
   label: string
   blurb: string
   href: string
-  kind: 'problems' | 'study' | 'companies' | 'patterns'
+  kind: 'problems' | 'study' | 'companies'
 }
 
 // Explicit learning sequence by course key. DSA first, then the study areas
@@ -19,7 +20,7 @@ const ORDER = ['dsa', 'lld', 'sd', 'arch', 'ops', 'sec', 'ai']
 const DSA_AREA: HomeArea = {
   key: 'dsa',
   label: 'DSA',
-  blurb: 'Data structures & algorithms — straight to the problems. Patterns, drills, links to LeetCode.',
+  blurb: 'Data structures and algorithms, one module per pattern: learn the pattern from its trace table, then solve its numbered problems.',
   href: '#/dsa',
   kind: 'problems',
 }
@@ -31,14 +32,6 @@ export function buildHomeAreas(courses: Course[]): HomeArea[] {
     return c ? { key: c.key, label: c.label, blurb: c.blurb, href: `#/study/${c.key}`, kind: 'study' } : null
   }
   const ordered = ORDER.map(toCard).filter((a): a is HomeArea => a !== null)
-  // Patterns sits directly after DSA: it is the lens on the same problem set.
-  ordered.splice(1, 0, {
-    key: 'patterns',
-    label: 'Patterns',
-    blurb: 'The recurring shapes behind the problems — recognition cues, templates, and every problem each one solves.',
-    href: '#/patterns',
-    kind: 'patterns',
-  })
   // Safety net: surface any course the ORDER list does not know, so a new
   // area can never silently vanish from the home index.
   const seen = new Set(ORDER)

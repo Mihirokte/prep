@@ -23,9 +23,8 @@ export const areaOf = (hash: string): Area => (/^#\/jobs(\/|$)/.test(hash) ? 'jo
 /** Which Prep sidebar entry the current hash belongs to. */
 function prepKey(hash: string, areaKeyOf: (id: string) => string | null | undefined): string {
   if (/^#\/?$/.test(hash)) return 'home'
-  if (/^#\/dsa\/?$/.test(hash)) return 'dsa'
+  if (/^#\/dsa\/?$/.test(hash) || /^#\/patterns?(\/|$)/.test(hash)) return 'dsa'
   if (/^#\/review\/?$/.test(hash)) return 'review'
-  if (/^#\/patterns?(\/|$)/.test(hash)) return 'patterns'
   if (/^#\/compan(y|ies)(\/|$)/.test(hash)) return 'companies'
   const study = /^#\/study\/([^/]+)/.exec(hash)
   if (study) return study[1]
@@ -80,7 +79,6 @@ export function Sidebar({ hash, open, jobsNav, navRef }: { hash: string; open: b
       inert={!open}
       className={cn(
         'relative h-full shrink-0 overflow-hidden border-r border-hair bg-chrome',
-        'transition-[width] duration-[var(--dur-3)] ease-[var(--ease)]',
         open ? 'w-[var(--sidebar-w)]' : 'w-0 border-r-0',
       )}
     >
@@ -121,7 +119,6 @@ export function Sidebar({ hash, open, jobsNav, navRef }: { hash: string; open: b
                 ))}
               </Group>
               <Group label="Reference">
-                <Item href="#/patterns" label="Patterns" current={active === 'patterns'} />
                 <Item href="#/companies" label="Companies" current={active === 'companies'} />
               </Group>
             </>
@@ -175,7 +172,6 @@ export function Toolbar({
       data-chrome
       className={cn(
         'glass app-drag absolute inset-x-0 top-0 z-20 flex h-[var(--chrome-h)] items-center gap-1 border-b border-hair pr-3',
-        'transition-[padding] duration-[var(--dur-3)] ease-[var(--ease)]',
         narrow ? 'pl-2' : sidebarOpen || isWebClient ? 'pl-3' : 'pl-[84px]', // room for the window buttons
       )}
     >
@@ -250,7 +246,7 @@ export function NotFound() {
 /** The parent of a detail page, on the line above the title. */
 export function BackLink({ href, children }: { href: string; children: ReactNode }) {
   return (
-    <a href={href} className="label -ml-1 mb-3 flex h-6 w-fit items-center gap-0.5 no-underline hover:text-ink">
+    <a href={href} className="label -ml-1 mb-3 flex h-6 w-fit max-w-full items-center gap-0.5 no-underline hover:text-ink">
       <IconBack className="size-4 shrink-0" />
       <span className="min-w-0 truncate">{children}</span>
     </a>

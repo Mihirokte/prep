@@ -374,7 +374,7 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
                     )}
                     {it.state === 'applying' && (
                       <span className="label flex items-center gap-3">
-                        <span className="live-dot" />
+                        <span className="live-dot" aria-hidden="true" />
                         Applying
                       </span>
                     )}
@@ -389,7 +389,7 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
           {busy && (
             <div className="px-1">
               <div className="label flex items-center gap-3">
-                <span className="live-dot" />
+                <span className="live-dot" aria-hidden="true" />
                 <span>
                   Working <span className="num">{elapsed}s</span>
                 </span>
@@ -413,7 +413,7 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
         <label htmlFor="assistant-input" className="sr-only">
           Command
         </label>
-        <div className="flex items-end gap-2 rounded-[var(--r-lg)] border border-hair-strong bg-surface p-2 pl-3 transition-colors duration-[var(--dur-1)] focus-within:border-brand">
+        <div className="flex items-end gap-2 rounded-[var(--r-lg)] border border-hair-strong bg-surface p-2 pl-3 focus-within:border-brand">
           <textarea
             ref={inputRef}
             id="assistant-input"

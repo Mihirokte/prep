@@ -4,11 +4,16 @@ import { describeImport } from '../progressFile'
 import { importAll } from '../store/progressSlice'
 import { useAppDispatch, useAppSelector } from '../store'
 import { useModel } from '../model/context'
-import { Bar } from '../components/ui'
 import { Button } from '../ui/button'
 import { pixelText } from '../components/pixelText'
 import { dueCards } from './Review'
-import { PageHeader, Section } from '../ui/layout'
+import { Section } from '../ui/layout'
+import { KindTag, Meter, Num, curriculumOf, useDsaCurriculum, useReadSet, useSolvedSet } from '../components/curriculum'
+import { nextUnread, progressOf, type Curriculum, type CurriculumLesson } from '../../shared/curriculum'
+import { IconForward } from '../ui/icons'
+
+// Home: where you are, what is next, and every course as a curriculum card
+// with its progress. The order is the learning order in areas.ts.
 
 const DAY = 86400000
 
@@ -28,13 +33,25 @@ function useActivity() {
     today.setHours(0, 0, 0, 0)
     const weeks = 14
     const start = new Date(today.getTime() - ((weeks - 1) * 7 + today.getDay()) * DAY)
-    const days = Array.from({ length: weeks * 7 }, (_, i) => {
+    return Array.from({ length: weeks * 7 }, (_, i) => {
       const d = new Date(start.getTime() + i * DAY)
       const key = d.toISOString().slice(0, 10)
       return { key, n: d > today ? -1 : (counts.get(key) ?? 0) }
     })
-    return { days }
   }, [progress])
+}
+
+interface CourseCard {
+  key: string
+  number: string
+  label: string
+  blurb: string
+  href: string
+  shape: string
+  done: number
+  total: number
+  unit: string
+  next: { number: string; title: string; href: string } | null
 }
 
 export default function Home() {
@@ -44,178 +61,179 @@ export default function Home() {
   const fileRef = useRef<HTMLInputElement>(null)
   const [importMsg, setImportMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const activity = useActivity()
-  const eligibleLessons = useMemo(
-    () => new Set(Object.entries(progress.lessons).filter(([, p]) => p.status === 'read').map(([id]) => id)),
-    [progress.lessons],
-  )
-  const queue = useMemo(
-    () => dueCards(m, progress.recall ?? {}, eligibleLessons),
-    [m, progress.recall, eligibleLessons],
-  )
+  const read = useReadSet()
+  const solved = useSolvedSet()
+  const dsa = useDsaCurriculum()
+  const queue = useMemo(() => dueCards(m, progress.recall ?? {}, read), [m, progress.recall, read])
   const due = queue.filter((c) => progress.recall?.[c.id]).length
   const fresh = queue.length - due
 
-  // Only the sequenced study areas carry a step number; Patterns and Company
-  // Research are reference lenses over the same material, not steps in the path.
-  const sequenceNumber = useMemo(
-    () => new Map(m.homeAreas.filter((a) => a.kind === 'problems' || a.kind === 'study').map((a, i) => [a.key, i + 1])),
-    [m.homeAreas],
+  // The study courses in learning order, each with its curriculum.
+  const study = useMemo(
+    () =>
+      m.homeAreas
+        .filter((a) => a.kind === 'study')
+        .map((a) => m.findCourse(a.key))
+        .filter((c): c is NonNullable<typeof c> => Boolean(c))
+        .map((c) => ({ course: c, cur: curriculumOf(c) })),
+    [m],
   )
 
-  const stat = (key: string, kind: string) => {
-    if (kind === 'patterns') return { count: `${m.patterns.length}`, pct: -1 }
-    if (kind === 'companies') return { count: `${m.companies.length}`, pct: -1 }
-    if (kind === 'problems') {
-      const drills = m.areas.find((a) => a.key === key)?.drills ?? []
-      const solved = drills.filter((d) => progress.problems[d.id]?.status === 'solved').length
-      return { count: `${solved}/${drills.length}`, pct: drills.length ? Math.round((solved / drills.length) * 100) : 0 }
-    }
-    const course = m.findCourse(key)
-    const total = course?.chapters.reduce((n, ch) => n + ch.lessons.length, 0) ?? 0
-    const read = course?.chapters.reduce((n, ch) => n + ch.lessons.filter((l) => progress.lessons[l.id]?.status === 'read').length, 0) ?? 0
-    return { count: `${read}/${total}`, pct: total ? Math.round((read / total) * 100) : 0 }
-  }
-
-  // Where to pick up: first unread lesson in the same explicit sequence shown
-  // on this page, not the incidental storage order of the course records.
-  const nextLesson = useMemo(() => {
-    for (const area of m.homeAreas) {
-      if (area.kind !== 'study') continue
-      const c = m.findCourse(area.key)
-      if (!c) continue
-      for (const ch of c.chapters)
-        for (const l of ch.lessons) if (progress.lessons[l.id]?.status !== 'read') return { course: c, lesson: l }
+  // Where to pick up: the first unread lesson along that same order.
+  const resume = useMemo(() => {
+    for (const { course, cur } of study) {
+      const l = nextUnread(cur, (id) => read.has(id))
+      if (l) return { course, cur, lesson: l }
     }
     return null
-  }, [m, progress.lessons])
+  }, [study, read])
+
+  const dsaDrills = useMemo(() => m.areas.find((a) => a.key === 'dsa')?.drills ?? [], [m.areas])
   const nextProblem = useMemo(() => {
-    const dsa = m.areas.find((a) => a.key === 'dsa')
-    return dsa?.drills.find((d) => (progress.problems[d.id]?.status ?? 'none') !== 'solved') ?? null
-  }, [m.areas, progress.problems])
+    for (const mod of dsa.modules) for (const p of mod.problems) if (!solved.has(p.id)) return { ...p, module: mod }
+    return null
+  }, [dsa, solved])
 
-  const study = m.homeAreas.filter((a) => a.kind === 'problems' || a.kind === 'study')
-  const reference = m.homeAreas.filter((a) => a.kind !== 'problems' && a.kind !== 'study')
-  const unit = (kind: string) => (kind === 'problems' ? 'solved' : 'read')
-
-  const totals = useMemo(() => {
-    const lessons = m.courses.flatMap((c) => c.chapters.flatMap((ch) => ch.lessons))
-    const drills = m.areas.find((a) => a.key === 'dsa')?.drills ?? []
-    return {
-      read: lessons.filter((l) => progress.lessons[l.id]?.status === 'read').length,
-      lessons: lessons.length,
-      solved: drills.filter((d) => progress.problems[d.id]?.status === 'solved').length,
-      drills: drills.length,
+  const cards: CourseCard[] = useMemo(() => {
+    const out: CourseCard[] = []
+    let n = 0
+    for (const a of m.homeAreas) {
+      if (a.kind === 'problems') {
+        out.push({
+          key: a.key,
+          number: String(++n).padStart(2, '0'),
+          label: a.label,
+          blurb: a.blurb,
+          href: a.href,
+          shape: `${dsa.modules.length} patterns, ${dsa.total} problems`,
+          done: dsaDrills.filter((d) => solved.has(d.id)).length,
+          total: dsaDrills.length,
+          unit: 'solved',
+          next: nextProblem ? { number: nextProblem.number, title: nextProblem.title, href: `#/drill/${nextProblem.id}` } : null,
+        })
+      } else if (a.kind === 'study') {
+        const s = study.find((x) => x.course.key === a.key)
+        if (!s) continue
+        const prog = progressOf(s.cur, (id) => read.has(id))
+        const nx = nextUnread(s.cur, (id) => read.has(id))
+        out.push({
+          key: a.key,
+          number: String(++n).padStart(2, '0'),
+          label: a.label,
+          blurb: a.blurb,
+          href: a.href,
+          shape: `${s.cur.modules.length} modules, ${s.cur.lessons.length} lessons`,
+          done: prog.read,
+          total: prog.total,
+          unit: 'read',
+          next: nx ? { number: nx.number, title: nx.title, href: `#/study/${a.key}/${nx.id}` } : null,
+        })
+      }
     }
-  }, [m, progress.lessons, progress.problems])
+    return out
+  }, [m.homeAreas, study, dsa, dsaDrills, solved, read, nextProblem])
 
-  // Hierarchy: the title, then what to do next (the focal point: the next
-  // lesson gets the primary action), then the progress ledger and the
-  // reference lenses, then activity.
+  const totals = {
+    read: study.reduce((s, x) => s + x.cur.lessons.filter((l) => read.has(l.id)).length, 0),
+    lessons: study.reduce((s, x) => s + x.cur.lessons.length, 0),
+  }
+
   return (
-    <div className="mx-auto max-w-3xl">
-      <PageHeader
-        title="Overview"
-        description={`${totals.read} of ${totals.lessons} lessons read, ${totals.solved} of ${totals.drills} problems solved.`}
-      />
+    <div className="mx-auto max-w-[880px]">
+      <header className="pt-8 pb-6">
+        <h1>Prep</h1>
+        <p className="label num mt-2">
+          {totals.read} of {totals.lessons} lessons read, {dsaDrills.filter((d) => solved.has(d.id)).length} of {dsaDrills.length} problems solved.
+        </p>
+      </header>
 
-      <section aria-label="Continue" className="grid gap-3 @min-[640px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        {nextLesson ? (
-          <a
-            className="group dot-grid flex min-h-[184px] flex-col justify-between rounded-[var(--r-lg)] border border-hair bg-surface p-5 no-underline transition-colors duration-[var(--dur-1)] hover:border-hair-strong"
-            href={`#/study/${nextLesson.course.key}/${nextLesson.lesson.id}`}
-          >
-            <span className="label">Next lesson · {nextLesson.course.label}</span>
-            <span className="mt-6 block text-[20px] leading-7 font-semibold tracking-[-0.015em] text-ink">{pixelText(nextLesson.lesson.title)}</span>
-            <span className="mt-4 flex items-center justify-between gap-4">
-              <span className="label num">{nextLesson.lesson.minutes} min</span>
-              <span className="inline-flex h-8 items-center rounded-[var(--r-sm)] bg-primary px-3 text-[14px] leading-5 font-medium text-primary-foreground transition-colors duration-[var(--dur-1)] group-hover:bg-[var(--accent-fill-hover)]">
-                Continue
-              </span>
-            </span>
-          </a>
-        ) : (
-          <div className="dot-grid flex min-h-[184px] flex-col justify-end rounded-[var(--r-lg)] border border-hair bg-surface p-5">
-            <span className="text-[20px] leading-7 font-semibold">Every lesson is read</span>
-            <span className="label mt-1">Review keeps them fresh.</span>
+      <section aria-label="Where you are" className="grid grid-cols-[minmax(0,1fr)] gap-3 @min-[720px]:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+        {resume ? <Resume course={resume.course.label} courseKey={resume.course.key} cur={resume.cur} lesson={resume.lesson} /> : (
+          <div className="rounded-[var(--r-lg)] border border-hair bg-surface p-5">
+            <p className="text-[20px] leading-7 font-semibold">Every lesson is read</p>
+            <p className="label mt-1">Review keeps them fresh.</p>
           </div>
         )}
         <div className="list flex flex-col">
-          {nextProblem && (
-            <a className="row flex-1 !items-start flex-col !gap-1 py-4" href={`#/drill/${nextProblem.id}`}>
-              <span className="label">Next problem · DSA</span>
-              <span className="min-w-0 max-w-full truncate font-medium text-ink">{pixelText(nextProblem.title)}</span>
-            </a>
-          )}
           <a className="row flex-1 !items-start flex-col !gap-1 py-4" href="#/review">
             <span className="label flex items-center gap-2">
-              {due > 0 && <span className="live-dot" />}
+              {due > 0 && <span className="live-dot" aria-hidden="true" />}
               Review
             </span>
             <span className="num font-medium text-ink">
               {due} due, {fresh} new
             </span>
           </a>
+          {nextProblem && (
+            <a className="row flex-1 !items-start flex-col !gap-1 py-4" href={`#/drill/${nextProblem.id}`}>
+              <span className="label">
+                Next problem, {nextProblem.module.name}
+              </span>
+              <span className="flex min-w-0 max-w-full items-baseline gap-3">
+                <Num>{nextProblem.number}</Num>
+                <span className="min-w-0 truncate font-medium text-ink">{pixelText(nextProblem.title)}</span>
+              </span>
+            </a>
+          )}
         </div>
       </section>
 
-      <Section title="Progress" aria-label="Progress" className="mt-12">
-        <nav className="list" aria-label="Areas">
-          {study.map((a) => {
-            const st = stat(a.key, a.kind)
-            const seq = sequenceNumber.get(a.key)
-            return (
-              <a key={a.key} href={a.href} className="row grid grid-cols-[24px_minmax(0,1fr)_minmax(0,180px)_120px] gap-x-4 no-underline max-[560px]:grid-cols-[24px_minmax(0,1fr)_88px]">
-                <span className="label num" aria-hidden="true">
-                  {seq ? String(seq).padStart(2, '0') : ''}
+      <Section title="Your courses" meta={`${cards.length}`} className="mt-12" aria-label="Your courses">
+        <ol className="grid grid-cols-[minmax(0,1fr)] gap-3 @min-[720px]:grid-cols-2">
+          {cards.map((c) => (
+            <li key={c.key} className="flex">
+              <a href={c.href} className="flex w-full flex-col rounded-[var(--r-lg)] border border-hair bg-surface p-5 no-underline hover:border-hair-strong" data-course-card={c.key}>
+                <span className="flex items-baseline gap-3">
+                  <Num>{c.number}</Num>
+                  <span className="text-[16px] leading-6 font-semibold text-ink">{c.label}</span>
                 </span>
-                <span className="min-w-0 truncate font-medium">{a.label}</span>
-                <Bar value={st.pct} label={`${a.label} progress`} className="max-[560px]:hidden" />
-                <span className="label num whitespace-nowrap text-right">
-                  {st.count} {unit(a.kind)}
+                <span className="label mt-1 line-clamp-2">{pixelText(c.blurb)}</span>
+                <span className="label num mt-3">{c.shape}</span>
+                <span className="mt-auto pt-4">
+                  <span className="mb-2 flex items-baseline justify-between gap-3">
+                    <span className="label num">
+                      {c.done}/{c.total} {c.unit}
+                    </span>
+                    <span className="label num">{c.total ? Math.round((c.done / c.total) * 100) : 0}%</span>
+                  </span>
+                  <Meter value={c.done} total={c.total} label={`${c.label} progress`} />
                 </span>
+                {c.next && (
+                  <span className="mt-4 flex min-w-0 items-baseline gap-2 border-t border-hair pt-3">
+                    <span className="label shrink-0">Next</span>
+                    <Num>{c.next.number}</Num>
+                    <span className="min-w-0 truncate text-ink">{pixelText(c.next.title)}</span>
+                  </span>
+                )}
               </a>
-            )
-          })}
+            </li>
+          ))}
+        </ol>
+      </Section>
+
+      <Section title="Reference" aria-label="Reference">
+        <nav className="list" aria-label="Reference">
+          <a href="#/companies" className="row grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 no-underline">
+            <span className="min-w-0">
+              <span className="block truncate font-medium">Company research</span>
+              <span className="label block truncate">Round structure, reported questions, and what their LLD and machine-coding rounds expect.</span>
+            </span>
+            <span className="label num text-right">
+              {m.companies.length} {m.companies.length === 1 ? 'company' : 'companies'}
+            </span>
+          </a>
         </nav>
       </Section>
 
-      {reference.length > 0 && (
-        <Section title="Reference" aria-label="Reference">
-          <nav className="list" aria-label="Reference">
-            {reference.map((a) => {
-              const st = stat(a.key, a.kind)
-              return (
-                <a key={a.key} href={a.href} className="row grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 no-underline">
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium">{a.label}</span>
-                    <span className="label block truncate">{a.blurb}</span>
-                  </span>
-                  <span className="label num text-right">
-                    {st.count} {a.kind === 'patterns' ? 'patterns' : Number(st.count) === 1 ? 'company' : 'companies'}
-                  </span>
-                </a>
-              )
-            })}
-          </nav>
-        </Section>
-      )}
-
       <Section title="Activity" meta="last 14 weeks" aria-label="Activity">
         <div className="overflow-x-auto rounded-[var(--r-lg)] border border-hair bg-surface p-4">
-          <div
-            className="grid w-fit grid-flow-col gap-[3px]"
-            style={{ gridTemplateRows: 'repeat(7, 12px)', gridAutoColumns: '12px' }}
-            role="img"
-            aria-label="Activity grid"
-          >
-            {activity.days.map((d) => (
+          <div className="grid w-fit grid-flow-col gap-[3px]" style={{ gridTemplateRows: 'repeat(7, 12px)', gridAutoColumns: '12px' }} role="img" aria-label="Activity grid">
+            {activity.map((d) => (
               <span
                 key={d.key}
                 title={d.n >= 0 ? `${d.key}: ${d.n}` : undefined}
                 className={d.n < 0 ? 'invisible' : 'rounded-[3px]'}
-                style={{
-                  background: d.n > 2 ? 'var(--text)' : d.n > 0 ? 'color-mix(in srgb, var(--text) 45%, var(--bg-raised))' : 'var(--bg-hover)',
-                }}
+                style={{ background: d.n > 2 ? 'var(--text)' : d.n > 0 ? 'color-mix(in srgb, var(--text) 45%, var(--bg-raised))' : 'var(--bg-hover)' }}
               />
             ))}
           </div>
@@ -253,5 +271,33 @@ export default function Home() {
         </p>
       </div>
     </div>
+  )
+}
+
+/** The one thing to do next: the lesson, where it sits, and Continue. */
+function Resume({ course, courseKey, cur, lesson }: { course: string; courseKey: string; cur: Curriculum; lesson: CurriculumLesson }) {
+  const mod = cur.modules[lesson.module - 1]
+  return (
+    <a href={`#/study/${courseKey}/${lesson.id}`} className="group flex min-h-[184px] flex-col rounded-[var(--r-lg)] border border-hair bg-surface p-5 no-underline hover:border-hair-strong" data-continue>
+      <span className="label">
+        Continue {course}, module {mod.number} {pixelText(mod.title)}
+      </span>
+      <span className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <Num className="!text-[20px] !leading-7">{lesson.number}</Num>
+        <span className="text-[20px] leading-7 font-semibold tracking-[-0.015em] text-ink">{pixelText(lesson.title)}</span>
+      </span>
+      <span className="mt-auto flex flex-wrap items-center justify-between gap-4 pt-5">
+        <span className="flex items-center gap-3">
+          <KindTag kind={lesson.kind} always />
+          <span className="label num">
+            {lesson.minutes} min, lesson {lesson.position} of {mod.lessons.length}
+          </span>
+        </span>
+        <span className="inline-flex h-8 items-center gap-1.5 rounded-[var(--r-sm)] bg-primary px-3 text-[14px] leading-5 font-medium text-primary-foreground group-hover:bg-[var(--accent-fill-hover)]">
+          Continue
+          <IconForward className="size-4" />
+        </span>
+      </span>
+    </a>
   )
 }

@@ -4,15 +4,14 @@ import remarkGfm from 'remark-gfm'
 import { cn } from '../lib/utils'
 import { pixelText } from './pixelText'
 import SequenceDiagram from './blocks/SequenceDiagram'
-import FlowDiagram, { parseFlow } from './blocks/FlowDiagram'
 import { BarChart, StackChart, parseChart } from './blocks/Charts'
-import StepsBlock, { parseSteps } from './blocks/Steps'
 import { RecallDeck, RecallScope, parseRecall } from './blocks/Recall'
 import CheckBlock from './blocks/Check'
 import { parseCheck } from '../../shared/blocks'
-import VizEmbed from '../viz/VizEmbed'
 
-const RICH = /language-(mermaid|flow|stack|bars|steps|recall|check|viz)\b/
+// Fences with their own renderer. Any other fence, including the retired
+// `flow` and `steps` blocks, renders as a plain code block.
+const RICH = /language-(mermaid|stack|bars|recall|check)\b/
 const CALLOUTS = new Set(['pitfall', 'interview', 'rule of thumb', 'numbers', 'key idea'])
 
 /** Turn `> **Pitfall.** text` blockquotes into callouts. */
@@ -82,20 +81,13 @@ export function InlineMarkdown({ body }: { body: string }) {
 function RichBlock({ lang, text }: { lang: string; text: string }) {
   switch (lang) {
     case 'mermaid':
-      return <SequenceDiagram chart={text} />
-    case 'flow': {
-      const spec = parseFlow(text)
-      return spec ? <FlowDiagram spec={spec} fallback={text} /> : <pre>{text}</pre>
-    }
+      // Only sequence diagrams are drawn; any other Mermaid type stays as its source.
+      return /^\s*sequenceDiagram\b/.test(text) ? <SequenceDiagram chart={text} /> : <pre>{text}</pre>
     case 'stack':
     case 'bars': {
       const chart = parseChart(text)
       if (!chart) return <pre>{text}</pre>
       return lang === 'stack' ? <StackChart chart={chart} /> : <BarChart chart={chart} />
-    }
-    case 'steps': {
-      const rows = parseSteps(text)
-      return rows ? <StepsBlock rows={rows} /> : <pre>{text}</pre>
     }
     case 'recall': {
       const pairs = parseRecall(text)
@@ -105,19 +97,17 @@ function RichBlock({ lang, text }: { lang: string; text: string }) {
       const spec = parseCheck(text)
       return spec ? <CheckBlock spec={spec} /> : <pre>{text}</pre>
     }
-    case 'viz':
-      return <VizEmbed id={text} />
     default:
       return <pre>{text}</pre>
   }
 }
 
 /** Lesson prose, styled by the `.md` rules in prep.css. Rich fenced blocks render as
- *  live diagrams. `scope` ties recall cards to their lesson.
+ *  static diagrams and charts. `scope` ties recall cards to their lesson.
  *
  *  The component map is module-level on purpose: a new map on each render gives
  *  react-markdown new component types, so React remounts every block and the
- *  state inside them (a picked check answer, a diagram mid-play) is lost on
+ *  state inside them (a picked check answer, a revealed card) is lost on
  *  any parent re-render, such as the lesson's scroll progress. */
 const PLUGINS = [remarkGfm, remarkCallouts]
 const COMPONENTS: Components = {

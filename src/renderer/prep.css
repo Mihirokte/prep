@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
 
 /* Declare sources explicitly so the build never depends on Tailwind's
    automatic detection root. */
@@ -146,9 +145,10 @@
   --font-sans: var(--p-font-sans);
   --font-mono: var(--p-font-mono);
   --ease: var(--p-ease);
-  --dur-1: 120ms; /* hover, press */
-  --dur-2: 200ms; /* open, close, state */
-  --dur-3: 320ms; /* sidebar, drawer, theme */
+  /* Durations stay as names for older class strings; nothing moves, so all are 0. */
+  --dur-1: 0ms;
+  --dur-2: 0ms;
+  --dur-3: 0ms;
 
   /* radii: soft, nested radii step down */
   --r-xs: 6px; /* kbd, small chips */
@@ -276,17 +276,6 @@
   body,
   #root {
     height: 100%;
-  }
-  html.theming,
-  html.theming *,
-  html.theming *::before,
-  html.theming *::after {
-    transition:
-      background-color var(--dur-3) ease,
-      color var(--dur-3) ease,
-      border-color var(--dur-3) ease,
-      fill var(--dur-3) ease,
-      stroke var(--dur-3) ease !important;
   }
   body {
     background-color: var(--bg);
@@ -490,7 +479,6 @@
     padding: 10px 16px;
     color: var(--text);
     text-decoration: none;
-    transition: background-color var(--dur-1) var(--ease);
   }
   a.row:hover,
   button.row:hover {
@@ -519,9 +507,6 @@
     color: var(--text-2);
     text-decoration: none;
     border-radius: var(--r-sm);
-    transition:
-      background-color var(--dur-1) var(--ease),
-      color var(--dur-1) var(--ease);
   }
   .side-item:hover {
     color: var(--text);
@@ -560,9 +545,6 @@
     color: var(--text-2);
     text-decoration: none;
     border-radius: var(--r-sm);
-    transition:
-      background-color var(--dur-1) var(--ease),
-      color var(--dur-1) var(--ease);
   }
   .tool:hover {
     color: var(--text);
@@ -622,9 +604,6 @@
     border: 1px solid var(--line-strong);
     border-radius: 9999px;
     background: var(--bg-raised);
-    transition:
-      background-color var(--dur-1) var(--ease),
-      border-color var(--dur-1) var(--ease);
     white-space: nowrap;
   }
   a.chip:hover,
@@ -664,9 +643,6 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    transition:
-      background-color var(--dur-1) var(--ease),
-      color var(--dur-1) var(--ease);
   }
   .seg > button:hover,
   .seg > a:hover {
@@ -680,53 +656,6 @@
     border-color: var(--line);
   }
 
-  /* Dialogs rise and settle; they close faster than they open. */
-  @keyframes modal-in {
-    from {
-      transform: translateY(8px) scale(0.98);
-      opacity: 0;
-    }
-    to {
-      transform: none;
-      opacity: 1;
-    }
-  }
-  @keyframes modal-out {
-    from {
-      opacity: 1;
-    }
-    to {
-      opacity: 0;
-      transform: translateY(4px) scale(0.99);
-    }
-  }
-  .modal-pop[data-state='open'] {
-    animation: modal-in var(--dur-2) var(--ease) both;
-  }
-  .modal-pop[data-state='closed'] {
-    animation: modal-out 140ms ease-in both;
-  }
-
-  @keyframes pulse-ring {
-    0% {
-      transform: scale(0.6);
-      opacity: 0.9;
-    }
-    100% {
-      transform: scale(1.9);
-      opacity: 0;
-    }
-  }
-  @keyframes blink {
-    0%,
-    49% {
-      opacity: 1;
-    }
-    50%,
-    100% {
-      opacity: 0;
-    }
-  }
   .live-dot {
     position: relative;
     width: 8px;
@@ -735,31 +664,119 @@
     background: var(--accent);
     flex: none;
   }
-  .live-dot::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 9999px;
-    border: 1px solid var(--accent);
-    animation: pulse-ring 2.4s var(--ease) infinite;
-  }
-  .blink {
-    animation: blink 1s steps(1) infinite;
-  }
+}
 
-  @keyframes rise {
-    from {
-      opacity: 0;
-      transform: translateY(6px);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
-  }
-  .rise {
-    animation: rise var(--dur-3) var(--ease) both;
-  }
+/* ---- the curriculum: numbers, type tags, progress ------------------------- */
+
+/* Curriculum numbers (01, 01.02) in the mono face so they line up in columns. */
+.curr-num {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 20px;
+  letter-spacing: 0;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* The lesson type. Concept is the default and carries no tag. */
+.kind-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--text);
+  border: 1px solid var(--line-strong);
+  border-radius: 9999px;
+  background: var(--bg-raised);
+}
+.kind-tag[data-kind='code'] {
+  border-color: color-mix(in srgb, var(--info) 55%, transparent);
+}
+.kind-tag[data-kind='design'] {
+  border-color: color-mix(in srgb, var(--success) 55%, transparent);
+}
+.kind-tag[data-kind='case'] {
+  border-color: color-mix(in srgb, var(--warning) 60%, transparent);
+}
+
+/* Read or solved: a small ring, filled with a tick when done. */
+.done-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  flex: none;
+  border-radius: 9999px;
+  border: 1.5px solid var(--edge);
+  color: var(--bg);
+}
+.done-mark[data-done] {
+  border-color: var(--text);
+  background: var(--text);
+}
+.done-mark svg {
+  width: 12px;
+  height: 12px;
+}
+
+/* A thin progress meter. */
+.meter {
+  display: block;
+  height: 4px;
+  width: 100%;
+  border-radius: 9999px;
+  background: var(--bg-active);
+  overflow: hidden;
+}
+.meter-fill {
+  display: block;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--accent-fill);
+}
+
+/* Module tiles on a course page: one per module, a numbered index. */
+.module-tile {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 4px 12px;
+  align-items: baseline;
+  padding: 14px 16px;
+  color: var(--text);
+  text-decoration: none;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+}
+.module-tile:hover {
+  background: color-mix(in srgb, var(--text) 4%, var(--bg-raised));
+  border-color: var(--line-strong);
+  text-decoration: none;
+}
+
+/* A lesson row in the full curriculum. */
+.lesson-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: var(--row-h);
+  padding: 10px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+.lesson-row:hover {
+  background: var(--bg-hover);
+  text-decoration: none;
+}
+.lesson-row[aria-current='page'] {
+  background: var(--bg-active);
 }
 
 /* ---- rich content blocks -------------------------------------------------- */
@@ -777,14 +794,6 @@
 }
 .diagram svg .lbl {
   fill: var(--text-2);
-}
-@keyframes dash-flow {
-  to {
-    stroke-dashoffset: -16;
-  }
-}
-.flow-edge-live {
-  animation: dash-flow 0.9s linear infinite;
 }
 
 /* A callout: a tinted well with a small accent mark, no thick side stripe. */
@@ -931,9 +940,6 @@
   margin: 0;
 }
 
-.viz-range {
-  accent-color: var(--accent-fill);
-}
 
 /* ---- CodeMirror: the theme itself is in Editor.tsx ------------------------ */
 .cm-editor {
@@ -986,13 +992,14 @@
   scroll-padding-top: calc(var(--chrome-h) + 12px);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+/* Static is the rule: nothing in the app moves. State changes (hover, focus,
+   open, selected) are instant changes of colour or opacity, so there is no
+   motion for prefers-reduced-motion to turn off. This also stills any
+   transition or animation a component or library brings with it. */
+*,
+*::before,
+*::after {
+  transition: none !important;
+  animation: none !important;
+  scroll-behavior: auto !important;
 }

@@ -53,7 +53,7 @@ export default function Todos({ open, onClose }: { open: boolean; onClose: () =>
         <label htmlFor="todo-input" className="sr-only">
           New to-do
         </label>
-        <div className="flex items-center gap-2 rounded-[var(--r-lg)] border border-hair-strong bg-surface p-1.5 pl-3 transition-colors duration-[var(--dur-1)] focus-within:border-brand">
+        <div className="flex items-center gap-2 rounded-[var(--r-lg)] border border-hair-strong bg-surface p-1.5 pl-3 focus-within:border-brand">
           <input
             ref={input}
             id="todo-input"

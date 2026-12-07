@@ -2,7 +2,6 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { useAppDispatch, useAppSelector } from '../../store'
 import { rateRecall } from '../../store/progressSlice'
 import { Button } from '../../ui/button'
-import { useInView } from './hooks'
 
 // ```recall — self-check cards. The same cards feed the Review page, where
 // they come back on a Leitner schedule.
@@ -68,7 +67,7 @@ export function CardFace({
       <div className="panel px-6 py-5 sm:px-8 sm:py-6">
         <p className="text-[20px] leading-7 font-semibold tracking-[-0.015em]">{q}</p>
         {open ? (
-          <div className="rise mt-6 border-t border-hair pt-6">
+          <div className="mt-6 border-t border-hair pt-6">
             <p>{a}</p>
             <div className="mt-6 flex flex-wrap items-center gap-4">
               {actions}
@@ -105,7 +104,6 @@ export function RecallDeck({ pairs }: { pairs: RecallPair[] }) {
   const scope = useContext(RecallScope)
   const [i, setI] = useState(0)
   const [open, setOpen] = useState(false)
-  const [ref, seen] = useInView<HTMLDivElement>(true)
   const card = pairs[i]
   const id = cardId(scope, card?.q ?? '')
   const state = useAppSelector((s) => s.progress.recall?.[id])
@@ -115,7 +113,7 @@ export function RecallDeck({ pairs }: { pairs: RecallPair[] }) {
   const last = i === pairs.length - 1
 
   return (
-    <section ref={ref} aria-label="Self-check" className={`my-10 ${seen ? 'rise' : 'opacity-0'}`}>
+    <section aria-label="Self-check" className="my-10">
       <div className="mb-2 flex items-center justify-between">
         <span className="label text-ink">Check yourself</span>
         <span className="label num">
@@ -145,7 +143,7 @@ export function RecallDeck({ pairs }: { pairs: RecallPair[] }) {
             aria-selected={k === i}
             aria-label={`Card ${k + 1}`}
             onClick={() => setI(k)}
-            className={`h-1.5 rounded-full transition-[width,background-color] duration-[var(--dur-2)] ${k === i ? 'w-6 bg-ink' : 'w-3 bg-[var(--line-strong)] hover:bg-ink-2'}`}
+            className={`h-1.5 rounded-full ${k === i ? 'w-6 bg-ink' : 'w-3 bg-[var(--line-strong)] hover:bg-ink-2'}`}
           />
         ))}
       </div>

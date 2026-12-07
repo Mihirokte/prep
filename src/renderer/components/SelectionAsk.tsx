@@ -201,7 +201,7 @@ export default function SelectionAsk({ root, hash }: { root: RefObject<HTMLEleme
         onPointerDown={(e) => e.preventDefault()}
         onClick={() => setOpen(true)}
         style={{ left: Math.min(anchor.x + 4, maxX - 64), top: anchor.bottom + 6 }}
-        className="lift fixed z-50 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[14px] leading-5 font-medium text-primary-foreground transition-colors duration-[var(--dur-1)] hover:bg-[var(--accent-fill-hover)]"
+        className="lift fixed z-50 inline-flex h-8 items-center gap-1.5 rounded-full bg-primary px-3 text-[14px] leading-5 font-medium text-primary-foreground hover:bg-[var(--accent-fill-hover)]"
       >
         <IconSpark className="size-3.5" />
         Ask
@@ -287,7 +287,7 @@ export default function SelectionAsk({ root, hash }: { root: RefObject<HTMLEleme
           {busy && (
             <div>
               <div className="label flex items-center gap-3">
-                <span className="live-dot" />
+                <span className="live-dot" aria-hidden="true" />
                 <span>
                   Working <span className="num">{elapsed}s</span>
                 </span>
@@ -319,7 +319,7 @@ export default function SelectionAsk({ root, hash }: { root: RefObject<HTMLEleme
           onKeyDown={onKeyDown}
           placeholder="Ask a question, or say what to change"
           rows={2}
-          className="field-sizing-content max-h-32 min-h-14 w-full resize-none rounded-[var(--r-sm)] border border-hair-strong bg-surface px-3 py-2 leading-6 outline-none transition-colors duration-[var(--dur-1)] placeholder:text-ink-2 focus:border-brand"
+          className="field-sizing-content max-h-32 min-h-14 w-full resize-none rounded-[var(--r-sm)] border border-hair-strong bg-surface px-3 py-2 leading-6 outline-none placeholder:text-ink-2 focus:border-brand"
         />
         <div className="mt-2 flex items-center gap-3">
           <p className="caption flex-1">Enter sends. Shift+Enter adds a line.</p>

@@ -8,6 +8,8 @@ import type { AgentResult, AskContext, TranscriptEntry } from '../shared/api'
 import { lintBlocks, parseCheck } from '../shared/blocks'
 import type { Content } from '../shared/types'
 import { buildHomeAreas } from '../renderer/areas'
+import { buildCurriculum } from '../shared/curriculum'
+import { traceFor } from '../shared/traces'
 import { JOBS_SCREENS } from '../renderer/jobs/route'
 import { type AppHandles, startApp } from './app'
 import { bus } from './events'
@@ -340,15 +342,6 @@ const pressTab = (win: BrowserWindow, text: string) =>
     `(() => { const el = [...document.querySelectorAll('[role=tab]')].find((e) => e.textContent === ${JSON.stringify(text)}); if (!el) return false; el.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })); return true })()`,
   )
 
-/** Press the tab whose label starts with `text` (a count may follow), then let it render. */
-async function clickTab(win: BrowserWindow, text: string) {
-  await js(
-    win,
-    `(() => { const el = [...document.querySelectorAll('[role=tab]')].find((e) => (e.textContent || '').startsWith(${JSON.stringify(text)})); el?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 })) })()`,
-  )
-  await sleep(300)
-}
-
 function firstDiff(a: string, b: string): string {
   let i = 0
   while (i < a.length && i < b.length && a[i] === b[i]) i++
@@ -423,8 +416,7 @@ async function sweep(win: BrowserWindow, routes: string[]) {
 
 async function screens(win: BrowserWindow, c: Content) {
   const lessons = c.courses.flatMap((co) => co.chapters.flatMap((ch) => ch.lessons.map((l) => ({ co, l }))))
-  const lessonWithDiagram = lessons.find(({ l }) => l.body.includes('```mermaid'))
-  const lessonWithFlow = lessons.find(({ l }) => l.body.includes('```flow'))
+  const lessonWithDiagram = lessons.find(({ l }) => /```mermaid\n\s*sequenceDiagram/.test(l.body))
   const discussion = c.areas.find((a) => a.key !== 'dsa')?.drills.find((d) => d.solution)
   const plan: [string, string][] = [
     ['01-home', '#/'],
@@ -439,25 +431,19 @@ async function screens(win: BrowserWindow, c: Content) {
     ['10-drill-discussion', discussion ? `#/drill/${discussion.id}` : '#/dsa'],
     ['16-review', '#/review'],
     ['17-ai-course', '#/study/ai'],
-    ['18-lesson-flow', lessonWithFlow ? `#/study/${lessonWithFlow.co.key}/${lessonWithFlow.l.id}` : '#/study/ai'],
-    ['19-pattern-viz', '#/pattern/two-pointers'],
+    ['19-pattern-trace', '#/pattern/two-pointers'],
   ]
   for (const [name, route] of plan) {
     await visit(win, route)
     await js(win, `document.querySelector('[data-scroll]')?.scrollTo(0, 0)`)
-    // let the diagrams reach a settled frame before the shot
-    await sleep(name.startsWith('18') || name.startsWith('19') ? 2500 : 0)
     await shot(win, name)
   }
-  // Lesson scrolled to its first diagram and to its self-check deck
-  if (lessonWithFlow) {
-    await visit(win, `#/study/${lessonWithFlow.co.key}/${lessonWithFlow.l.id}`)
-    await js(win, `document.querySelector('[data-scroll] .diagram')?.scrollIntoView({ block: 'center' })`)
-    await sleep(2600)
+  await stillness(win, plan.map(([, r]) => r), 'night')
+  // Lesson scrolled to its first sequence diagram
+  if (lessonWithDiagram) {
+    await visit(win, `#/study/${lessonWithDiagram.co.key}/${lessonWithDiagram.l.id}`)
+    await js(win, `document.querySelector('[data-scroll] [data-diagram=sequence]')?.scrollIntoView({ block: 'center' })`)
     await shot(win, '20-lesson-diagram')
-    await js(win, `document.querySelector('[data-scroll] [aria-label="Self-check"]')?.scrollIntoView({ block: 'center' })`)
-    await sleep(900)
-    await shot(win, '21-lesson-recall')
     // The shell (toolbar, sidebar) must stay put: only the content pane scrolls.
     const shifted = await js<string[]>(
       win,
@@ -465,6 +451,7 @@ async function screens(win: BrowserWindow, c: Content) {
     )
     check('scrolling content into view never moves the app shell', shifted.length === 0, shifted.join(', '))
   }
+  await v2Screens(win, c, 'night')
   // Day theme: the two reference shots, then the same audit over every screen type
   await js(win, `localStorage.setItem('prep.theme', 'day'); document.documentElement.classList.remove('dark')`)
   await visit(win, '#/dsa')
@@ -477,11 +464,61 @@ async function screens(win: BrowserWindow, c: Content) {
     await day.run(win, route)
   }
   day.report()
+  await stillness(win, plan.map(([, r]) => r), 'day')
+  await v2Screens(win, c, 'day')
   await js(win, `localStorage.setItem('prep.theme', 'night'); document.documentElement.classList.add('dark')`)
   // An expanded answer on the company page
   await visit(win, '#/company/goodscore')
   await click(win, 'button', 'Answer')
   await shot(win, '11-company-answer')
+}
+
+/** Nothing moves: no running animation, no transition and no animation rule on
+ *  any element of each screen type. State changes are instant. */
+async function stillness(win: BrowserWindow, routes: string[], theme: string) {
+  const moving: string[] = []
+  for (const r of routes) {
+    await visit(win, r)
+    const found = await js<string[]>(
+      win,
+      `(() => { const out = []; if (document.getAnimations().length) out.push(document.getAnimations().length + ' running animations');
+        for (const el of document.querySelectorAll('body *')) { const s = getComputedStyle(el)
+          const t = s.transitionDuration.split(',').some((d) => parseFloat(d) > 0), a = s.animationName !== 'none'
+          if (t || a) { out.push((t ? 'transition ' : 'animation ') + el.tagName.toLowerCase() + '.' + String(el.className).slice(0, 40)); if (out.length > 3) break } }
+        return out })()`,
+    )
+    if (found.length) moving.push(`${r}: ${found.join('; ')}`)
+  }
+  check(`nothing animates (${theme}): no animation or transition on any screen type`, moving.length === 0, moving.length ? `${moving.length}/${routes.length}; ${moving.slice(0, 2).join(' | ')}` : `${routes.length} screens`)
+}
+
+/** The v2 screenshots for docs/screens: Home, a course map, a lesson with a
+ *  sequence diagram, a DSA pattern with its trace table, and Review. They are
+ *  taken from the shipped seed in a throwaway data folder: no personal data. */
+async function v2Screens(win: BrowserWindow, c: Content, theme: 'night' | 'day') {
+  const lessons = c.courses.flatMap((co) => co.chapters.flatMap((ch) => ch.lessons.map((l) => ({ co, l }))))
+  const seq = lessons.find(({ l }) => /```mermaid\n\s*sequenceDiagram/.test(l.body))
+  const shots: [string, string, string?][] = [
+    ['home', '#/'],
+    ['course-map', '#/study/sd'],
+    ['course-map-full', '#/study/sd', '#full'],
+    ['lesson-sequence', seq ? `#/study/${seq.co.key}/${seq.l.id}` : '#/study/sd'],
+    ['lesson-sequence-diagram', seq ? `#/study/${seq.co.key}/${seq.l.id}` : '#/study/sd', '[data-diagram=sequence]'],
+    ['dsa-map', '#/dsa'],
+    ['dsa-pattern', '#/pattern/sliding-window'],
+    ['dsa-pattern-trace', '#/pattern/sliding-window', '[data-trace]'],
+    ['review', '#/review'],
+  ]
+  for (const [name, route, target] of shots) {
+    await visit(win, route)
+    await js(win, `document.querySelector('[data-scroll]')?.scrollTo(0, 0)`)
+    if (target)
+      await js(
+        win,
+        `(() => { const el = document.querySelector(${JSON.stringify(target)}); const sc = document.querySelector('[data-scroll]'); if (el && sc) sc.scrollTo({ top: sc.scrollTop + el.getBoundingClientRect().top - sc.getBoundingClientRect().top - 72 }) })()`,
+      )
+    await shot(win, `v2-${name}-${theme}`)
+  }
 }
 
 /** PREP_VERIFY_SHOTS="#/route@selector@nth@action+action;..." takes extra screenshots:
@@ -632,8 +669,108 @@ async function curriculum(h: AppHandles, win: BrowserWindow) {
     cards === 0 ? avail(afterRead.text) === 0 : avail(afterRead.text) > 0,
     `${l1.l.id}: ${cards} recall blocks, available ${avail(afterRead.text)}`,
   )
+  // Review with a read lesson's cards, for docs/screens, in both themes.
+  await shot(win, 'v2-review-cards-night')
+  await js(win, `localStorage.setItem('prep.theme', 'day'); document.documentElement.classList.remove('dark')`)
+  await shot(win, 'v2-review-cards-day')
+  await js(win, `localStorage.setItem('prep.theme', 'night'); document.documentElement.classList.add('dark')`)
   const next = await visit(win, '#/')
   check('Home moves on to the next lesson after one is read', next.text.includes(l2.l.title), l2.l.id)
+  const resume = await js<string>(win, `document.querySelector('[data-continue]')?.textContent ?? ''`)
+  const first = buildCurriculum(c.courses.find((co) => co.key === l2.course)!).byId[l2.l.id]
+  check('Continue on Home names the next lesson with its curriculum number', resume.includes(first.number) && resume.includes(l2.l.title), `${first.number} ${l2.l.id}`)
+  await curriculumPages(h, win)
+}
+
+/** The fanout-style flow: numbered course maps, lessons with number, type,
+ *  prerequisites and a next lesson, DSA modules with trace tables, static
+ *  sequence diagrams, and plain code for any fence without a renderer. */
+async function curriculumPages(h: AppHandles, win: BrowserWindow) {
+  const c = h.store.get()
+  for (const co of c.courses) {
+    const cur = buildCurriculum(co)
+    await visit(win, `#/study/${co.key}`)
+    const shown = await js<string[]>(win, `[...document.querySelectorAll('[data-lesson]')].map((a) => a.getAttribute('data-lesson'))`)
+    const tiles = await js<number>(win, `document.querySelectorAll('.module-tile').length`)
+    check(
+      `course map ${co.key}: ${cur.modules.length} module tiles and every lesson numbered in course order`,
+      tiles === cur.modules.length && shown.join() === cur.lessons.map((l) => l.number).join(),
+      `${tiles} tiles, ${shown.length}/${cur.lessons.length} lessons`,
+    )
+  }
+
+  // A lesson: number in the title, its type, prerequisites, and the next lesson.
+  const co = c.courses.find((x) => buildCurriculum(x).lessons.some((l) => l.prereqsStated && l.prereqs.some((p) => p.id))) ?? c.courses[0]
+  const cur = buildCurriculum(co)
+  const l = cur.lessons.find((x) => x.prereqsStated && x.prereqs.some((p) => p.id)) ?? cur.lessons[1]
+  await visit(win, `#/study/${co.key}/${l.id}`)
+  const page = await js<{ title: string; kind: string; prereq: string; next: string }>(
+    win,
+    `({ title: document.querySelector('h1')?.textContent ?? '', kind: document.querySelector('article .kind-tag')?.textContent ?? '',
+       prereq: document.querySelector('aside[aria-label="Before this lesson"]')?.textContent ?? '', next: document.querySelector('[data-next-lesson]')?.textContent ?? '' })`,
+  )
+  const nx = l.next ? cur.byId[l.next] : undefined
+  const pre = l.prereqs.find((p) => p.id)!
+  check(
+    'a lesson shows its number, type, stated prerequisites with their numbers, and the next lesson',
+    page.title.startsWith(l.number) && page.kind.length > 0 && page.prereq.includes(pre.number ?? '?') && (!nx || page.next.includes(nx.number)),
+    `${co.key}/${l.id} ${l.number}; prereq ${pre.number}; next ${nx?.number}`,
+  )
+
+  // DSA: patterns as numbered modules, each with its trace table.
+  await visit(win, '#/dsa')
+  const dsa = await js<{ modules: number; problems: number; unique: number }>(
+    win,
+    `(() => { const n = [...document.querySelectorAll('[data-problem]')].map((a) => a.getAttribute('data-problem')); return { modules: document.querySelectorAll('[data-pattern-group]').length, problems: n.length, unique: new Set(n).size } })()`,
+  )
+  const drills = c.areas.find((a) => a.key === 'dsa')?.drills.length ?? 0
+  check('DSA map: one module per pattern and every problem numbered once', dsa.modules === c.patterns.length && dsa.problems === drills && dsa.unique === drills, JSON.stringify(dsa))
+  const traceFails: string[] = []
+  for (const p of c.patterns) {
+    await visit(win, `#/pattern/${p.key}`)
+    const rows = await js<number>(win, `document.querySelectorAll('[data-trace="${p.key}"] tbody tr').length`)
+    const want = traceFor(p.key)?.rows.length ?? -1
+    if (rows !== want) traceFails.push(`${p.key}: ${rows}/${want}`)
+  }
+  check(`every pattern page has its static trace table (${c.patterns.length} patterns)`, traceFails.length === 0, traceFails.slice(0, 4).join(', '))
+
+  // Sequence diagrams are drawn in full on first paint.
+  const seqLesson = c.courses.flatMap((x) => x.chapters.flatMap((ch) => ch.lessons.map((ll) => ({ co: x.key, l: ll })))).find((x) => /```mermaid\n\s*sequenceDiagram/.test(x.l.body))
+  if (seqLesson) {
+    await visit(win, `#/study/${seqLesson.co}/${seqLesson.l.id}`)
+    const msgs = (/```mermaid\n([\s\S]*?)```/.exec(seqLesson.l.body)?.[1] ?? '').split('\n').filter((x) => /(-->>|->>|-->|->|--x|-x|--\)|-\))\s*[+-]?\s*[^:]+:/.test(x)).length
+    const drawn = await waitFor(
+      () => js<{ svg: boolean; lines: number; buttons: number }>(win, `(() => { const d = document.querySelector('[data-diagram=sequence]'); return { svg: !!d?.querySelector('svg'), lines: d ? d.querySelectorAll('svg line[marker-end], svg path[marker-end]').length : 0, buttons: d ? d.querySelectorAll('button').length : -1 } })()`),
+      (v) => v.svg,
+      4000,
+      'the sequence diagram',
+    ).catch(() => ({ svg: false, lines: 0, buttons: -1 }))
+    check('a sequence diagram is drawn in full at once, with no replay controls', drawn.svg && drawn.lines === msgs && drawn.buttons === 0, `${seqLesson.l.id}: ${drawn.lines}/${msgs} messages drawn, ${drawn.buttons} buttons`)
+  } else check('the seed has a lesson with a sequence diagram', false)
+
+  // A fence with no renderer (the retired flow and steps blocks, or anything
+  // unknown) renders as a plain code block and never breaks the page.
+  const target = c.courses[0].chapters[0].lessons[0]
+  const probe = '\n\n```flow\na: A | actor\nb: B\na -> b\n```\n\n```steps\nOne\nTwo\n```\n\n```madeup\nprobe text\n```\n'
+  const edited = structuredClone(c) as Content
+  edited.courses[0].chapters[0].lessons[0].body = target.body + probe
+  await h.store.commit(edited, 'verify: unknown fences')
+  try {
+    win.webContents.reload()
+    await waitFor(() => js<boolean>(win, `!!document.querySelector('header')`), Boolean, 20000, 'the app to reload')
+    lastSeen.delete(win)
+    await visit(win, `#/study/${c.courses[0].key}/${target.id}`)
+    const fences = await js<{ flow: string; steps: string; madeup: string; svg: number }>(
+      win,
+      `(() => { const t = (l) => document.querySelector('article .md pre code.language-' + l)?.textContent ?? ''; return { flow: t('flow'), steps: t('steps'), madeup: t('madeup'), svg: document.querySelectorAll('article .md pre svg').length } })()`,
+    )
+    check('flow, steps and unknown fences render as plain code blocks', fences.flow.includes('a -> b') && fences.steps.includes('Two') && fences.madeup.includes('probe text') && fences.svg === 0, JSON.stringify(fences))
+  } finally {
+    await h.store.undo()
+    win.webContents.reload()
+    await waitFor(() => js<boolean>(win, `!!document.querySelector('header')`), Boolean, 20000, 'the app to reload')
+    lastSeen.delete(win)
+  }
 }
 
 async function features(h: AppHandles, win: BrowserWindow) {
@@ -754,13 +891,22 @@ async function features(h: AppHandles, win: BrowserWindow) {
   const closed = await js<boolean>(win, `!document.querySelector('[data-ask-panel]')`)
   check('selecting a passage shows Ask; it opens a panel quoting the passage; Escape closes it', askShown && panel && quoted && closed, `selected "${picked.slice(0, 40)}"`)
 
-  // A topic has three tabs. Read carries no question blocks; Questions has the
-  // lesson's own questions, and picking an option shows the verdict and why.
+  // A lesson reads top to bottom: its body carries no question blocks, and its
+  // own questions follow at the end, where picking an option shows the verdict and why.
   if (lessonWithCheck) {
-    const tabs = await js<string[]>(win, `[...document.querySelectorAll('article [role=tab]')].map((t) => t.textContent.replace(/\\s*\\(\\d+\\)$/, ''))`)
-    const readClean = await js<boolean>(win, `!document.querySelector('article [role=tabpanel] [aria-label="Quick check"], article [role=tabpanel] [aria-label="Self-check"]')`)
-    check('a topic has Read, Resources and Questions; Read has no question blocks', tabs.join(',') === 'Read,Resources,Questions' && readClean, `${tabs.join(',')}; read clean ${readClean}`)
-    await clickTab(win, 'Questions')
+    const shape = await js<{ tabs: number; inBody: boolean; questions: boolean; order: string[] }>(
+      win,
+      `(() => ({ tabs: document.querySelectorAll('article [role=tab]').length,
+        inBody: !!document.querySelector('article .md [aria-label="Quick check"], article .md [aria-label="Self-check"]'),
+        questions: !!document.querySelector('article section[aria-labelledby=questions] [data-question]'),
+        order: [...document.querySelectorAll('article > section > h2, article section > h2')].map((h) => h.textContent) }))()`,
+    )
+    check(
+      'a lesson has no tabs and no question blocks in its body; its questions come at the end',
+      shape.tabs === 0 && !shape.inBody && shape.questions && shape.order.includes('Questions'),
+      JSON.stringify(shape),
+    )
+    await js(win, `document.querySelector('section[aria-labelledby=questions]')?.scrollIntoView({ block: 'start' })`)
     const verdict = await js<string>(
       win,
       `(() => { const s = document.querySelector('[data-question="mcq"]'); s?.querySelector('[role=group] button')?.click(); return new Promise((res) => setTimeout(() => res(s?.textContent || ''), 300)) })()`,
@@ -769,9 +915,6 @@ async function features(h: AppHandles, win: BrowserWindow) {
     await sleep(400)
     await shot(win, '17-questions')
     check('Questions: the lesson\'s own question answers with Correct or Not quite and why', /Correct|Not quite/.test(verdict) && source === 'lesson', `${lessonWithCheck.l.id}, source ${source}`)
-    await clickTab(win, 'Resources')
-    const res = await js<string>(win, `document.querySelector('article [role=tabpanel][data-state=active]')?.textContent?.slice(0, 80) ?? ''`)
-    check('Resources lists reading or says there is none', /Further reading|Practice|No extra reading/.test(res), res.slice(0, 60))
   } else check('a lesson in the seed has its own check question', false, 'no lesson has a check block')
 }
 
@@ -844,7 +987,7 @@ async function shellChecksBody(win: BrowserWindow, c: Content) {
   check('reopening the sidebar makes it reachable again', reopened)
   await js(win, `document.activeElement?.blur()`)
 
-  // "On this page" jumps instead of gliding when the reader asks for reduced motion.
+  // "On this page" jumps to its section at once, with or without reduced motion: nothing glides.
   const lessons = c.courses.flatMap((co) => co.chapters.flatMap((ch) => ch.lessons.map((l) => ({ co: co.key, l }))))
   const long = lessons.find((x) => (x.l.body.match(/^## /gm)?.length ?? 0) >= 4)
   if (!long) {
@@ -858,11 +1001,11 @@ async function shellChecksBody(win: BrowserWindow, c: Content) {
     await sleep(300)
     const jump = await js<{ reduce: boolean; links: number; before: number; after: number }>(
       win,
-      `(() => { const sc = document.querySelector('[data-scroll]'); const links = [...document.querySelectorAll('aside[aria-label="In this lesson"] a')]
+      `(() => { const sc = document.querySelector('[data-scroll]'); const links = [...document.querySelectorAll('aside[aria-label="In this lesson"] a[data-section]')]
         const before = sc.scrollTop; links.at(-1)?.click(); return { reduce: matchMedia('(prefers-reduced-motion: reduce)').matches, links: links.length, before, after: sc.scrollTop } })()`,
     )
     check(
-      'with reduced motion, an "On this page" link jumps to its section at once',
+      'an "On this page" link jumps to its section at once',
       jump.reduce && jump.links >= 2 && jump.after - jump.before > 200,
       JSON.stringify(jump),
     )
@@ -1486,10 +1629,8 @@ async function main() {
   win.setSize(1280, 900)
   win.showInactive()
   await waitFor(() => js<boolean>(win, `!!document.querySelector('header')`), Boolean, 20000, 'the app to render')
-  // An occluded window only produces frames when captured, so CSS animations
-  // would be caught mid-flight; settle them for the run so screenshots show
-  // final states. The shipped app is untouched.
-  await win.webContents.insertCSS('*,*::before,*::after{animation-duration:0.01ms!important;transition-duration:0.01ms!important}')
+  // No CSS is injected to settle animations: the app has none, and the
+  // stillness check below proves it on every screen type.
 
   const seed = JSON.parse(readFileSync(path.join(__dirname, '..', '..', 'seed', 'content.json'), 'utf8')) as Content
   const routes = routesOf(h.store.get())

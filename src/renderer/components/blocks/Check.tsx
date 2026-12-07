@@ -3,7 +3,6 @@ import type { CheckSpec } from '../../../shared/blocks'
 import { cn } from '../../lib/utils'
 import { Button } from '../../ui/button'
 import { pixelText } from '../pixelText'
-import { useInView } from './hooks'
 
 // ```check — a question placed mid-lesson, answered before the reader moves
 // on. Picking an option gives immediate feedback and the reason, so a wrong
@@ -11,12 +10,11 @@ import { useInView } from './hooks'
 
 export default function CheckBlock({ spec }: { spec: CheckSpec }) {
   const [picked, setPicked] = useState<number | null>(null)
-  const [ref, seen] = useInView<HTMLDivElement>(true)
   const done = picked !== null
   const right = done && spec.options[picked].right
 
   return (
-    <section ref={ref} aria-label="Quick check" className={cn('check my-10', seen ? 'rise' : 'opacity-0')}>
+    <section aria-label="Quick check" className="check my-10">
       <p className="label mb-2 text-ink">Quick check</p>
       <div>
         <div className="panel px-6 py-5 sm:px-8 sm:py-6">
@@ -32,7 +30,7 @@ export default function CheckBlock({ spec }: { spec: CheckSpec }) {
                     aria-pressed={mine}
                     onClick={() => setPicked(i)}
                     className={cn(
-                      'w-full rounded-[var(--r-md)] border px-4 py-3 text-left leading-6 transition-colors duration-[var(--dur-1)]',
+                      'w-full rounded-[var(--r-md)] border px-4 py-3 text-left leading-6',
                       !done && 'border-hair-strong hover:border-edge hover:bg-wash',
                       done && o.right && 'border-success bg-[color-mix(in_srgb,var(--success)_12%,transparent)] text-ink',
                       done && mine && !o.right && 'border-danger text-danger',
@@ -48,7 +46,7 @@ export default function CheckBlock({ spec }: { spec: CheckSpec }) {
             })}
           </ul>
           {done && (
-            <div className="rise mt-6 border-t border-hair pt-6" aria-live="polite">
+            <div className="mt-6 border-t border-hair pt-6" aria-live="polite">
               <p className={cn('label font-medium', right ? '!text-success' : '!text-danger')}>{right ? 'Correct' : 'Not quite'}</p>
               <p className="mt-2">{pixelText(spec.why)}</p>
               <Button className="mt-6" variant="ghost" size="sm" onClick={() => setPicked(null)}>

@@ -29,7 +29,7 @@ function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPr
       data-slot="tabs-trigger"
       className={cn(
         // Underline tabs: secondary ink, the active tab in ink over a 2px accent rule.
-        'relative -mb-px inline-flex h-10 items-center gap-2 border-b-2 border-transparent text-[14px] leading-5 font-medium whitespace-nowrap text-ink-2 transition-[color,border-color] duration-[var(--dur-1)] hover:text-ink focus-visible:rounded-[var(--r-xs)] data-[state=active]:border-brand data-[state=active]:text-ink disabled:pointer-events-none disabled:text-ink-2',
+        'relative -mb-px inline-flex h-10 items-center gap-2 border-b-2 border-transparent text-[14px] leading-5 font-medium whitespace-nowrap text-ink-2 hover:text-ink focus-visible:rounded-[var(--r-xs)] data-[state=active]:border-brand data-[state=active]:text-ink disabled:pointer-events-none disabled:text-ink-2',
         className,
       )}
       {...props}

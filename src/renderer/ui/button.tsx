@@ -7,7 +7,7 @@ import { Slot } from 'radix-ui'
 // surface with a hairline; ghost for toolbars. Disabled buttons keep
 // full-opacity text (no faded text) and lose the fill. 14px medium labels.
 const buttonVariants = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--r-sm)] border text-[14px] leading-5 font-medium no-underline transition-[color,background-color,border-color,transform] duration-[var(--dur-1)] ease-[var(--ease)] hover:no-underline active:translate-y-px disabled:pointer-events-none disabled:border-hair disabled:bg-wash disabled:text-ink-2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
+  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-[var(--r-sm)] border text-[14px] leading-5 font-medium no-underline hover:no-underline disabled:pointer-events-none disabled:border-hair disabled:bg-wash disabled:text-ink-2 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0',
   {
     variants: {
       variant: {

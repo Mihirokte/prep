@@ -5,12 +5,13 @@ import { useAppDispatch, useAppSelector } from '../store'
 import { addProblemTime, setProblemCode, setProblemStatus } from '../store/progressSlice'
 import Editor from '../components/Editor'
 import Markdown from '../components/Markdown'
-import VizPlayer from '../viz/VizPlayer'
-import { sceneForPattern } from '../viz'
+import TraceTable from '../components/blocks/TraceTable'
+import { traceFor } from '../../shared/traces'
 import { Difficulty, ProblemNotes, ProblemStatusBar, StatusDot } from '../components/ui'
 import { NotFound, BackLink } from '../components/nav'
 import { IconBack, IconForward } from '../ui/icons'
 import { PatternChips } from './Patterns'
+import { dsaCurriculumOf } from '../components/curriculum'
 import { Button } from '../ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../ui/tabs'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '../ui/accordion'
@@ -107,7 +108,7 @@ function HintLadder({ topic, patterns }: { topic?: string; patterns: Pattern[] }
       <p className="label mb-3">Hints</p>
       <div className="flex flex-col">
         {hints.slice(0, shown).map((h, i) => (
-          <div key={i} className="rise border-t border-hair py-4 first:border-t-0">
+          <div key={i} className="border-t border-hair py-4 first:border-t-0">
             <p className="label mb-2 text-ink">
               {i + 1}. {h.title}
             </p>
@@ -129,7 +130,7 @@ function HintLadder({ topic, patterns }: { topic?: string; patterns: Pattern[] }
 function ApproachTab({ problem, patterns }: { problem: Problem; patterns: Pattern[] }) {
   const [reveal, setReveal] = useState(false)
   const p = patterns[0]
-  const scene = p ? sceneForPattern(p.key) : undefined
+  const trace = p ? traceFor(p.key) : undefined
   return (
     <div className="flex flex-col gap-10 py-6">
       {p ? (
@@ -146,9 +147,10 @@ function ApproachTab({ problem, patterns }: { problem: Problem; patterns: Patter
       ) : (
         <p className="text-ink-2">No pattern is mapped to this problem yet.</p>
       )}
-      {scene && (
+      {trace && (
         <section>
-          <VizPlayer key={scene.id} scene={scene} compact />
+          <p className="label">The pattern, traced by hand</p>
+          <TraceTable trace={trace} />
         </section>
       )}
       {p?.template && (
@@ -161,7 +163,7 @@ function ApproachTab({ problem, patterns }: { problem: Problem; patterns: Patter
         <section>
           <p className="label mb-3">Reference solution</p>
           {reveal ? (
-            <pre className="rise overflow-x-auto rounded-[var(--r-md)] border border-hair bg-sunken p-4 text-[14px] leading-6">{problem.reference_solution}</pre>
+            <pre className="overflow-x-auto rounded-[var(--r-md)] border border-hair bg-sunken p-4 text-[14px] leading-6">{problem.reference_solution}</pre>
           ) : (
             <Button variant="outline" onClick={() => setReveal(true)}>
               Reveal solution
@@ -226,7 +228,11 @@ function ProblemView({ drill, problem }: { drill: Drill; problem: Problem }) {
   const host = useRef<HTMLDivElement>(null)
 
   const areaKey = m.areaKeyOf(drill.id) ?? 'dsa'
-  const list = m.drillsForArea(areaKey)
+  // DSA problems step through the curriculum (pattern by pattern); other
+  // areas keep their own list order.
+  const dsa = dsaCurriculumOf(m)
+  const home = areaKey === 'dsa' ? dsa.home[drill.id] : undefined
+  const list = areaKey === 'dsa' ? dsa.modules.flatMap((mod) => mod.problems.map((p) => m.drillById(p.id)).filter((d): d is NonNullable<typeof d> => Boolean(d))) : m.drillsForArea(areaKey)
   const idx = list.findIndex((d) => d.id === drill.id)
   const prev = idx > 0 ? list[idx - 1] : null
   const next = idx < list.length - 1 ? list[idx + 1] : null
@@ -359,7 +365,7 @@ function ProblemView({ drill, problem }: { drill: Drill; problem: Problem }) {
           <header className="border-b border-hair pb-6">
             <h1 className="!text-[20px] !leading-snug">{pixelText(drill.title)}</h1>
             <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-3">
-              <span className="label num">No. {idx + 1}</span>
+              <span className="label num">{home ? `${home.number}, ${m.findPattern(home.module)?.name ?? ''}` : `No. ${idx + 1}`}</span>
               <Difficulty value={drill.difficulty} />
               <ExternalLink href={problem.link}>LeetCode</ExternalLink>
               <span className="flex-1" />

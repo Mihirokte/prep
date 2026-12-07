@@ -175,7 +175,7 @@ export function StatTile({
   )
   const cls = cn('min-w-0 rounded-[var(--r-lg)] border border-hair bg-surface px-4 py-3', className)
   return href ? (
-    <a href={href} className={cn(cls, 'block no-underline transition-colors duration-[var(--dur-1)] hover:bg-wash')}>
+    <a href={href} className={cn(cls, 'block no-underline hover:bg-wash')}>
       <dl>{body}</dl>
     </a>
   ) : (
@@ -354,7 +354,7 @@ export function DataTable<T>({
                 onKeyDown={interactive ? (e) => onKey(e, row) : undefined}
                 className={cn(
                   'border-b border-hair last:border-b-0',
-                  interactive && 'cursor-pointer transition-colors duration-[var(--dur-1)] hover:bg-wash focus-visible:-outline-offset-2',
+                  interactive && 'cursor-pointer hover:bg-wash focus-visible:-outline-offset-2',
                   selected && 'bg-[var(--bg-active)] hover:bg-[var(--bg-active)]',
                 )}
               >

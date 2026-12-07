@@ -31,7 +31,7 @@ function Mcq({ item, n, onAnswer }: { item: McqQuestion; n: number; onAnswer: (r
                 onAnswer(right)
               }}
               className={cn(
-                'rounded-md border px-4 py-2 text-left transition-colors',
+                'rounded-md border px-4 py-2 text-left',
                 !done && 'border-edge hover:bg-wash',
                 done && right && 'border-success text-success',
                 done && !right && pick === i && 'border-danger text-danger',
@@ -44,7 +44,7 @@ function Mcq({ item, n, onAnswer }: { item: McqQuestion; n: number; onAnswer: (r
         })}
       </div>
       {done && (
-        <div className="rise mt-4 border-t border-hair pt-4" aria-live="polite">
+        <div className="mt-4 border-t border-hair pt-4" aria-live="polite">
           <p className={cn('font-semibold', pick === item.answer ? 'text-success' : 'text-danger')}>{pick === item.answer ? 'Correct' : 'Not quite'}</p>
           <p className="mt-1">{item.why}</p>
           {item.quote && <p className="label mt-3">From the lesson: "{item.quote}"</p>}
@@ -61,7 +61,7 @@ function Recall({ item, n }: { item: RecallQuestion; n: number }) {
       <p className="label mb-1">Question {n}</p>
       <p className="font-semibold">{item.q}</p>
       {shown ? (
-        <p className="rise mt-3 border-t border-hair pt-3">{item.a}</p>
+        <p className="mt-3 border-t border-hair pt-3">{item.a}</p>
       ) : (
         <Button variant="outline" size="sm" className="mt-4" onClick={() => setShown(true)}>
           Show answer
@@ -113,7 +113,7 @@ export function LessonQuestions({ lesson }: { lesson: Lesson }) {
   }
 
   return (
-    <section aria-label="Questions" className="flex flex-col gap-4">
+    <section aria-label="Questions" className="flex flex-col gap-4 [overflow-wrap:anywhere]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="label" data-question-source={generated ? 'generated' : 'lesson'}>
           {items.length === 0
