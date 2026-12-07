@@ -64,7 +64,7 @@ function Group({ label, children }: { label?: string; children: ReactNode }) {
 
 export function Sidebar({ hash, open, jobsNav, navRef }: { hash: string; open: boolean; jobsNav: NavEntry[]; navRef?: Ref<HTMLElement> }) {
   const m = useModel()
-  const area = isWebClient ? 'prep' : areaOf(hash)
+  const area = areaOf(hash)
   lastSeen[area] = hash || '#/'
   const active = area === 'prep' ? prepKey(hash, (id) => m.areaKeyOf(id)) : jobsHref(hash, jobsNav)
   const study = m.homeAreas.filter((a) => a.kind === 'problems' || a.kind === 'study')
@@ -86,25 +86,17 @@ export function Sidebar({ hash, open, jobsNav, navRef }: { hash: string; open: b
         {/* Title-bar strip: drags the window and hosts the traffic lights (the Mac app only). */}
         <div className={cn('app-drag shrink-0', isWebClient ? 'h-4' : 'h-[var(--chrome-h)]')} />
 
-        {isWebClient ? (
-          <div className="px-5 pb-4">
-            <a href="#/" className="text-[16px] leading-6 font-semibold tracking-[-0.01em] text-ink no-underline">
+        <div className="px-3 pb-4">
+          {/* The two top-level areas, on the Mac and the phone alike. Touch-sized in the phone's drawer. */}
+          <div className={cn('seg grid w-full grid-cols-2', isWebClient && '[&>a]:!h-11')} role="group" aria-label="Area">
+            <a href={area === 'prep' ? '#/' : lastSeen.prep} aria-current={area === 'prep' ? 'page' : undefined}>
               Prep
             </a>
+            <a href={area === 'jobs' ? '#/jobs' : lastSeen.jobs} aria-current={area === 'jobs' ? 'page' : undefined}>
+              Jobs
+            </a>
           </div>
-        ) : (
-          <div className="px-3 pb-4">
-            {/* The two top-level areas. */}
-            <div className="seg grid w-full grid-cols-2" role="group" aria-label="Area">
-              <a href={area === 'prep' ? '#/' : lastSeen.prep} aria-current={area === 'prep' ? 'page' : undefined}>
-                Prep
-              </a>
-              <a href={area === 'jobs' ? '#/jobs' : lastSeen.jobs} aria-current={area === 'jobs' ? 'page' : undefined}>
-                Jobs
-              </a>
-            </div>
-          </div>
-        )}
+        </div>
 
         <div className="flex-1 overflow-y-auto pb-3">
           {area === 'prep' ? (

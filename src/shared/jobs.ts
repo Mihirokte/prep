@@ -250,7 +250,26 @@ export type RevealRef =
 
 export type RevealResult = { ok: true } | { ok: false; error: string }
 
-/** `window.jobs`, from the preload bridge. Mac only: the phone page has none. */
+/** The snapshot as the phone gets it: the same rows with every file path
+ *  blanked (the data folder, raw payload files, application folders). The
+ *  phone cannot reveal or open files, so it has no use for them. */
+export function phoneSnapshot(result: SnapshotResult): SnapshotResult {
+  if (result.kind === 'missing') return { kind: 'missing', home: '' }
+  if (result.kind !== 'ok') return result
+  const s = result.snapshot
+  return {
+    kind: 'ok',
+    snapshot: {
+      ...s,
+      rawItems: s.rawItems.map((r) => ({ ...r, path: '' })),
+      applications: s.applications.map((a) => ({ ...a, folder: null })),
+      storage: { ...s.storage, home: '', dbPath: '', rawDir: '', logsDir: '' },
+    },
+  }
+}
+
+/** The Jobs API a page uses: `window.jobs` from the preload bridge on the Mac,
+ *  or the same calls over HTTP on the phone (fewer of them; see WEB_JOBS_CHANNELS). */
 export interface JobsApi {
   snapshot(): Promise<SnapshotResult>
   journey(rawItemId: string): Promise<Journey | null>

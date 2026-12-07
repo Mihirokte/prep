@@ -3,14 +3,18 @@ import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
+import type { RunState } from '../shared/jobs'
 import { bus } from './events'
 import { type Handler, WEB_CHANNELS } from './handlers'
+import { jobsEvents } from './jobs/events'
+import { NOT_ON_PHONE } from './jobs/phone'
 
 // The phone's door. A small HTTP server that listens on loopback only; Tailscale
 // Serve puts HTTPS in front of it for the tailnet. It serves the built pages and
 // a JSON API over the same call table the Mac window uses, restricted to
-// WEB_CHANNELS. Idle cost is one listening socket: no polling, no timers while
-// nobody is connected, and every compressed file is built once and kept.
+// WEB_CHANNELS: an unknown call is 404, a Mac-only one 403. Idle cost is one
+// listening socket: no polling, no timers while nobody is connected, and every
+// compressed file is built once and kept.
 
 const brotliAsync = promisify(brotliCompress)
 // Quality 5 compresses the 8 MB library in about a tenth of a second; the default 11 takes many seconds of CPU.
@@ -20,6 +24,7 @@ const gz = promisify(gzip)
 const MAX_BODY = 8_100_000
 const MAX_EVENT_CLIENTS = 8
 const HEARTBEAT_MS = 25_000
+const RUN_EVENT_MS = 250
 const COMPRESSIBLE = /^(text\/|application\/(json|javascript|manifest\+json)|image\/svg)/
 
 export interface WebServerOptions {
@@ -174,7 +179,9 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
     })
 
   const call = async (req: IncomingMessage, res: ServerResponse, channel: string) => {
-    if (!WEB_CHANNELS.has(channel) || !opts.handlers[channel]) return sendJson(res, 404, { ok: false, error: 'unknown call' })
+    if (!opts.handlers[channel]) return sendJson(res, 404, { ok: false, error: 'unknown call' })
+    // A call the Mac window has but the phone may not make.
+    if (!WEB_CHANNELS.has(channel)) return sendJson(res, 403, { ok: false, error: NOT_ON_PHONE })
     if (!/^application\/json/.test(String(req.headers['content-type'] ?? ''))) return sendJson(res, 415, { ok: false, error: 'JSON only' })
     try {
       const body: unknown = JSON.parse((await readBody(req)) || '{}')
@@ -182,7 +189,8 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
       const result = await opts.handlers[channel](args, 'web')
       sendJson(res, 200, { ok: true, result: result ?? null })
     } catch (e) {
-      sendJson(res, 400, { ok: false, error: e instanceof Error ? e.message : String(e) })
+      const message = e instanceof Error ? e.message : String(e)
+      sendJson(res, message === NOT_ON_PHONE ? 403 : 400, { ok: false, error: message })
     }
   }
 
@@ -192,7 +200,29 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
   const broadcast = (event: string, data: unknown) => {
     for (const c of clients) c.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
   }
-  const offBus = [bus.on('content', () => broadcast('content', {})), bus.on('progress', (key) => broadcast('progress', { key }))]
+  // The manual run's state carries up to 8 kB of output and changes on every
+  // chunk the engine prints: send at most one every RUN_EVENT_MS, always the latest.
+  let runLatest: RunState | null = null
+  let runTimer: NodeJS.Timeout | null = null
+  const flushRun = () => {
+    runTimer = null
+    if (runLatest) broadcast('jobs-run', runLatest)
+    runLatest = null
+  }
+  const offBus = [
+    bus.on('content', () => broadcast('content', {})),
+    bus.on('progress', (key) => broadcast('progress', { key })),
+    jobsEvents.on('changed', () => broadcast('jobs', {})),
+    jobsEvents.on('run', (state) => {
+      if (clients.size === 0) return
+      runLatest = state
+      // A run that just ended is sent at once, so the phone never shows a stale "Running".
+      if (!state.running) {
+        if (runTimer) clearTimeout(runTimer)
+        flushRun()
+      } else runTimer ??= setTimeout(flushRun, RUN_EVENT_MS)
+    }),
+  ]
   const events = (req: IncomingMessage, res: ServerResponse) => {
     if (clients.size >= MAX_EVENT_CLIENTS) {
       const oldest = clients.values().next().value
@@ -223,7 +253,7 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
       const url = new URL(req.url ?? '/', 'http://local')
       if (url.pathname === '/api/events' && req.method === 'GET') return events(req, res)
       if (url.pathname === '/api/content' && req.method === 'GET') return await serveContent(req, res)
-      const m = /^\/api\/call\/([a-z]+:[a-z]+)$/.exec(url.pathname)
+      const m = /^\/api\/call\/([a-z]+:[a-z]+(?:-[a-z]+)*)$/.exec(url.pathname)
       if (m && req.method === 'POST') return await call(req, res, m[1])
       if (url.pathname.startsWith('/api/')) return sendJson(res, 404, { ok: false, error: 'unknown call' })
       if (req.method === 'GET' || req.method === 'HEAD') return await serveStatic(req, res, url.pathname)
@@ -250,6 +280,7 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
             offContent()
             offBus.forEach((off) => off())
             if (heartbeat) clearInterval(heartbeat)
+            if (runTimer) clearTimeout(runTimer)
             for (const c of clients) c.end()
             server.close(() => done())
             server.closeAllConnections()

@@ -1,4 +1,6 @@
 import type { JobsApi } from '../../shared/jobs'
+import { isWebClient } from '../platform'
+import { createWebJobsApi } from '../webApi'
 
 declare global {
   interface Window {
@@ -7,5 +9,10 @@ declare global {
   }
 }
 
-/** The Jobs bridge, or null where there is none (the phone's browser). */
-export const jobsBridge = (): JobsApi | null => window.jobs ?? null
+let web: JobsApi | null = null
+
+/** The Jobs bridge: the preload's on the Mac, the HTTP one on the phone. */
+export const jobsBridge = (): JobsApi | null => window.jobs ?? (isWebClient ? (web ??= createWebJobsApi()) : null)
+
+/** True on the phone: Reveal in Finder and the Journey are hidden, links are plain anchors. */
+export const onPhone = isWebClient

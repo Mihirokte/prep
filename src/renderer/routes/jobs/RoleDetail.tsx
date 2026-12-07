@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
+import { Dialog } from 'radix-ui'
 import { displayCompany, jsonDict, jsonStrings, localText, promptTitle, words, type Opportunity, type OpportunityDetail, type PromptMatch } from '../../../shared/jobs'
 import { fallbackRoutes, profileLink, routeLink } from '../../../shared/jobsLinks'
-import { jobsBridge } from '../../jobs/api'
+import { jobsBridge, onPhone } from '../../jobs/api'
 import { hrefs } from '../../jobs/route'
 import { useJobsDetail } from '../../jobs/store'
 import { Button } from '../../ui/button'
@@ -14,31 +15,27 @@ import { Card, JsonBlock, LinkText, Score, Status } from './common'
 
 const fetchDetail = async (id: string): Promise<OpportunityDetail | null> => (await jobsBridge()?.opportunity(id)) ?? null
 
-export function RoleDetail({ opp, match, version }: { opp: Opportunity; match: PromptMatch | null; version: number }) {
+export function RoleDetail({ opp, match, version, sheet = false }: { opp: Opportunity; match: PromptMatch | null; version: number; sheet?: boolean }) {
   const { data, error } = useJobsDetail(opp.id, fetchDetail)
   const comp = jsonDict(opp.compJson)
     .map(([k, v]) => `${k} ${v}`)
     .join(' · ')
   const stack = jsonStrings(opp.stackJson).join(', ')
-  return (
-    <DetailPanel
-      title={opp.title}
-      meta={
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <span>{displayCompany(opp)}</span>
-          <Status status={opp.status} />
-        </span>
-      }
-      actions={
-        opp.rawItemId && (
-          <Button asChild variant="secondary" size="sm">
-            <a href={hrefs.journey(opp.rawItemId)} title="How this was parsed, extracted, classified and stored">
-              Journey
-            </a>
-          </Button>
-        )
-      }
-    >
+  const meta = (
+    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <span>{displayCompany(opp)}</span>
+      <Status status={opp.status} />
+    </span>
+  )
+  // The Journey reads raw files, so it is on the Mac only.
+  const actions = opp.rawItemId && !onPhone && (
+    <Button asChild variant="secondary" size="sm">
+      <a href={hrefs.journey(opp.rawItemId)} title="How this was parsed, extracted, classified and stored">
+        Journey
+      </a>
+    </Button>
+  )
+  const body = (
       <div className="space-y-3">
         {error && <p className="text-danger">{error}</p>}
         <Card title={`Why it matches ${promptTitle(version)}`} meta={match && <Score score={match.score} kind="match" />}>
@@ -117,7 +114,28 @@ export function RoleDetail({ opp, match, version }: { opp: Opportunity; match: P
           </Card>
         )}
       </div>
-    </DetailPanel>
+  )
+  if (!sheet) {
+    return (
+      <DetailPanel title={opp.title} meta={meta} actions={actions}>
+        {body}
+      </DetailPanel>
+    )
+  }
+  // In the phone's full-screen sheet: the sheet is the panel, the title is the dialog's.
+  return (
+    <article className="min-w-0">
+      <header className="mb-4">
+        <Dialog.Title asChild>
+          <h2 className="break-words">{opp.title}</h2>
+        </Dialog.Title>
+        <div className="label mt-1 flex flex-wrap items-center justify-between gap-2">
+          {meta}
+          {actions}
+        </div>
+      </header>
+      {body}
+    </article>
   )
 }
 

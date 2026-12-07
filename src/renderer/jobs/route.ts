@@ -25,6 +25,11 @@ export const JOBS_SCREENS: { screen: JobsScreen; label: string; href: string }[]
   { screen: 'storage', label: 'Storage', href: '#/jobs/storage' },
 ]
 
+/** Journey and Storage show files on the Mac; the phone has the other three. */
+export const MAC_ONLY_SCREENS: ReadonlySet<JobsScreen> = new Set(['journey', 'storage'])
+
+export const PHONE_SCREENS = JOBS_SCREENS.filter((s) => !MAC_ONLY_SCREENS.has(s.screen))
+
 const decode = (s: string | undefined): string | null => {
   if (!s) return null
   try {

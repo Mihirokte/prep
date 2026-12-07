@@ -1,9 +1,11 @@
 import type { PrepApi, TutorQuestionsResult, TutorVerifyResult } from '../shared/api'
+import type { JobsApi, PromptSaveResult, RunState } from '../shared/jobs'
 import type { Content } from '../shared/types'
 
-// The PrepApi for a browser: the same calls the Mac window makes over IPC, sent
-// to the Mac over HTTP. The assistant and the tutor's generate and verify are
-// not offered; the pages never show them in a browser.
+// The PrepApi and JobsApi for a browser: the same calls the Mac window makes
+// over IPC, sent to the Mac over HTTP. The assistant, the tutor's generate and
+// verify, and the Jobs calls that touch files (Reveal, the Journey) or open
+// links from the Mac are not offered; the pages never show them in a browser.
 
 const MAC_ONLY = 'This runs on the Mac, not on the phone.'
 
@@ -18,9 +20,16 @@ async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   return body.result as T
 }
 
-/** One shared EventSource; the browser reconnects it by itself. */
+type Subs = {
+  content: Set<() => void>
+  progress: Set<(key: string) => void>
+  jobs: Set<() => void>
+  run: Set<(state: RunState) => void>
+}
+
+/** One EventSource for the whole page, opened on first use; the browser reconnects it by itself. */
 function listen() {
-  const subs = { content: new Set<() => void>(), progress: new Set<(key: string) => void>() }
+  const subs: Subs = { content: new Set(), progress: new Set(), jobs: new Set(), run: new Set() }
   let source: EventSource | null = null
   let opened = false
   const ensure = () => {
@@ -28,7 +37,10 @@ function listen() {
     source = new EventSource('./api/events')
     source.addEventListener('hello', () => {
       // A reconnect may have missed writes: ask everyone to re-read.
-      if (opened) subs.progress.forEach((cb) => cb('*'))
+      if (opened) {
+        subs.progress.forEach((cb) => cb('*'))
+        subs.jobs.forEach((cb) => cb())
+      }
       opened = true
     })
     source.addEventListener('content', () => subs.content.forEach((cb) => cb()))
@@ -36,28 +48,49 @@ function listen() {
       const key = (JSON.parse((e as MessageEvent<string>).data) as { key: string }).key
       subs.progress.forEach((cb) => cb(key))
     })
+    source.addEventListener('jobs', () => subs.jobs.forEach((cb) => cb()))
+    source.addEventListener('jobs-run', (e) => {
+      const state = JSON.parse((e as MessageEvent<string>).data) as RunState
+      subs.run.forEach((cb) => cb(state))
+    })
+  }
+  const add = <T>(set: Set<T>, cb: T) => {
+    ensure()
+    set.add(cb)
+    return () => void set.delete(cb)
+  }
+  /** Run `cb` when the page comes back to the screen: a phone asleep hears no events. */
+  const onVisible = (cb: () => void) => {
+    const visible = () => document.visibilityState === 'visible' && cb()
+    document.addEventListener('visibilitychange', visible)
+    return () => document.removeEventListener('visibilitychange', visible)
   }
   return {
-    onContent(cb: () => void) {
-      ensure()
-      subs.content.add(cb)
-      return () => void subs.content.delete(cb)
-    },
+    onContent: (cb: () => void) => add(subs.content, cb),
     onProgress(cb: (key: string) => void) {
-      ensure()
-      subs.progress.add(cb)
-      const visible = () => document.visibilityState === 'visible' && cb('*')
-      document.addEventListener('visibilitychange', visible)
+      const off = add(subs.progress, cb)
+      const offVisible = onVisible(() => cb('*'))
       return () => {
-        subs.progress.delete(cb)
-        document.removeEventListener('visibilitychange', visible)
+        off()
+        offVisible()
       }
     },
+    onJobs(cb: () => void) {
+      const off = add(subs.jobs, cb)
+      const offVisible = onVisible(cb)
+      return () => {
+        off()
+        offVisible()
+      }
+    },
+    onRun: (cb: (state: RunState) => void) => add(subs.run, cb),
   }
 }
 
+let shared: ReturnType<typeof listen> | null = null
+const events = () => (shared ??= listen())
+
 export function createWebApi(): PrepApi {
-  const events = listen()
   const macOnly = () => Promise.reject(new Error(MAC_ONLY))
   const none = () => () => {}
   return {
@@ -68,7 +101,7 @@ export function createWebApi(): PrepApi {
         return (await res.json()) as Content
       },
       onChanged: (cb) =>
-        events.onContent(() => {
+        events().onContent(() => {
           void fetch('./api/content')
             .then((r) => r.json() as Promise<Content>)
             .then(cb)
@@ -78,7 +111,7 @@ export function createWebApi(): PrepApi {
       get: (key) => call<string | null>('progress:get', key),
       set: (key, value) => call<void>('progress:set', key, value),
       remove: () => Promise.resolve(),
-      onChanged: (cb) => events.onProgress(cb),
+      onChanged: (cb) => events().onProgress(cb),
     },
     agent: {
       run: macOnly,
@@ -100,5 +133,26 @@ export function createWebApi(): PrepApi {
       onProgress: none,
     },
     onMenu: none,
+  }
+}
+
+/** Jobs over HTTP: read the snapshot, a run and a role; save the prompt, Run
+ *  now and Cancel. The database watch and the run's output arrive on the
+ *  page's event stream. Journey, Reveal and open-from-main stay on the Mac;
+ *  the phone's pages open links as plain anchors instead. */
+export function createWebJobsApi(): JobsApi {
+  return {
+    snapshot: () => call('jobs:snapshot'),
+    journey: () => Promise.reject(new Error('The Journey is on the Mac.')),
+    runDetail: (id) => call('jobs:run-detail', id),
+    opportunity: (id) => call('jobs:opportunity', id),
+    runState: () => call('jobs:run-state'),
+    runNow: () => call('jobs:run'),
+    savePrompt: (text, andRun) => call<PromptSaveResult>('jobs:prompt-save', text, andRun),
+    cancel: () => call<void>('jobs:cancel'),
+    open: () => Promise.resolve(false),
+    reveal: () => Promise.resolve({ ok: false, error: 'Reveal in Finder is on the Mac.' }),
+    onChanged: (cb) => events().onJobs(cb),
+    onRun: (cb) => events().onRun(cb),
   }
 }

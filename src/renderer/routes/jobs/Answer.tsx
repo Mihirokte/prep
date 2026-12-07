@@ -56,8 +56,8 @@ export function Answer({ answer, version, known }: { answer: PromptAnswer | null
     )
   }
   return (
-    <figure className="rounded-[var(--r-lg)] border border-hair bg-sunken px-6 py-5">
-      <figcaption className="label">
+    <figure className="rounded-[var(--r-lg)] border border-hair bg-sunken px-4 py-4 sm:px-6 sm:py-5">
+      <figcaption className="label [overflow-wrap:anywhere]">
         What the crawler found for {promptTitle(version)} · {shortDate(answer.createdAt)} · {answer.agent ?? 'rules summary'} ·{' '}
         <a href={hrefs.run(answer.runId)}>{answer.runId}</a>
       </figcaption>

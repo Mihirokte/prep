@@ -1,12 +1,19 @@
 import { useState, type ReactNode } from 'react'
 import { prettyJson, words, type RevealRef } from '../../../shared/jobs'
-import { linkTarget } from '../../../shared/jobsLinks'
-import { jobsBridge } from '../../jobs/api'
+import { checkedLink, linkTarget } from '../../../shared/jobsLinks'
+import { jobsBridge, onPhone } from '../../jobs/api'
+import { NARROW, useMedia } from '../../useMedia'
 import { Button } from '../../ui/button'
 import { CodeBlock, StatusChip, type Tone } from '../../ui/layout'
 
 // Small pieces every Jobs screen shares: status words, links that go through
-// the main process's link check, Reveal in Finder by record, JSON blocks.
+// the link check, Reveal in Finder by record, JSON blocks, and the phone layout switch.
+
+/** A phone-sized pane (under 768px): one column, rows that expand, a full-screen role sheet. */
+export const usePhoneLayout = (): boolean => useMedia(NARROW)
+
+/** Code and JSON blocks wrap their lines in the phone layout, so nothing scrolls sideways. */
+export const WRAP_CODE = '[&_pre]:whitespace-pre-wrap [&_pre]:[overflow-wrap:anywhere]'
 
 const TONES: Record<string, Tone> = {
   ok: 'success',
@@ -64,10 +71,22 @@ const LINK =
   'cursor-pointer text-left text-brand underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-[3px] break-all hover:decoration-current'
 
 /** Crawled text as a link when it is one the app may open (http(s) with a
- *  host, or mailto: a valid address); plain selectable text otherwise. */
+ *  host, or mailto: a valid address); plain selectable text otherwise. On the
+ *  Mac the main process opens it; on the phone it is a plain anchor that opens
+ *  in the phone's browser, after the same check. */
 export function LinkText({ text, link, children }: { text: string; link?: string | null; children?: ReactNode }) {
   const target = linkTarget(text, link)
   if (!target) return <span className="break-all select-text">{children ?? text}</span>
+  if (onPhone) {
+    // The same check main runs before it opens anything; the href is its normalised result.
+    const href = checkedLink(target)
+    if (!href) return <span className="break-all select-text">{children ?? text}</span>
+    return (
+      <a data-link="" className={LINK} href={href} target="_blank" rel="noopener noreferrer" title={href}>
+        {children ?? text}
+      </a>
+    )
+  }
   return (
     <button type="button" data-link="" className={LINK} title={target} onClick={() => void jobsBridge()?.open(target)}>
       {children ?? text}
@@ -76,8 +95,14 @@ export function LinkText({ text, link, children }: { text: string; link?: string
 }
 
 /** Reveal in Finder for a recorded file. The page names the record; the main
- *  process looks up the path and checks it before Finder sees it. */
+ *  process looks up the path and checks it before Finder sees it. Mac only:
+ *  the phone shows nothing. */
 export function RevealButton({ target, label = 'Reveal in Finder' }: { target: RevealRef; label?: string }) {
+  if (onPhone) return null
+  return <Reveal target={target} label={label} />
+}
+
+function Reveal({ target, label }: { target: RevealRef; label: string }) {
   const [error, setError] = useState<string | null>(null)
   const reveal = async () => {
     const r = await jobsBridge()?.reveal(target)
@@ -98,7 +123,8 @@ export function RevealButton({ target, label = 'Reveal in Finder' }: { target: R
 }
 
 export function JsonBlock({ json, label }: { json: string; label?: string }) {
-  return <CodeBlock value={prettyJson(json)} label={label} maxHeight={280} />
+  const phone = usePhoneLayout()
+  return <CodeBlock value={prettyJson(json)} label={label} maxHeight={280} className={phone ? WRAP_CODE : undefined} />
 }
 
 /** A panel-like card for one block of detail. */

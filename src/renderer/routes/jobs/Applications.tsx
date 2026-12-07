@@ -1,15 +1,16 @@
 import { groupApplications, localText, relativeText, segmentTitle, type JobsSnapshot } from '../../../shared/jobs'
-import { webLink } from '../../../shared/jobsLinks'
-import { jobsBridge } from '../../jobs/api'
+import { checkedLink, webLink } from '../../../shared/jobsLinks'
+import { jobsBridge, onPhone } from '../../jobs/api'
 import { Button } from '../../ui/button'
 import { EmptyState, PageHeader } from '../../ui/layout'
-import { CompanyHead, Mono, RevealButton, Status } from './common'
+import { CompanyHead, Mono, RevealButton, Status, usePhoneLayout } from './common'
 
 // Applications, grouped by company like every job listing: the company most
 // recently touched first, each application with its state, notes and folder.
 
 export function Applications({ snapshot }: { snapshot: JobsSnapshot }) {
   const groups = groupApplications(snapshot.applications)
+  const phone = usePhoneLayout()
   return (
     <>
       <PageHeader title="Applications" description="Where each application stands, from preparing to an offer, grouped by company." />
@@ -30,7 +31,7 @@ export function Applications({ snapshot }: { snapshot: JobsSnapshot }) {
               />
               <ul className="divide-y divide-hair">
                 {g.items.map((a) => {
-                  const posting = a.url ? webLink(a.url) : null
+                  const posting = a.url ? checkedLink(webLink(a.url)) : null
                   return (
                     <li key={a.id} className="flex flex-wrap items-start gap-x-6 gap-y-2 px-4 py-3">
                       <div className="min-w-0 flex-1">
@@ -45,19 +46,27 @@ export function Applications({ snapshot }: { snapshot: JobsSnapshot }) {
                           </p>
                         )}
                       </div>
-                      <div className="flex flex-col items-end gap-1 text-right">
+                      <div className={phone ? 'flex w-full flex-col items-start gap-2' : 'flex flex-col items-end gap-1 text-right'}>
                         <p className="label">
                           {a.via && <span>via {a.via} · </span>}
                           {a.appliedAt && <span>applied {localText(a.appliedAt)} · </span>}
                           updated {relativeText(a.updatedAt)}
                         </p>
-                        <div className="flex flex-wrap justify-end gap-2">
+                        <div className={phone ? 'flex w-full flex-wrap gap-2' : 'flex flex-wrap justify-end gap-2'}>
                           {a.folder && <RevealButton target={{ kind: 'application', id: a.id }} label="Show folder" />}
-                          {posting && (
-                            <Button variant="secondary" size="sm" title={posting} onClick={() => void jobsBridge()?.open(posting)}>
-                              Open posting
-                            </Button>
-                          )}
+                          {posting &&
+                            (onPhone ? (
+                              // The phone opens the posting in its own browser, after the same link check.
+                              <Button asChild variant="secondary" size={phone ? 'lg' : 'sm'}>
+                                <a href={posting} target="_blank" rel="noopener noreferrer" title={posting}>
+                                  Open posting
+                                </a>
+                              </Button>
+                            ) : (
+                              <Button variant="secondary" size={phone ? 'lg' : 'sm'} title={posting} onClick={() => void jobsBridge()?.open(posting)}>
+                                Open posting
+                              </Button>
+                            ))}
                         </div>
                       </div>
                     </li>

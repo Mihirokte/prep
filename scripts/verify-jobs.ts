@@ -18,6 +18,7 @@ import {
   nextScheduledRun,
   oppLinkId,
   parsePromptSet,
+  phoneSnapshot,
   problemCount,
   promptChanged,
   promptRoles,
@@ -30,12 +31,13 @@ import {
   type PromptVersion,
   type RunState,
 } from '../src/shared/jobs'
-import { JOBS_SCREENS, parseJobsHash } from '../src/renderer/jobs/route'
+import { JOBS_SCREENS, parseJobsHash, PHONE_SCREENS } from '../src/renderer/jobs/route'
 import { checkedLink, fallbackRoutes, isAllowedLink, linkTarget, mailtoLink, routeLink, webLink } from '../src/shared/jobsLinks'
 import { JobsDb, MissingDatabase, withDb } from '../src/main/jobs/db'
 import { promptInput, PROMPT_SET_ARGS, setPrompt } from '../src/main/jobs/prompt'
 import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from '../src/main/jobs/fixture'
 import { applicationDir, jobsHome, rawFile, revealTarget } from '../src/main/jobs/paths'
+import { WEB_JOBS_CHANNELS } from '../src/main/jobs/phone'
 import { RunManager } from '../src/main/jobs/runner'
 import { JobsService } from '../src/main/jobs/service'
 
@@ -443,6 +445,25 @@ check(
   const same = await s2.savePrompt('third', false)
   check('service: the same text keeps its version (created false) and starts nothing', same.ok && !same.created && same.version === 4 && same.run === null)
   s2.dispose()
+}
+
+// ---- 7. The phone ----
+check(
+  'phone: the web may call the snapshot, a run, a role, the run state, save the prompt, Run now and Cancel, and nothing else in Jobs',
+  [...WEB_JOBS_CHANNELS].sort().join() === ['jobs:cancel', 'jobs:opportunity', 'jobs:prompt-save', 'jobs:run', 'jobs:run-detail', 'jobs:run-state', 'jobs:snapshot'].join() &&
+    !['jobs:reveal', 'jobs:open', 'jobs:journey'].some((c) => WEB_JOBS_CHANNELS.has(c)),
+  [...WEB_JOBS_CHANNELS].join(),
+)
+{
+  const phoneSnap = phoneSnapshot({ kind: 'ok', snapshot: snap })
+  const p = phoneSnap.kind === 'ok' ? phoneSnap.snapshot : null
+  check(
+    'phone: the snapshot it gets has every file path blanked and keeps the rows',
+    !!p && p.storage.home === '' && p.storage.dbPath === '' && p.storage.rawDir === '' && p.storage.logsDir === '' && p.rawItems.every((r) => r.path === '') && p.applications.every((a) => a.folder === null) &&
+      !JSON.stringify(p).includes(home) && p.opportunities.length === snap.opportunities.length && p.prompts.length === snap.prompts.length && snap.storage.home === home,
+  )
+  check('phone: a missing database does not name its folder', JSON.stringify(phoneSnapshot({ kind: 'missing', home })) === '{"kind":"missing","home":""}')
+  check('phone: the phone nav has Discover, Activity and Applications; Journey and Storage stay on the Mac', PHONE_SCREENS.map((s) => s.label).join() === 'Discover,Activity,Applications')
 }
 
 rmSync(tmp, { recursive: true, force: true })

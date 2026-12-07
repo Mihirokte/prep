@@ -45,7 +45,8 @@ function JobsPlaceholder() {
 
 type Layout = 'column' | 'data' | 'wide'
 
-const JobsArea = jobsModule && !isWebClient ? jobsModule.default : null
+// The phone gets Jobs too, over HTTP (src/renderer/webApi.ts); the module lists the pages it has.
+const JobsArea = jobsModule ? jobsModule.default : null
 
 const ROUTES: { re: RegExp; render: (m: RegExpExecArray) => React.ReactNode; layout?: Layout }[] = [
   { re: /^#\/jobs(\/.*)?$/, render: (m) => (JobsArea ? <JobsArea hash={m[0]} /> : <JobsPlaceholder />), layout: 'data' },
@@ -191,7 +192,7 @@ export default function App() {
       </div>
 
       {isWebClient ? <Todos open={todosOpen} onClose={() => setTodosOpen(false)} /> : <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} jobs={isWebClient ? undefined : JOBS_NAV} />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} jobs={JOBS_NAV} />
       {!isWebClient && <SelectionAsk root={contentRef} hash={hash} />}
     </div>
   )

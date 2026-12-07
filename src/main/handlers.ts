@@ -6,6 +6,7 @@ import type { ProgressStore } from './progress'
 import type { ContentStore } from './store'
 import type { Tutor } from './tutor'
 import { jobsHandlers } from './jobs/handlers'
+import { WEB_JOBS_CHANNELS } from './jobs/phone'
 
 // One table of calls, used by both doors into the main process: the Mac window
 // (Electron IPC) and the web server that serves the phone. Every argument is
@@ -22,9 +23,12 @@ export interface HandlerContext {
 }
 
 /** What a phone may call: read content, read and write its own progress and
- *  to-do list, and read questions that already exist. The assistant and the
- *  tutor's generate/verify spawn the agent CLI on the Mac, so they stay on the Mac. */
-export const WEB_CHANNELS: ReadonlySet<string> = new Set(['content:get', 'progress:get', 'progress:set', 'tutor:questions'])
+ *  to-do list, read questions that already exist, and the Jobs calls in
+ *  WEB_JOBS_CHANNELS (read the snapshot, a run, a role and the run state; save
+ *  the prompt, Run now, Cancel). The assistant and the tutor's generate/verify
+ *  spawn the agent CLI on the Mac, so they stay on the Mac, as do Reveal in
+ *  Finder, opening links from main and the Journey. */
+export const WEB_CHANNELS: ReadonlySet<string> = new Set(['content:get', 'progress:get', 'progress:set', 'tutor:questions', ...WEB_JOBS_CHANNELS])
 const WEB_PROGRESS_KEYS: ReadonlySet<string> = new Set([PROGRESS_KEY, TODOS_KEY])
 
 const str = (v: unknown, max: number, what: string): string => {
@@ -88,7 +92,7 @@ export function createHandlers(ctx: HandlerContext): Record<string, Handler> {
     'tutor:clear': ([id]) => tutor.clearQuestions(str(id, 300, 'lesson id')),
     'tutor:verify': ([id, code]) => tutor.verify(str(id, 300, 'problem id'), str(code, 100_000, 'code')),
     'tutor:cancel': () => tutor.cancel(),
-    // Jobs (Mac only; not in WEB_CHANNELS): src/main/jobs/handlers.ts
+    // Jobs: src/main/jobs/handlers.ts. Only WEB_JOBS_CHANNELS reach the phone.
     ...jobsHandlers(),
   }
 }

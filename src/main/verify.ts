@@ -15,7 +15,7 @@ import { type AppHandles, startApp } from './app'
 import { bus } from './events'
 import { PROGRESS_KEY } from '../shared/progressMerge'
 import { TODOS_KEY } from '../shared/todos'
-import { prepareJobsHome, verifyJobs } from './jobs/verify'
+import { prepareJobsHome, verifyJobs, verifyJobsPhone } from './jobs/verify'
 
 // End-to-end verification of the real app, run with `npm run verify:app`.
 // Uses a throwaway data directory, so the user's own store is never touched.
@@ -826,7 +826,7 @@ async function features(h: AppHandles, win: BrowserWindow) {
     c.areas.reduce((n, a) => n + a.drills.length, 0) +
     c.companies.length +
     c.patterns.length +
-    JOBS_SCREENS.length // the Jobs pages, Mac only
+    JOBS_SCREENS.length // the Jobs pages (the phone lists three of them)
   check(
     '⌘K palette lists every record and navigates',
     items === expected && landed.startsWith('#/'),
@@ -1415,7 +1415,13 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
   const blocked = await Promise.all(
     ['agent:run', 'agent:apply', 'agent:undo', 'agent:memory', 'tutor:generate', 'tutor:verify', 'tutor:clear', 'progress:remove'].map((c) => call(c, 'x')),
   )
-  check('the assistant, tutor generation and review, and progress removal are not reachable from the web', blocked.every((r) => r.status === 404), blocked.map((r) => r.status).join(','))
+  check(
+    'the assistant, tutor generation and review, and progress removal are refused on the web (403 "not available on the phone")',
+    blocked.every((r) => r.status === 403 && r.json.error === 'not available on the phone'),
+    blocked.map((r) => r.status).join(','),
+  )
+  const notACall = await call('nothing:here')
+  check('a call the app does not have is 404 on the web', notACall.status === 404, String(notACall.status))
   const badKey = await call('progress:get', 'persist:other')
   const readKey = await call('tutor:questions', 'no-such-lesson')
   check('the web can touch only the two progress keys, and can read existing questions', badKey.status === 400 && readKey.status === 200, `${badKey.status}/${readKey.status}`)
@@ -1601,6 +1607,9 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
   const clickedDelete = await js<boolean>(phone, `(() => { const b = document.querySelector('#todos button[aria-label="Delete: Re-read the caching lesson"]'); b?.click(); return !!b })()`)
   const gone = await waitFor(hasTodo, (v) => v?.deleted === true, 4000, 'the delete to reach the Mac').catch(() => null)
   check('deleting a to-do on the phone is stored on the Mac', gone?.deleted === true, `clicked ${clickedDelete}; ${JSON.stringify(await hasTodo())}`)
+
+  // Jobs on the phone: the allowlist, live refresh, the 390px layout, and saving the prompt.
+  await verifyJobsPhone({ phone, userData, port, login: PHONE_LOGIN, visit, shot, check, js })
 
   check('no renderer errors or CSP violations on the phone page', phoneErrors.length === 0, phoneErrors.slice(0, 3).join(' | '))
   phone.destroy()

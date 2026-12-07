@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { activePrompt, type PromptSaveResult, type RunState, type SnapshotResult } from '../../shared/jobs'
-import { jobsBridge } from './api'
+import { jobsBridge, onPhone } from './api'
 
 // The Jobs data in the page: one shared snapshot, re-read whenever the main
 // process says the database changed (it watches the files; the page never
@@ -49,17 +49,26 @@ function start() {
   const api = jobsBridge()
   if (started || !api) return
   started = true
-  api.onChanged(() => void load())
+  const readRun = () =>
+    void api.runState().then(
+      (s) => {
+        run = s
+        emit()
+      },
+      (e: unknown) => console.warn('could not read the run state:', e),
+    )
+  api.onChanged(() => {
+    void load()
+    // The phone may have slept through the run's events; ask for where it stands.
+    if (onPhone) readRun()
+  })
   api.onRun((s) => {
     const finished = run?.running && !s.running
     run = s
     emit()
     if (finished) void load()
   })
-  void api.runState().then((s) => {
-    run = s
-    emit()
-  })
+  readRun()
   void load()
 }
 

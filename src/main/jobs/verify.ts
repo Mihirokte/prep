@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron'
 import { chmodSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import http from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import os from 'node:os'
 import path from 'node:path'
@@ -75,6 +76,17 @@ const STAND_IN = [
   'echo "collecting board_api" >&2',
   'i=0; while [ $i -lt 300 ]; do sleep 0.1; i=$((i+1)); done',
 ].join('\n')
+
+/** Put the stand-in engine where settings.json's jobs.repoPath points; returns the repo folder. */
+export function installStandIn(userData: string): string {
+  const repo = path.join(path.dirname(home), 'repo')
+  mkdirSync(path.join(repo, '.venv', 'bin'), { recursive: true })
+  const python = path.join(repo, '.venv', 'bin', 'python')
+  writeFileSync(python, STAND_IN)
+  chmodSync(python, 0o755)
+  writeFileSync(path.join(userData, 'settings.json'), JSON.stringify({ jobs: { repoPath: repo } }))
+  return repo
+}
 
 export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   const { win, visit, shot, check, js } = kit
@@ -233,12 +245,7 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   check('Jobs: a database write shows on screen without a reload', live.includes(newRun), `${Date.now() - t0} ms`)
 
   // The prompt: save, no-op, save and run, switch versions, edit from an old one.
-  const repo = path.join(path.dirname(home), 'repo')
-  mkdirSync(path.join(repo, '.venv', 'bin'), { recursive: true })
-  const python = path.join(repo, '.venv', 'bin', 'python')
-  writeFileSync(python, STAND_IN)
-  chmodSync(python, 0o755)
-  writeFileSync(path.join(kit.userData, 'settings.json'), JSON.stringify({ jobs: { repoPath: repo } }))
+  const repo = installStandIn(kit.userData)
   await visit(win, '#/jobs')
   await until(text, (x) => x.includes('Runs use Prompt 2.'), 4000)
   const idle = { save: await buttonState('Save'), run: await buttonState('Run now'), saveRun: await buttonState('Save and run') }
@@ -466,4 +473,306 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
     audit.report()
   }
   await js(win, `localStorage.setItem('prep.theme', 'night'); document.documentElement.classList.add('dark')`)
+}
+
+// ---------------------------------------------------------------------------
+// The phone: Jobs over the web server and at 390px.
+
+export interface JobsPhoneKit {
+  /** A 390px window on the web server, with the owner's Tailscale login on every request. */
+  phone: BrowserWindow
+  userData: string
+  port: number
+  login: string
+  visit(win: BrowserWindow, route: string): Promise<{ text: string }>
+  shot(win: BrowserWindow, name: string): Promise<void>
+  check(name: string, ok: boolean, detail?: string): boolean
+  js<T>(win: BrowserWindow, code: string): Promise<T>
+}
+
+interface WebReply {
+  status: number
+  json: { ok: boolean; result?: unknown; error?: string } | null
+}
+
+function webCall(port: number, login: string | null, channel: string, ...args: unknown[]): Promise<WebReply> {
+  const body = JSON.stringify({ args })
+  const headers: Record<string, string> = { 'content-type': 'application/json', 'content-length': String(Buffer.byteLength(body)) }
+  if (login) headers['tailscale-user-login'] = login
+  return new Promise((resolve, reject) => {
+    const req = http.request({ host: '127.0.0.1', port, method: 'POST', path: `/api/call/${channel}`, headers }, (res) => {
+      const chunks: Buffer[] = []
+      res.on('data', (c: Buffer) => chunks.push(c))
+      res.on('end', () => {
+        let json: WebReply['json'] = null
+        try {
+          json = JSON.parse(Buffer.concat(chunks).toString() || 'null') as WebReply['json']
+        } catch {
+          json = { ok: false, error: 'not JSON' }
+        }
+        resolve({ status: res.statusCode ?? 0, json })
+      })
+    })
+    req.on('error', reject)
+    req.end(body)
+  })
+}
+
+/** The phone's event stream, read from Node: everything heard so far. */
+function listenEvents(port: number, login: string): { heard: () => string; close: () => void } {
+  const chunks: string[] = []
+  const req = http.request({ host: '127.0.0.1', port, path: '/api/events', headers: { 'tailscale-user-login': login } }, (res) => {
+    res.setEncoding('utf8')
+    res.on('data', (c: string) => chunks.push(c))
+  })
+  req.on('error', () => chunks.push('[stream closed]'))
+  req.end()
+  return { heard: () => chunks.join(''), close: () => req.destroy() }
+}
+
+export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
+  const { phone, port, login, visit, shot, check, js } = kit
+  if (!home) {
+    check('Jobs phone: synthetic JOBCRAWLER_HOME prepared', false, 'prepareJobsHome was not called')
+    return
+  }
+  process.env.JOBCRAWLER_HOME = home
+  installStandIn(kit.userData)
+  const call = (channel: string, ...args: unknown[]) => webCall(port, login, channel, ...args)
+
+  // -- the allowlist, over the web server --
+  const snap = await call('jobs:snapshot')
+  const s = (snap.json?.result ?? null) as { kind: string; snapshot?: { prompts: { version: number; active: boolean; text: string }[]; storage: { home: string; dbPath: string }; rawItems: { path: string }[]; applications: { folder: string | null }[] } } | null
+  const shape = s?.kind === 'ok' && s.snapshot ? s.snapshot : null
+  const reads = await Promise.all([call('jobs:opportunity', FIXTURE.opps.northwind), call('jobs:run-detail', FIXTURE.runs.latest), call('jobs:run-state')])
+  check(
+    'Jobs phone: the snapshot (with the prompt list), a role, a run and the run state are readable over the web',
+    snap.status === 200 && !!shape && shape.prompts.length >= 2 && reads.every((r) => r.status === 200 && r.json?.ok === true) && (reads[0].json?.result as { company?: { name?: string } } | null)?.company?.name === 'Northwind Labs',
+    [snap, ...reads].map((r) => r.status).join(','),
+  )
+  check(
+    'Jobs phone: the web snapshot carries no file paths (data folder, raw files, application folders)',
+    !!shape && shape.storage.home === '' && shape.storage.dbPath === '' && shape.rawItems.every((r) => r.path === '') && shape.applications.every((a) => a.folder === null) && !JSON.stringify(shape).includes(home),
+  )
+  const refused = await Promise.all([
+    call('jobs:reveal', { kind: 'place', place: 'home' }),
+    call('jobs:open', 'https://example.com/'),
+    call('jobs:journey', FIXTURE.raw.northwind),
+  ])
+  const unknown = await call('jobs:nope')
+  const anonymous = await webCall(port, null, 'jobs:snapshot')
+  const stranger = await webCall(port, 'someone@else.com', 'jobs:prompt-save', 'x', false)
+  check(
+    'Jobs phone: Reveal, open-from-main and the Journey are refused with 403 "not available on the phone"; an unknown call is 404',
+    refused.every((r) => r.status === 403 && r.json?.error === 'not available on the phone') && unknown.status === 404,
+    `${refused.map((r) => `${r.status} ${r.json?.error}`).join(' | ')}; unknown ${unknown.status}`,
+  )
+  check('Jobs phone: every Jobs call still needs the owner login', anonymous.status === 403 && stranger.status === 403, `${anonymous.status}/${stranger.status}`)
+
+  // -- live refresh and the run's progress, on the event stream --
+  const stream = listenEvents(port, login)
+  await until(async () => stream.heard(), (t) => t.includes('event: hello'), 4000)
+  const db = new DatabaseSync(dbFile(home))
+  try {
+    db.prepare(`INSERT OR IGNORE INTO runs (id, "trigger", started_at, finished_at, status, summary_json, prompt_id) VALUES ('run_20260106T090000Z_ph01', 'schedule', '2026-01-06T09:00:00Z', '2026-01-06T09:01:00Z', 'ok', '{}', 2)`).run()
+  } finally {
+    db.close()
+  }
+  const changed = await until(async () => stream.heard(), (t) => t.includes('event: jobs\n'), 8000)
+  check('Jobs phone: a database write reaches the phone as a "jobs" event', changed.includes('event: jobs\n'))
+  const started = await call('jobs:run')
+  const streaming = await until(async () => stream.heard(), (t) => t.includes('event: jobs-run') && t.includes(NEW_RUN_ID) && t.includes('collecting board_api'), 6000)
+  const cancel = await call('jobs:cancel')
+  const ended = await until(async () => stream.heard(), (t) => t.includes('"exitCode":143'), 6000)
+  stream.close()
+  check(
+    'Jobs phone: Run now and Cancel work from the web, and the run streams its id, output and end over the event stream',
+    started.status === 200 && cancel.status === 200 && streaming.includes(NEW_RUN_ID) && streaming.includes('collecting board_api') && ended.includes('"running":false'),
+    `run ${started.status}, cancel ${cancel.status}`,
+  )
+
+  // -- the pages at 390px --
+  // Earlier phone checks leave the to-do sheet open; the Jobs pages start from the plain page.
+  await js(phone, `document.querySelector('#todos button[aria-label="Close"]')?.click()`)
+  await sleep(150)
+  const text = () => js<string>(phone, `document.querySelector('[data-scroll]')?.innerText ?? ''`)
+  const sheetText = () => js<string>(phone, `document.querySelector('[data-slot=role-sheet]')?.innerText ?? ''`)
+  const has = (t: string, ...parts: string[]) => parts.every((p) => t.includes(p))
+  /** Sideways overflow on the page, its pane, or inside any scroller other than the version strip. */
+  const sideways = () =>
+    js<string[]>(
+      phone,
+      `(() => { const out = []; const de = document.documentElement; if (de.scrollWidth > de.clientWidth + 1) out.push('document +' + (de.scrollWidth - de.clientWidth))
+        for (const el of document.querySelectorAll('#root *, [data-slot=role-sheet], [data-slot=role-sheet] *')) {
+          if (el.closest('[data-slot=version-strip]')) continue
+          const ox = getComputedStyle(el).overflowX
+          const scrolls = el.scrollWidth > el.clientWidth + 1 && (ox === 'auto' || ox === 'scroll' || el.hasAttribute('data-scroll'))
+          const pokes = el.getBoundingClientRect().right > innerWidth + 1 && el.getBoundingClientRect().width > 0 && !el.closest('[data-slot=version-strip]')
+          if (scrolls || pokes) out.push(el.tagName.toLowerCase() + '.' + String(el.className).slice(0, 50) + (scrolls ? ' scrolls +' + (el.scrollWidth - el.clientWidth) : ' right ' + Math.round(el.getBoundingClientRect().right)))
+          if (out.length > 4) break
+        }
+        return out })()`,
+    )
+  const wide: string[] = []
+  const P2 = FIXTURE.prompts.active.version
+
+  await visit(phone, `#/jobs/prompt/${P2}`)
+  const discover = await until(text, (t) => has(t, 'Search prompt', 'What the crawler found for Prompt 2', 'Tiny Forge'), 6000)
+  const nav = await js<{ area: string[]; current: string; entries: string[] }>(
+    phone,
+    `(() => { const n = document.querySelector('nav[aria-label="Sidebar"]'); return { area: [...n.querySelectorAll('[aria-label=Area] a')].map((a) => a.textContent), current: n.querySelector('[aria-label=Area] a[aria-current=page]')?.textContent ?? '', entries: [...n.querySelectorAll('a.side-item')].map((a) => a.textContent.trim()).filter((t) => t !== 'mihirokte.info') } })()`,
+  )
+  check(
+    'Jobs phone: the phone nav has the Prep / Jobs switch, and Jobs lists Discover, Activity and Applications',
+    nav.area.join() === 'Prep,Jobs' && nav.current === 'Jobs' && nav.entries.join() === 'Discover,Activity,Applications',
+    JSON.stringify(nav),
+  )
+  const layout = await js<{ order: number[]; strip: { oneLine: boolean; overflowX: string; tabH: number }; rows: string[]; rolesShown: number; saveH: number; rowH: number }>(
+    phone,
+    `(() => { const sc = document.querySelector('[data-scroll]'); const top = (sel) => { const e = sc.querySelector(sel); return e ? Math.round(e.getBoundingClientRect().top + sc.scrollTop) : -1 }
+      const strip = sc.querySelector('[data-slot=version-strip]'); const lis = [...strip.children]
+      const save = [...sc.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Save')
+      const row = sc.querySelector('[data-slot=company-rows] button[aria-expanded]')
+      return { order: [top('#jobs-prompt'), top('nav[aria-label="Prompt versions"]'), top('[data-answer]'), top('[data-slot=company-rows]')],
+        strip: { oneLine: lis.every((l) => l.offsetTop === lis[0].offsetTop), overflowX: getComputedStyle(strip).overflowX, tabH: Math.min(...lis.map((l) => l.firstElementChild.getBoundingClientRect().height)) },
+        rows: [...sc.querySelectorAll('[data-slot=company-rows] > li')].map((l) => l.dataset.company), rolesShown: sc.querySelectorAll('[data-slot=company-rows] a[data-role]').length,
+        saveH: save ? Math.round(save.getBoundingClientRect().height) : 0, rowH: row ? Math.round(row.getBoundingClientRect().height) : 0 } })()`,
+  )
+  const ordered = layout.order.every((y, i) => y >= 0 && (i === 0 || y > layout.order[i - 1]))
+  check(
+    'Jobs phone: Discover reads top to bottom as prompt box, version tabs, the answer, then companies',
+    ordered && discover.indexOf('Small teams stand out') < discover.indexOf('Tiny Forge', discover.indexOf('Small teams stand out') + 40),
+    JSON.stringify(layout.order),
+  )
+  check('Jobs phone: the version tabs stay on one line in a strip that scrolls sideways by itself', layout.strip.oneLine && layout.strip.overflowX === 'auto', JSON.stringify(layout.strip))
+  check(
+    'Jobs phone: matches are one row per company, collapsed, best first',
+    layout.rows.join() === 'Tiny Forge,Sam Sample,Northwind Labs,Contoso' && layout.rolesShown === 0,
+    `${layout.rows.join()} · ${layout.rolesShown} roles shown`,
+  )
+  check('Jobs phone: Save, the version tabs and the company rows are at least 44px tall', layout.saveH >= 44 && layout.strip.tabH >= 44 && layout.rowH >= 44, JSON.stringify({ save: layout.saveH, tab: layout.strip.tabH, row: layout.rowH }))
+  await shot(phone, 'phone-jobs-discover')
+  wide.push(...(await sideways()).map((w) => `discover: ${w}`))
+
+  // Expand a company, open a role in the full-screen sheet, close it.
+  await js(phone, `[...document.querySelectorAll('[data-slot=company-rows] > li')].find((l) => l.dataset.company === 'Northwind Labs')?.querySelector('button')?.click()`)
+  await sleep(150)
+  const expanded = await js<{ open: boolean; roles: string[] }>(
+    phone,
+    `(() => { const li = [...document.querySelectorAll('[data-slot=company-rows] > li')].find((l) => l.dataset.company === 'Northwind Labs'); return { open: li?.querySelector('button')?.getAttribute('aria-expanded') === 'true', roles: [...(li?.querySelectorAll('a[data-role]') ?? [])].map((a) => a.dataset.role) } })()`,
+  )
+  check('Jobs phone: a company row expands to its roles', expanded.open && expanded.roles.length === 2 && expanded.roles.includes(FIXTURE.opps.northwind), JSON.stringify(expanded))
+  await js(phone, `document.querySelector('[data-scroll] a[data-role="${FIXTURE.opps.northwind}"]')?.scrollIntoView({ block: 'center' })`)
+  await shot(phone, 'phone-jobs-company-open')
+  const scrolledTo = await js<number>(phone, `document.querySelector('[data-scroll]').scrollTop`)
+  await js(phone, `document.querySelector('[data-scroll] a[data-role="${FIXTURE.opps.northwind}"]')?.click()`)
+  const sheet = await until(sheetText, (t) => has(t, 'Why it matches Prompt 2', 'Ways to apply', 'ada@northwind.example.com'), 6000)
+  const sheetBox = await js<{ x: number; y: number; /** width and height minus the viewport's */ w: number; h: number; journey: boolean; buttons: number; anchors: number; blank: boolean; closeH: number; modal: string | null }>(
+    phone,
+    `(() => { const el = document.querySelector('[data-slot=role-sheet]'); const r = el.getBoundingClientRect(); const a = [...el.querySelectorAll('a[data-link]')]
+      return { x: r.left, y: r.top, w: Math.round(r.width) - innerWidth, h: Math.round(r.height) - innerHeight, journey: [...el.querySelectorAll('a')].some((x) => x.textContent.trim() === 'Journey'), buttons: el.querySelectorAll('button[data-link]').length, anchors: a.length,
+        blank: a.every((x) => x.target === '_blank' && x.rel.includes('noopener') && /^(https?:|mailto:)/.test(x.getAttribute('href'))), closeH: Math.round(el.querySelector('header button').getBoundingClientRect().height), modal: el.getAttribute('role') } })()`,
+  )
+  check(
+    'Jobs phone: a role opens as a full-screen sheet with its reason and ways to apply',
+    has(sheet, 'Why it matches Prompt 2', 'Ways to apply') && sheetBox.x === 0 && sheetBox.y === 0 && sheetBox.w === 0 && sheetBox.h === 0 && sheetBox.modal === 'dialog' && sheetBox.closeH >= 44,
+    JSON.stringify(sheetBox),
+  )
+  check('Jobs phone: in the sheet, links are plain anchors that open in the browser after the link check, and there is no Journey', sheetBox.anchors > 2 && sheetBox.buttons === 0 && sheetBox.blank && !sheetBox.journey, JSON.stringify(sheetBox))
+  await shot(phone, 'phone-jobs-role')
+  wide.push(...(await sideways()).map((w) => `role sheet: ${w}`))
+  await js(phone, `document.querySelector('[data-slot=role-sheet] header button')?.click()`)
+  const back = await until(
+    async () => `${await js<string>(phone, 'location.hash')} ${await js<boolean>(phone, `!!document.querySelector('[data-slot=role-sheet]')`)}`,
+    (v) => v === `#/jobs/prompt/${P2} false`,
+    4000,
+  )
+  await sleep(150)
+  const after = await js<{ open: boolean; top: number }>(
+    phone,
+    `(() => { const li = [...document.querySelectorAll('[data-slot=company-rows] > li')].find((l) => l.dataset.company === 'Northwind Labs'); return { open: li?.querySelector('button')?.getAttribute('aria-expanded') === 'true', top: document.querySelector('[data-scroll]').scrollTop } })()`,
+  )
+  check(
+    'Jobs phone: closing the sheet returns to the list where it was, the company still open',
+    back === `#/jobs/prompt/${P2} false` && after.open && Math.abs(after.top - scrolledTo) <= 2,
+    `${back}; ${JSON.stringify(after)} (was ${scrolledTo})`,
+  )
+
+  // Switch versions with the tabs.
+  await js(phone, `[...document.querySelectorAll('nav[aria-label="Prompt versions"] a')].find((a) => a.innerText.startsWith('Prompt 1'))?.click()`)
+  const v1 = await until(text, (t) => t.includes('Northwind Labs leads for this prompt'), 4000)
+  const v1Rows = await js<string[]>(phone, `[...document.querySelectorAll('[data-slot=company-rows] > li')].map((l) => l.dataset.company)`)
+  check(
+    'Jobs phone: the version tabs switch to Prompt 1, its answer and its companies',
+    (await js<string>(phone, 'location.hash')) === '#/jobs/prompt/1' && v1.includes('Northwind Labs leads for this prompt') && v1Rows.join() === 'Northwind Labs,Contoso',
+    v1Rows.join(),
+  )
+  wide.push(...(await sideways()).map((w) => `prompt 1: ${w}`))
+
+  // Activity and Applications.
+  await visit(phone, `#/jobs/activity/${enc(FIXTURE.runs.latest)}`)
+  const activity = await until(text, (t) => has(t, 'Sources in this run', 'launch_feed', 'Needs setup'), 5000)
+  const act = await js<{ tables: number; runs: number; journey: boolean }>(
+    phone,
+    `(() => { const sc = document.querySelector('[data-scroll]'); return { tables: sc.querySelectorAll('table').length, runs: sc.querySelectorAll('[data-slot=run-list] li').length, journey: [...sc.querySelectorAll('a')].some((a) => a.textContent.trim() === 'Journey') } })()`,
+  )
+  check(
+    'Jobs phone: Activity lists runs and sources as rows, with no tables and no Journey',
+    has(activity, 'Sources in this run', 'HTTP 503 from https://feeds.example.com/launches') && act.tables === 0 && act.runs > 0 && !act.journey,
+    JSON.stringify(act),
+  )
+  await shot(phone, 'phone-jobs-activity')
+  wide.push(...(await sideways()).map((w) => `activity: ${w}`))
+  await visit(phone, '#/jobs/applications')
+  const apps = await until(text, (t) => has(t, 'Northwind Labs', 'Contoso', 'Tiny Forge'), 5000)
+  const appsUi = await js<{ folder: boolean; reveal: boolean; postings: boolean }>(
+    phone,
+    `(() => { const sc = document.querySelector('[data-scroll]'); const b = [...sc.querySelectorAll('button, a')]; const post = b.filter((x) => x.textContent.trim() === 'Open posting')
+      return { folder: b.some((x) => x.textContent.trim() === 'Show folder'), reveal: b.some((x) => x.textContent.includes('Reveal in Finder')), postings: post.length > 0 && post.every((x) => x.tagName === 'A' && x.target === '_blank') } })()`,
+  )
+  check('Jobs phone: Applications has no Show folder or paths, and Open posting is a plain link', !appsUi.folder && !appsUi.reveal && appsUi.postings && !apps.includes('/resumes/'), JSON.stringify(appsUi))
+  await shot(phone, 'phone-jobs-applications')
+  wide.push(...(await sideways()).map((w) => `applications: ${w}`))
+  await visit(phone, '#/jobs/journey')
+  const journey = await until(text, (t) => t.includes('Journey is on the Mac'), 4000)
+  await visit(phone, '#/jobs/storage')
+  const storage = await until(text, (t) => t.includes('Storage is on the Mac'), 4000)
+  check('Jobs phone: Journey and Storage say they are on the Mac', journey.includes('Journey is on the Mac') && storage.includes('Storage is on the Mac') && !storage.includes(home))
+  check('Jobs phone: no Jobs page scrolls sideways at 390px (only the version strip may)', wide.length === 0, wide.slice(0, 5).join(' | '))
+
+  // Save and Save and run from the phone.
+  const prompts = async () => ((await call('jobs:snapshot')).json?.result as { snapshot: { prompts: { version: number; active: boolean; text: string }[] } }).snapshot.prompts
+  const before = await prompts()
+  const active = before.find((p) => p.active)!
+  const buttonState = (label: string) =>
+    js<'missing' | 'enabled' | 'disabled'>(
+      phone,
+      `(() => { const b = [...document.querySelectorAll('[data-scroll] button')].find((x) => x.textContent.trim() === ${JSON.stringify(label)}); return b ? (b.disabled ? 'disabled' : 'enabled') : 'missing' })()`,
+    )
+  await visit(phone, '#/jobs')
+  await until(text, (t) => t.includes(`Runs use Prompt ${active.version}.`), 5000)
+  const unchanged = await buttonState('Save')
+  const phoneText = `${active.text} Phone`
+  await js(
+    phone,
+    `(() => { const t = document.getElementById('jobs-prompt'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(t, ${JSON.stringify(phoneText)}); t.dispatchEvent(new Event('input', { bubbles: true })) })()`,
+  )
+  await until(text, (t) => t.includes(`Saving keeps them as Prompt ${active.version + 1}.`), 3000)
+  const edited = { save: await buttonState('Save'), saveRun: await buttonState('Save and run') }
+  check('Jobs phone: Save is disabled while the text is unchanged, and enabled once it changes', unchanged === 'disabled' && edited.save === 'enabled' && edited.saveRun === 'enabled', JSON.stringify({ unchanged, ...edited }))
+  await shot(phone, 'phone-jobs-prompt-edited')
+  await js(phone, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent.trim() === 'Save and run')?.click()`)
+  const running = await until(text, (t) => has(t, `Saved as Prompt ${active.version + 1}.`, `Running ${NEW_RUN_ID}`, 'collecting board_api'), 10000)
+  const afterSave = await prompts()
+  check(
+    'Jobs phone: Save and run from the phone saves a new version, makes it active, and streams the run on the phone',
+    has(running, `Saved as Prompt ${active.version + 1}.`, `Running ${NEW_RUN_ID}`, 'collecting board_api') && afterSave.find((p) => p.active)?.version === active.version + 1 && afterSave.find((p) => p.active)?.text === phoneText,
+    running.slice(0, 240),
+  )
+  await shot(phone, 'phone-jobs-save-and-run')
+  wide.length = 0
+  wide.push(...(await sideways()))
+  await js(phone, `[...document.querySelectorAll('[data-scroll] button')].find((b) => b.textContent.trim() === 'Cancel run')?.click()`)
+  const cancelled = await until(text, (t) => t.includes('The manual run was cancelled.'), 6000)
+  check('Jobs phone: Cancel run from the phone stops the run, and the running page does not scroll sideways', cancelled.includes('The manual run was cancelled.') && wide.length === 0, wide.join(' | '))
 }

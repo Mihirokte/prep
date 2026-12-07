@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
-import { jobsBridge } from '../../jobs/api'
-import { JOBS_SCREENS, parseJobsHash } from '../../jobs/route'
+import { jobsBridge, onPhone } from '../../jobs/api'
+import { JOBS_SCREENS, MAC_ONLY_SCREENS, parseJobsHash, PHONE_SCREENS } from '../../jobs/route'
 import { useJobsSnapshot } from '../../jobs/store'
 import { EmptyState, PageHeader } from '../../ui/layout'
 import { Activity } from './Activity'
@@ -14,10 +14,11 @@ import { Storage } from './Storage'
 // results by version, grouped by company), Activity, Applications, Journey and
 // Storage, read from the engine's database through the main process. The shell
 // routes every #/jobs... hash here (the default export) and lists `nav` in its
-// sidebar and the ⌘K palette.
+// sidebar and the ⌘K palette. On the phone the same pages come over HTTP,
+// without Journey and Storage, which are about files on the Mac.
 
 /** The Jobs entries for the shell's sidebar. */
-export const nav: { label: string; href: string }[] = JOBS_SCREENS.map(({ label, href }) => ({ label, href }))
+export const nav: { label: string; href: string }[] = (onPhone ? PHONE_SCREENS : JOBS_SCREENS).map(({ label, href }) => ({ label, href }))
 
 export default function JobsArea({ hash }: { hash: string }) {
   const route = parseJobsHash(hash)
@@ -26,7 +27,7 @@ export default function JobsArea({ hash }: { hash: string }) {
     return (
       <>
         <PageHeader title="Jobs" />
-        <EmptyState title="Jobs is on the Mac only">Open Career on the Mac to search with your prompt and see what Job Crawler found.</EmptyState>
+        <EmptyState title="Jobs is not available here">Open Career on the Mac to search with your prompt and see what Job Crawler found.</EmptyState>
       </>
     )
   }
@@ -40,6 +41,17 @@ export default function JobsArea({ hash }: { hash: string }) {
       </>
     )
   }
+  if (onPhone && MAC_ONLY_SCREENS.has(route.screen)) {
+    const label = JOBS_SCREENS.find((s) => s.screen === route.screen)?.label ?? 'This page'
+    return (
+      <div data-area="jobs">
+        <PageHeader title={label} />
+        <EmptyState title={`${label} is on the Mac`} action={<a href="#/jobs">Discover</a>}>
+          It shows the files Job Crawler keeps on the Mac. Open Career there to see it.
+        </EmptyState>
+      </div>
+    )
+  }
   let body: ReactNode
   if (!result) body = <p className="label mt-8">Reading the Job Crawler database…</p>
   else if (result.kind === 'missing') {
@@ -49,7 +61,7 @@ export default function JobsArea({ hash }: { hash: string }) {
         {/* The first run's errors (no Python, say), progress and Cancel show here too. */}
         <RunOutput />
         <EmptyState title="Job Crawler hasn't run yet" className="mt-4">
-          There is no database at <span className="font-mono">{result.home}</span>. Run now starts the first run, or the launchd job will within 4 hours.
+          {onPhone ? 'There is no database on the Mac yet.' : <>There is no database at <span className="font-mono">{result.home}</span>.</>} Run now starts the first run, or the launchd job will within 4 hours.
         </EmptyState>
       </>
     )
