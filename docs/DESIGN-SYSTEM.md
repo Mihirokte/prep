@@ -170,7 +170,7 @@ This is the page's only 32px title. Put actions on the right, and use one `defau
   caption="Runs"
   rows={runs}
   rowKey={(r) => String(r.id)}
-  rowHref={(r) => `#/jobs/runs/${r.id}`}       // or onSelect + selectedKey for a split
+  rowHref={(r) => `#/jobs/activity/${r.id}`}       // or onSelect + selectedKey for a split
   columns={[
     { key: 'started', header: 'Started', cell: (r) => fmt(r.started_at) },
     { key: 'status', header: 'Status', cell: (r) => <StatusChip tone={tone(r.status)}>{r.status}</StatusChip> },
@@ -199,7 +199,7 @@ The list sits on the left and the detail on the right, sticky under the toolbar.
 
 ```tsx
 <StatGrid>
-  <StatTile label="Last run" value="2 h ago" note="ok, 468 stored" tone="success" href="#/jobs/runs/12" />
+  <StatTile label="Last run" value="2 h ago" note="ok, 468 stored" tone="success" href="#/jobs/activity" />
 </StatGrid>
 ```
 
