@@ -23,7 +23,7 @@ MemGPT ([Agent Memory: Virtual Context and Memory Paging](#/study/ai/scratch-14-
 2. **Memory rot.** Writes accumulate. Contradicted facts stay. Retrieval drowns in stale content.
 3. **Structure loss.** A flat archival store cannot express "the Human block is always in the prompt; the Persona block is always in the prompt; the Task block swaps per session."
 
-Letta (letta.com) is the platform name the original MemGPT project adopted in 2024 — the paper's pattern keeps the MemGPT name — and the 2026 Letta V1 rewrite is a later, separate step. Memory blocks make structure explicit; sleep-time compute moves consolidation off the critical path.
+Letta (letta.com) is the platform name the original MemGPT project adopted in September 2024 — the paper's pattern keeps the MemGPT name — and the Letta V1 agent architecture (`letta_v1_agent`, October 2025) is a later, separate step. Memory blocks make structure explicit; sleep-time compute moves consolidation off the critical path.
 
 ## The Concept
 
@@ -35,7 +35,7 @@ Letta (letta.com) is the platform name the original MemGPT project adopted in 20
 | Recall | Conversation history | Retrievable | Automatic turn logging |
 | Archival | Arbitrary facts | Vector + KV + graph | Agent tool call + sleep-time ingest |
 
-Core is the MemGPT core. Recall is the conversation buffer with its evicted tail. Archival is the external store. The split cleans up MemGPT's two-tier overloading.
+Core is the MemGPT paper's working context, now made of blocks. Recall is the conversation history the paper called recall storage. Archival is the paper's archival storage. The paper already had all three pieces; Letta names them as tiers and makes the core tier structured.
 
 ### Memory blocks
 
@@ -46,7 +46,7 @@ A block is a typed, persistent, editable section of the core tier. The original 
 
 Letta generalizes to arbitrary user-defined blocks: a `Task` block for the current goal, a `Project` block for codebase facts, a `Safety` block for hard constraints. Each block has an `id`, `label`, `value`, `limit` (character cap), `description` (so the model knows when to edit it).
 
-Blocks are editable via the tool surface:
+Blocks are editable via the tool surface (the names below are this lesson's toy API; Letta's built-in equivalents include `core_memory_append`, `core_memory_replace`, `memory_insert`, `memory_replace`, and `memory_rethink`):
 
 - `block_append(label, text)`
 - `block_replace(label, old, new)`
@@ -55,7 +55,7 @@ Blocks are editable via the tool surface:
 
 ### Sleep-time compute
 
-The 2025 Letta addition: run a second agent in background, off the critical path. Sleep-time agents process conversation transcripts and codebase context, write `learned_context` into shared blocks, and consolidate or invalidate archival records.
+The 2025 Letta addition (released in Letta 0.7.0, based on the April 2025 sleep-time compute paper): run a second agent in background, off the critical path. Sleep-time agents process conversation transcripts and codebase context, write `learned_context` into shared blocks, and consolidate or invalidate archival records.
 
 Properties that fall out:
 
@@ -67,7 +67,7 @@ The shape matches how humans work: you do the task, you sleep on it, the long-te
 
 ### Native reasoning
 
-Letta V1 (`letta_v1_agent`, 2026) deprecates `send_message`/heartbeat and inline `Thought:` tokens in favor of native reasoning. The Responses API (OpenAI) and the Messages API with extended thinking (Anthropic) emit reasoning on a separate channel, passed through turns (encrypted across providers in production). The control loop is still ReAct. The thought trace is structural, not prompt-shaped.
+Letta V1 (`letta_v1_agent`, October 2025) deprecates `send_message`/heartbeat and inline `Thought:` tokens in favor of native reasoning. The Responses API (OpenAI) and the Messages API with extended thinking (Anthropic) emit reasoning on a separate channel, passed through turns (encrypted across providers in production). The control loop is still ReAct. The thought trace is structural, not prompt-shaped.
 
 ### Where this pattern goes wrong
 
@@ -92,7 +92,7 @@ The transcript shows the split: primary turns are fast and produce raw writes; t
 
 ## Use It
 
-- **Letta** (letta.com) for the reference implementation. Self-host or managed cloud.
+- **Letta** (letta.com) for the reference implementation. Self-host (the `letta server` App Server) or use Letta Cloud; as of December 2026 the active source is `letta-ai/letta-code` ([letta-ai/letta README](https://github.com/letta-ai/letta)).
 - **Claude Agent SDK skills** as block-shaped knowledge — a skill is a named, versioned, retrievable block of instructions the agent loads on demand.
 - **Custom builds** for teams that want control over the storage backend. Use the Letta API contract so you can migrate later.
 

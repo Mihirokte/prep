@@ -35,7 +35,7 @@ Voyager (arXiv:2305.16291) structures an agent around:
 2. **Skill library.** Each skill is executable code. New skills are added when a task succeeds. Skills are retrieved by query-to-description similarity.
 3. **Iterative prompting mechanism.** On failure, the agent receives execution errors, environment feedback, and self-verification output, then refines the skill.
 
-The Minecraft evaluation (Wang et al., 2024): 3.3x more unique items, 8.5x faster stone tools, 6.4x faster iron tools, 2.3x longer map traversal versus baselines. The numbers are Minecraft-specific, but the pattern transfers.
+The Minecraft evaluation (Wang et al., 2024): 3.3x more unique items and 2.3x longer map traversal than prior SOTA, and tech-tree milestones unlocked 15.3x (wooden tools), 8.5x (stone tools), and 6.4x (iron tools) faster than baselines, counted in prompting iterations. The numbers are Minecraft-specific, but the pattern transfers.
 
 ### Action space = code
 
@@ -103,8 +103,8 @@ The trace shows library writes, retrieval, composition, a failed execution, and 
 
 ## Use It
 
-- **Claude Agent SDK skills** (Anthropic) — the 2026 reference: each skill has a description, code, and instructions; loaded on demand during an agent session.
-- **skillkit** (npm: skillkit) — cross-agent skill management for 32+ AI coding agents.
+- **Claude Agent SDK skills** (Anthropic) — the 2026 reference: each skill is a `SKILL.md` file with a description, instructions, and optional scripts or resources; the SDK discovers skill metadata at startup and loads the full skill when Claude invokes it.
+- **skillkit** (npm: skillkit) — cross-agent skill management; its README lists support for 46 AI coding agents (as of December 2026, [rohitg00/skillkit](https://github.com/rohitg00/skillkit)).
 - **Custom skill libraries** — domain-specific (SQL skills for data agents, Terraform skills for infra agents). The Voyager pattern scales down.
 - **OpenAI Agents SDK `tools`** — at the low end; each tool is a lightweight skill.
 

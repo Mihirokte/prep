@@ -11,7 +11,7 @@ minutes: 0
 ## Learning Objectives
 
 - Describe LangGraph's core model: state machine with typed state, function nodes, conditional edges, and post-node checkpoints.
-- Name the four capabilities the docs highlight: durable execution, streaming, human-in-the-loop, comprehensive memory.
+- Name the capabilities the docs highlight: durable execution (persistence), streaming, human-in-the-loop, and memory.
 - Explain the three orchestration topologies LangGraph supports: supervisor, peer-to-peer (swarm), hierarchical (nested subgraphs).
 - Implement a stdlib state graph with typed state, conditional edges, and a checkpoint/resume cycle.
 
@@ -19,7 +19,7 @@ minutes: 0
 
 Agents and workflows share a problem: when a 40-step run fails at step 38, you want to resume from step 38, not start over. Second-class state models leave operators hacking retries around a library that assumes fresh runs.
 
-LangGraph's design answer: state is a first-class typed object, mutations are explicit, and checkpoints persist after every node. Resume is a `load_state(session_id)` call.
+LangGraph's design answer: state is a first-class typed object, mutations are explicit, and checkpoints persist after every step. Resume means invoking the graph again with the same `thread_id` in its config; the checkpointer restores the last saved state.
 
 ## The Concept
 
@@ -36,9 +36,9 @@ Example: an agent with `classify`, `refund`, `bug`, `sales`, `done` nodes — a 
 
 ### Durable execution
 
-After each node returns, the runtime serializes the state and writes it to a checkpointer (SQLite, Postgres, Redis, custom). On failure at step N, the runtime can `resume(session_id)` and pick up from step N+1 with exact state.
+After each step, the runtime serializes the state and writes it to a checkpointer (SQLite, Postgres, Redis, MongoDB, custom). On failure at step N, you re-invoke the graph with the same `thread_id` and it picks up from the last checkpoint with exact state. The `durability` setting (`"exit"`, `"async"`, `"sync"`) controls how eagerly checkpoints are written.
 
-The LangGraph docs explicitly highlight production users where this matters: Klarna, Uber, J.P. Morgan. The claim isn't the graph shape; it's that the graph shape plus checkpointing makes recovery cheap.
+LangChain says companies such as LinkedIn, Uber, and Klarna run LangGraph agents in production ([LangChain, Designing an agent runtime](https://www.langchain.com/blog/building-langgraph)). The claim isn't the graph shape; it's that the graph shape plus checkpointing makes recovery cheap.
 
 ### Streaming
 
@@ -50,11 +50,11 @@ Inspect and modify state between nodes. Implementations: pause before a critical
 
 ### Memory
 
-Short-term (within a run — conversation history in state) and long-term (across runs — persistent via the checkpointer plus a separate long-term store). LangGraph integrates with external memory systems (Mem0, custom) via tools.
+Short-term (within a thread — checkpointed graph state, including conversation history) and long-term (across threads — a separate store for user preferences, facts, and shared knowledge). LangGraph integrates with external memory systems (Mem0, custom) via tools.
 
 ### Three topologies
 
-1. **Supervisor.** Central router LLM dispatches to specialist subagents. `create_supervisor()` in `langgraph-supervisor` (though the LangChain team in 2026 recommends doing this through tool calls directly for more context control).
+1. **Supervisor.** Central router LLM dispatches to specialist subagents. `create_supervisor()` in `langgraph-supervisor` (though as of December 2026 the [library README](https://github.com/langchain-ai/langgraph-supervisor-py) recommends building the supervisor pattern directly with tool calls for more context control).
 2. **Swarm / peer-to-peer.** Agents hand off directly via a shared tool surface. No central router.
 3. **Hierarchical.** Supervisors managing sub-supervisors, implemented as nested subgraphs.
 
@@ -82,8 +82,8 @@ The trace shows the first run failing at the human gate, persistence, then resum
 
 ## Use It
 
-- **LangGraph** — the reference, production-ready. Use `create_react_agent`, `create_supervisor`, or build your own graph.
-- **AutoGen v0.4** ([The Actor Model for Agents: Async Messages and Typed Runtimes](#/study/ai/scratch-14-14-autogen-actor-model)) — actor model alternative for high-concurrency scenarios.
+- **LangGraph** — the reference, production-ready. Use `create_agent` (from `langchain.agents`, which replaced LangGraph's deprecated `create_react_agent` prebuilt in v1), `create_supervisor`, or build your own graph.
+- **AutoGen v0.4** ([The Actor Model for Agents: Async Messages and Typed Runtimes](#/study/ai/scratch-14-14-autogen-actor-model)) — actor model alternative for high-concurrency scenarios; the repo is now archived, and Microsoft Agent Framework is its successor.
 - **Claude Agent SDK** ([The Harness as a Library: Subagents and Session Store](#/study/ai/scratch-14-17-claude-agent-sdk)) — managed harness with built-in session store.
 - **Custom** — when you need exact control over state shape or checkpointer backend.
 

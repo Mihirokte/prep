@@ -81,9 +81,9 @@ The script writes `workdir/agent_state.json` and `workdir/task_board.json`, muta
 
 Four patterns turn the lesson's minimum into something a multi-agent monorepo can survive.
 
-**Atomic temp-and-rename is not optional.** A March 2026 Hive project bug report documents the failure mode cleanly: `state.json` was written via `write_text()` and exceptions were caught and silenced. Partial writes left sessions resuming against corrupt state with no signal. The fix is always: `tempfile.mkstemp` in the same directory as the target, write, `fsync`, `os.replace` (atomic rename on POSIX and Windows). This lesson's `atomic_write` does exactly that.
+**Atomic temp-and-rename is not optional.** A March 2026 Hive project bug report documents the failure mode cleanly: `state.json` was written via `write_text()` and exceptions were caught and silenced. Partial writes left sessions resuming against corrupt state with no signal. The fix is always: `tempfile.mkstemp` in the same directory as the target, write, `fsync`, `os.replace`. Python documents the rename as atomic when it succeeds (a POSIX requirement) and `os.replace` also overwrites an existing target on Windows ([Python os docs](https://docs.python.org/3/library/os.html#os.replace)). This lesson's `atomic_write` does exactly that.
 
-**Idempotency keys on every non-idempotent tool call.** If an agent crashes after calling a tool but before checkpointing the result, recovery retries the tool call. Safe for reads; dangerous for emails, DB inserts, file uploads. The pattern: log every tool call ID before execution into a `pending_calls.jsonl`. On retry, check for the ID; if present, skip the call and use the cached result. Anthropic and LangChain both call this out in 2026 guidance; LangGraph's checkpointer persists pending writes for the same reason.
+**Idempotency keys on every non-idempotent tool call.** If an agent crashes after calling a tool but before checkpointing the result, recovery retries the tool call. Safe for reads; dangerous for emails, DB inserts, file uploads. The pattern: log every tool call ID before execution into a `pending_calls.jsonl`. On retry, check for the ID; if present, skip the call and use the cached result. LangGraph's checkpointer applies the same idea one level up: when a node fails mid-super-step, it stores the pending writes of the nodes that already succeeded so resuming does not re-run them ([LangGraph checkpointers](https://docs.langchain.com/oss/python/langgraph/checkpointers)).
 
 **Separate large artifacts from state.** Don't store CSVs, long transcripts, or generated files in `agent_state.json`. Save the artifact as a separate file (or upload to object storage) and keep only the path in state. Checkpoints stay small and fast; the artifacts grow independently.
 
@@ -97,7 +97,7 @@ In production:
 
 - **LangGraph checkpointers.** Same idea, different storage. The checkpointer persists graph state to SQLite, Postgres, or a custom backend. The schema this lesson teaches is what you reach for when the checkpointer dies and you need to read state by hand.
 - **Letta memory blocks.** Persistent blocks with structured schemas ([Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)). Same discipline scoped to long-running personas.
-- **OpenAI Agents SDK session store.** Pluggable backends, schema-aware. The state file in this lesson is the local-file backend.
+- **OpenAI Agents SDK sessions.** Pluggable session backends (SQLite, SQLAlchemy, Redis, MongoDB, encrypted wrappers, or a custom class) ([Agents SDK sessions](https://openai.github.io/openai-agents-python/sessions/)). The state file in this lesson is the local-file backend.
 
 ## Ship It
 
@@ -113,7 +113,7 @@ A: Whether it would be useful three months from now in a CI rerun; if yes, repo;
 Q: What schema field carries the agent's contract version?
 A: schema_version. schema_version is the integer contract; the manager refuses to load from an unknown version.
 Q: How does atomic write work?
-A: tempfile.mkstemp in the same directory, write, fsync, os.replace (atomic rename) over the target. Atomic rename on POSIX and Windows is what prevents partial-write corruption.
+A: tempfile.mkstemp in the same directory, write, fsync, os.replace over the target. Python documents a successful os.replace as atomic (a POSIX requirement), which is what prevents partial-write corruption.
 Q: Why are idempotency keys required for non-idempotent tool calls?
 A: If the agent crashes after a tool call but before checkpointing the result, retry safely; log call ID before execution and skip the call on retry. pending_calls.jsonl carries the call IDs; recovery checks and skips already-executed work.
 Q: Where should large artifacts (CSVs, long transcripts, generated files) live relative to state?
@@ -146,14 +146,14 @@ A: The manager refuses to load until a migration script in tools/migrate_state.p
 ## Further Reading
 
 - [JSON Schema specification](https://json-schema.org/specification.html)
-- [LangGraph checkpointers](https://langchain-ai.github.io/langgraph/concepts/persistence/)
+- [LangGraph checkpointers](https://docs.langchain.com/oss/python/langgraph/persistence)
 - [Letta memory blocks](https://docs.letta.com/v1-sdk/memory/memory-blocks)
 - [Fast.io, AI Agent State Checkpointing: A Practical Guide](https://fast.io/resources/ai-agent-state-checkpointing/) — schema-first checkpointing with idempotency
 - [Fast.io, AI Agent Workflow State Persistence: Best Practices 2026](https://fast.io/resources/ai-agent-workflow-state-persistence/) — concurrency control, TTL, event sourcing
 - [Hive Issue #6263 — non-atomic state.json writes silently ignored](https://github.com/aden-hive/hive/issues/6263) — the failure mode in a real project
 - [eunomia, Checkpoint/Restore Systems: Evolution, Techniques, Applications](https://eunomia.dev/blog/2025/05/11/checkpointrestore-systems-evolution-techniques-and-applications-in-ai-agents/) — CR primitives from OS history applied to agents
 - [Indium, 7 State Persistence Strategies for Long-Running AI Agents in 2026](https://www.indium.tech/blog/7-state-persistence-strategies-ai-agents-2026/)
-- [Microsoft Agent Framework, Compaction](https://learn.microsoft.com/en-us/agent-framework/agents/conversations/compaction) — vendor checkpoint manager
+- [Microsoft Agent Framework, Compaction](https://learn.microsoft.com/en-us/agent-framework/agents/conversations/compaction) — vendor compaction strategies
 - [Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute) — memory blocks and sleep-time compute
 - [The Minimal Agent Workbench](#/study/ai/scratch-14-32-minimal-agent-workbench) — the three-file minimum this lesson schematizes
 - [Multi-Session Handoff](#/study/ai/scratch-14-40-multi-session-handoff) — handoff packets read from the same schema

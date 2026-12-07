@@ -4,7 +4,7 @@ chapter: ai-agent-engineering
 title: Eval-Driven Agent Development
 minutes: 0
 ---
-> Anthropic's guidance: "start with simple prompts, optimize them with comprehensive evaluation, and add multi-step agentic systems only when needed." Evaluation is not the last step. It's the outer loop that drives every other choice in the Agent Engineering chapter.
+> Anthropic's guidance: "Start with simple prompts, optimize them with comprehensive evaluation, and add multi-step agentic systems only when simpler solutions fall short." Evaluation is not the last step. It's the outer loop that drives every other choice in the Agent Engineering chapter.
 
 **Prerequisites:** All of the Agent Engineering chapter.
 
@@ -23,12 +23,12 @@ Agents pass demos. They fail in production in ways demos cannot predict. Benchma
 
 ### Three evaluation layers
 
-1. **Static benchmarks** — SWE-bench Verified for code ([Benchmarks: SWE-bench, GAIA, AgentBench](#/study/ai/scratch-14-19-benchmarks-swebench-gaia)), WebArena/OSWorld for browsing / desktop ([Benchmarks: WebArena and OSWorld](#/study/ai/scratch-14-20-benchmarks-webarena-osworld)), GAIA for generalist ([Benchmarks: SWE-bench, GAIA, AgentBench](#/study/ai/scratch-14-19-benchmarks-swebench-gaia)), BFCL V4 for tool use ([Tool calling](#/study/ai/ai-tool-calling)). Use for cross-model comparison and regression gating. Contamination is real: SWE-bench+ found 32.67% solution leakage. Always report scores on SWE-bench Verified or on a leakage-audited set such as SWE-bench+.
+1. **Static benchmarks** — SWE-bench Verified for code ([Benchmarks: SWE-bench, GAIA, AgentBench](#/study/ai/scratch-14-19-benchmarks-swebench-gaia)), WebArena/OSWorld for browsing / desktop ([Benchmarks: WebArena and OSWorld](#/study/ai/scratch-14-20-benchmarks-webarena-osworld)), GAIA for generalist ([Benchmarks: SWE-bench, GAIA, AgentBench](#/study/ai/scratch-14-19-benchmarks-swebench-gaia)), BFCL V4 for tool use ([Tool calling](#/study/ai/ai-tool-calling); V4 is the current version as of the leaderboard's April 2026 update, [BFCL](https://gorilla.cs.berkeley.edu/leaderboard.html)). Use for cross-model comparison and regression gating. Contamination is real: SWE-bench+ found 32.67% solution leakage in successful patches, and in 2026 OpenAI stopped reporting SWE-bench Verified over flawed tests and training contamination ([OpenAI](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/), as of December 2026). Always say which split you report and what contamination checks it has had.
 
 2. **Custom offline evals** — your product's shape:
    - LLM-as-judge (Langfuse, Phoenix, Opik — [Observability and tracing for LLM apps](#/study/ai/ai-observability)).
    - Execution-based (run the patch, check tests).
-   - Trajectory-based (compare action sequences against gold; OSWorld-Human shows top agents 1.4-2.7x over gold).
+   - Trajectory-based (compare action sequences against gold; OSWorld-Human shows even the best agents take 2.7-4.3x more steps than gold, per its May 2026 revision).
 
 3. **Online evals** — production:
    - Session replays (Langfuse).
@@ -122,7 +122,7 @@ Source: [AI Engineering from Scratch, phase 14, 30-eval-driven-agent-development
 Q: What are the three evaluation layers the lesson names?
 A: Static benchmarks, custom offline evals, online production evals. Static (SWE-bench, GAIA), custom offline (LLM-judge, exec, trajectory), online (replays, alerts, cost/latency).
 Q: What is Anthropic's recommended starting point?
-A: Start with simple prompts, optimize them with comprehensive evaluation, and add multi-step agentic systems only when needed. Anthropic explicitly says evaluation is the outer loop that drives every other choice.
+A: Start with simple prompts, optimize them with comprehensive evaluation, and add multi-step agentic systems only when simpler solutions fall short. The lesson builds on this to treat evaluation as the outer loop that drives every other choice.
 Q: What is the evaluator-optimizer tight loop?
 A: Proposer generates output, evaluator judges, refine until evaluator passes (Self-Refine generalized). It is Self-Refine generalized: any flow can wrap in propose-judge-refine.
 Q: What is the 2026 best practice for where evals live?

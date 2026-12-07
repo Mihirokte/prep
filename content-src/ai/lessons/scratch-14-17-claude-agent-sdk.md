@@ -28,35 +28,37 @@ A raw LLM API gets you one round-trip. A production agent needs tool execution, 
 
 ### Built-in tools
 
-The SDK ships 10+ tools out of the box: file read/write, shell, grep, glob, web fetch, more. Custom tools register via the standard tool-schema interface.
+The SDK ships 10+ tools out of the box: file read/write/edit, shell, grep, glob, web fetch, web search, more. Custom tools are defined with `@tool` (Python) or `tool()` (TypeScript) and registered through an in-process MCP server built with `create_sdk_mcp_server` / `createSdkMcpServer` ([custom tools docs](https://code.claude.com/docs/en/agent-sdk/custom-tools)).
 
 ### Subagents
 
-Two purposes documented by Anthropic:
+Anthropic's SDK docs list four benefits: context isolation, parallelization, specialized instructions, and tool restrictions ([subagents docs](https://code.claude.com/docs/en/agent-sdk/subagents), as of December 2026). This lesson focuses on the first two:
 
 1. **Parallelization.** Run independent work concurrently. "Find the test file for each of these 20 modules" is 20 parallel subagent tasks.
 2. **Context isolation.** Subagents use their own context window; only results return to the orchestrator. The orchestrator's budget is preserved.
 
-Python SDK recent additions: `list_subagents()`, `get_subagent_messages()` for reading subagent transcripts.
+The Python SDK added `list_subagents()` and `get_subagent_messages()` for reading subagent transcripts in v0.1.60 ([changelog](https://github.com/anthropics/claude-agent-sdk-python/blob/main/CHANGELOG.md)).
 
 ### Session store
 
-Protocol parity with TypeScript:
+Protocol parity with TypeScript. Every method is keyed by a `SessionKey` (`project_key`, `session_id`, optional `subpath` for subagent transcripts) ([session storage docs](https://code.claude.com/docs/en/agent-sdk/session-storage)):
 
-- `append(session_id, message)` — add a turn.
-- `load(session_id)` — restore conversation.
-- `list_sessions()` — enumerate.
-- `delete(session_id)` — with cascade to subagent sessions.
-- `list_subkeys(session_id)` — list subagent keys.
+- `append(key, entries)` — required; write a batch of transcript entries.
+- `load(key)` — required; restore the transcript for resume.
+- `list_sessions(project_key)` — optional; enumerate.
+- `delete(key)` — optional; deleting the main key must cascade to subagent subkeys.
+- `list_subkeys(key)` — optional; list subagent transcript keys so resume can restore them.
 
-`--session-mirror` (CLI flag) mirrors the transcript to an external file as it streams, for debugging.
+Later releases added an optional `list_session_summaries(project_key)` for one-call list views.
+
+`--session-mirror` is the CLI transcript-mirroring mechanism the SDK uses when you attach a `session_store`: the subprocess writes each batch to local JSONL first, and the SDK forwards the same batch to your store's `append()` so another host can resume ([changelog, v0.1.64](https://github.com/anthropics/claude-agent-sdk-python/blob/main/CHANGELOG.md)).
 
 ### Hooks
 
 Lifecycle hooks you can register:
 
 - `PreToolUse`, `PostToolUse` — gate or audit tool calls.
-- `SessionStart`, `SessionEnd` — set up and tear down.
+- `SessionStart`, `SessionEnd` — set up and tear down (SDK callback hooks in TypeScript only; in Python they are available only as shell command hooks in settings files).
 - `UserPromptSubmit` — act on user input before the model sees it.
 - `PreCompact` — run before context compaction.
 - `Stop` — cleanup on agent exit.
@@ -66,11 +68,11 @@ Hooks are how pro-workflow (the Agent Engineering chapter curriculum reference) 
 
 ### W3C trace context
 
-OTel spans active on the caller propagate into the CLI subprocess via W3C trace context headers. The whole multi-process trace shows up as one trace in your backend.
+OTel spans active on the caller propagate into the CLI subprocess via W3C trace context (`TRACEPARENT` / `TRACESTATE`; Python install `claude-agent-sdk[otel]`). The whole multi-process trace shows up as one trace in your backend.
 
 ### Claude Managed Agents
 
-The hosted alternative (beta header `managed-agents-2026-04-01`). Long-running async work, built-in prompt caching, built-in compaction. Trade control for managed infrastructure.
+The hosted alternative (in beta, beta header `managed-agents-2026-04-01`, as of December 2026, [Managed Agents overview](https://platform.claude.com/docs/en/managed-agents/overview)). Long-running async work, built-in prompt caching, built-in compaction. Trade control for managed infrastructure.
 
 ### Where this pattern goes wrong
 
@@ -112,10 +114,10 @@ Source: [AI Engineering from Scratch, phase 14, 17-claude-agent-sdk](https://git
 ```recall
 Q: What is the difference between the Anthropic Client SDK and the Claude Agent SDK?
 A: Client SDK is raw Messages API; Agent SDK is the Claude Code harness shape with built-in tools, MCP, hooks, subagents, and session store. Client SDK gives you the loop; Agent SDK ships the loop pre-built.
-Q: What are the two documented purposes of subagents?
-A: Parallelization and context isolation. Subagents run independent work concurrently and preserve the orchestrator's context budget by isolating context.
+Q: Which two subagent benefits does this lesson focus on?
+A: Parallelization and context isolation. Subagents run independent work concurrently and preserve the orchestrator's context budget by isolating context (the docs also list specialized instructions and tool restrictions).
 Q: Which method is NOT part of the session store surface?
-A: compile_prompt. Session store ships append, load, list_sessions, delete, list_subkeys; compile_prompt is not a session API.
+A: compile_prompt. Session store ships append and load (required) plus optional list_sessions, list_session_summaries, delete, list_subkeys; compile_prompt is not a session API.
 Q: Which is NOT a Claude Agent SDK lifecycle hook?
 A: PreEmbedding. Hooks include PreToolUse, PostToolUse, SessionStart/End, UserPromptSubmit, PreCompact, Stop, Notification. PreEmbedding is not a hook.
 Q: How does trace context propagate across the agent and CLI subprocess?
@@ -145,12 +147,12 @@ A: Control for managed infrastructure (long-running async, built-in prompt cachi
 | Hook | "Lifecycle callback" | Pre/post tool, session, prompt submit, compact, stop |
 | W3C trace context | "Cross-process trace" | Parent span propagates into CLI subprocess |
 | Managed Agents | "Hosted harness" | Anthropic-hosted long-running async work |
-| `--session-mirror` | "Transcript mirror" | Writes session turns to an external file as they stream |
+| `--session-mirror` | "Transcript mirror" | CLI mechanism that forwards transcript batches to the attached `SessionStore` |
 | MCP server | "Tool surface" | External tool/resource source attached to the agent |
 
 ## Further Reading
 
-- [Claude Agent SDK overview](https://platform.claude.com/docs/en/agent-sdk/overview) — the library form of Claude Code
-- [Anthropic, Building agents with the Claude Agent SDK](https://www.anthropic.com/engineering/building-agents-with-the-claude-agent-sdk) — production patterns
+- [Claude Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview) — the library form of Claude Code
+- [Anthropic, Building agents with the Claude Agent SDK](https://claude.com/blog/building-agents-with-the-claude-agent-sdk) — production patterns
 - [Claude Managed Agents overview](https://platform.claude.com/docs/en/managed-agents/overview) — hosted alternative
 - [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/) — counterpart

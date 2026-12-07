@@ -72,7 +72,7 @@ Output: three feedback records appended to `feedback_record.jsonl`, the last one
 
 Three patterns harden the runner enough to ship.
 
-**Redact at write, not at read.** Any record that touches stdout or stderr can leak secrets. The runner ships a redaction pass before the JSONL append: strip lines matching `^Bearer `, `password=`, `api[_-]?key=`, `AKIA[0-9A-Z]{16}` (AWS), `xox[baprs]-` (Slack). Redaction at read time is a foot-gun; the file on disk is what an attacker reaches. Audit the redaction patterns quarterly against the production runtime's observed secret formats.
+**Redact at write, not at read.** Any record that touches stdout or stderr can leak secrets. The runner ships a redaction pass before the JSONL append: strip lines matching `^Bearer `, `password=`, `api[_-]?key=`, `AKIA[0-9A-Z]{16}` (AWS long-term access key IDs), `xox[baprs]-` and `xapp-` (Slack tokens). Redaction at read time is a foot-gun; the file on disk is what an attacker reaches. Audit the redaction patterns quarterly against the production runtime's observed secret formats.
 
 **Rotation policy, not a single file.** Cap `feedback_record.jsonl` at 1 MB per file; on overflow rotate to `.1`, `.2`, drop `.5`. The agent's loop only reads the current file, so the runtime cost is bounded. CI artifact storage gets the full rotated set. Without rotation the file becomes the bottleneck on every loader call.
 
@@ -82,7 +82,7 @@ Three patterns harden the runner enough to ship.
 
 Production patterns:
 
-- **Claude Code Bash tool.** The tool already captures stdout, stderr, exit, and duration. The runner in this lesson is the framework-agnostic equivalent for any agent product.
+- **Claude Code Bash tool.** The tool already returns structured `stdout`, `stderr` and an `interrupted` flag, treats most non-zero exits as failures, and runs each command under a timeout (as of December 2026, [Claude Code tools reference](https://code.claude.com/docs/en/tools-reference) and [hooks reference](https://code.claude.com/docs/en/hooks)). The runner in this lesson is the framework-agnostic equivalent that also persists the exit code, duration and agent note to a file for any agent product.
 - **LangGraph nodes.** Wrap any shell node in the runner so the record persists outside graph state.
 - **CI logs.** Pipe the JSONL into your CI artifact store; reviewers can replay any command without rerunning the session.
 
@@ -106,7 +106,7 @@ A: exit_code (and a null exit must refuse to advance the loop). exit_code is the
 Q: How does the runner truncate large outputs?
 A: Deterministic head + tail with a 'truncated N lines' marker so the same output always produces the same record. Deterministic truncation keeps records replayable while bounding token cost; tails carry the failure summary.
 Q: Why redact at write time rather than read time?
-A: The file on disk is what an attacker reaches; redacting only on read leaves secrets in JSONL files. Redact lines matching Bearer, password=, api_key=, AKIA.., xox[baprs]- before append; auditing the patterns quarterly.
+A: The file on disk is what an attacker reaches; redacting only on read leaves secrets in JSONL files. Redact lines matching Bearer, password=, api_key=, AKIA.., xox[baprs]-, xapp- before append; auditing the patterns quarterly.
 Q: What does parent_command_id give the workbench?
 A: Retries link to their parent attempt so the reviewer and audit see the failure chain; without it retries look like independent successes. Parent linkage makes retry chains visible to the reviewer (Lesson 39) and the verification gate.
 Q: Why cap feedback_record.jsonl at 1 MB with rotation?

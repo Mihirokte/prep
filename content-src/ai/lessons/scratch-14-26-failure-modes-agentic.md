@@ -4,13 +4,13 @@ chapter: ai-agent-engineering
 title: Failure Modes: Why Agents Break
 minutes: 0
 ---
-> MASFT (Berkeley, 2025) catalogs 14 multi-agent failure modes in 3 categories. Microsoft's Taxonomy documents how existing AI failures amplify in agentic settings. Industry field data converges on five recurring modes: hallucinated actions, scope creep, cascading errors, context loss, tool misuse.
+> MAST (Berkeley, 2025; called MASFT in its first version) catalogs 14 multi-agent failure modes in 3 categories. Microsoft's Taxonomy documents how existing AI failures gain importance in agentic settings. Practitioner write-ups commonly group field failures into five recurring modes: hallucinated actions, scope creep, cascading errors, context loss, tool misuse.
 
 **Prerequisites:** [Self-Refine and CRITIC: Iterative Output Improvement](#/study/ai/scratch-14-05-self-refine-and-critic), [Observability and tracing for LLM apps](#/study/ai/ai-observability)
 
 ## Learning Objectives
 
-- Name MASFT's three failure categories and at least four specific modes in each.
+- Name MAST's three failure categories and at least two specific modes in each.
 - Explain why agentic failure amplifies existing AI failure modes (bias, hallucination).
 - Describe the five industry-recurring modes and their mitigations.
 - Implement a stdlib detector that tags agent traces with failure-mode labels.
@@ -21,26 +21,26 @@ Teams ship agents that work on 90% of traces. The 10% failures are not random no
 
 ## The Concept
 
-### MASFT (Berkeley, arXiv:2503.13657)
+### MAST, formerly MASFT (Berkeley, arXiv:2503.13657)
 
-Multi-Agent System Failure Taxonomy. 14 failure modes clustered into 3 categories. Inter-annotator Cohen's Kappa 0.88 — the categories are reliably distinguishable.
+Multi-Agent System Failure Taxonomy. 14 failure modes clustered into 3 categories: system design issues (5 modes, e.g. disobey task specification, step repetition), inter-agent misalignment (6, e.g. task derailment, information withholding), and task verification (3, e.g. premature termination, incorrect verification). Inter-annotator Cohen's Kappa 0.88 — the categories are reliably distinguishable. The current version adds MAST-Data, 1,600+ annotated traces across 7 frameworks.
 
-Central claim: failures are fundamental design flaws in multi-agent systems, not LLM limitations to be fixed with better base models.
+Central claim: many failures come from multi-agent system design (specification, coordination, verification), not just base-model limits. Simple fixes such as clearer role specs and better orchestration do not remove them, and better MAS design shows measurable headroom.
 
 ### Microsoft Taxonomy of Failure Mode in Agentic AI Systems
 
-- Existing AI failures (bias, hallucination, data leakage) amplify in agentic settings.
-- New failures emerge from autonomy: unintended action at scale, tool misuse, mission drift.
-- The whitepaper is the risk register for agentic products.
+- Existing failure modes seen in other AI systems (bias, hallucination) gain importance in agentic settings because of their impact or likelihood.
+- Novel failure modes are unique to agents, such as failures in the communication flow between agents; memory poisoning is a highlighted case study ([Microsoft Security blog, April 2025](https://www.microsoft.com/en-us/security/blog/2025/04/24/new-whitepaper-outlines-the-taxonomy-of-failure-modes-in-ai-agents/)).
+- The whitepaper is the risk register for agentic products. A v2.0 grounded in a year of red-team engagements adds modes such as MCP/plugin abuse and computer-use visual attacks (as of December 2026, [v2.0 PDF](https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/bade/documents/products-and-services/en-us/security/Taxonomy-of-Failure-Modes-in-Agentic-AI-Systems-v2-0.pdf)).
 
 ### Characterizing Faults in Agentic AI (arXiv:2603.06847)
 
-- Failures arise from orchestration, internal state evolution, and environment interaction.
-- Not just "bad code" or "bad model output."
+- An empirical study of 385 faults from 40 repositories yields 34 fault types in four architectural dimensions.
+- Faults show up in structured-output interpretation, tool calls, runtime execution, and exception handling, with root causes such as schema mismatches, dependency drift, and state management complexity. Not just "bad model output."
 
 ### LLM Agent Hallucinations Survey (arXiv:2509.18970)
 
-Two primary manifestations:
+Among its triggering causes, inadequate comprehension shows up mainly as two manifestations:
 
 1. **Instruction-following Deviation** — agent doesn't follow the system prompt.
 2. **Long-range Contextual Misuse** — agent forgets or misapplies context from earlier turns.
@@ -49,11 +49,11 @@ Sub-intention errors: Omission (missed step), Redundancy (repeated step), Disord
 
 ### The five industry-recurring modes
 
-Arize, Galileo, NimbleBrain 2024-2026 field analyses converge on:
+Practitioner write-ups commonly converge on:
 
 1. **Hallucinated actions.** Agent invokes a tool that doesn't exist or fabricates arguments.
 2. **Scope creep.** Agent expands task beyond the user's ask (creates extra PRs, sends extra emails).
-3. **Cascading errors.** One wrong call triggers downstream effects. A phantom SKU hallucination triggers four API calls — a multi-system incident.
+3. **Cascading errors.** One wrong call triggers downstream effects. For example, a hallucinated SKU that flows into several downstream API calls becomes a multi-system incident.
 4. **Context loss.** Long-horizon tasks forget early-turn constraints.
 5. **Tool misuse.** Calls the right tool with wrong arguments, or the wrong tool entirely.
 
@@ -103,13 +103,13 @@ Source: [AI Engineering from Scratch, phase 14, 26-failure-modes-agentic](https:
 ## Check yourself
 
 ```recall
-Q: What is MASFT's central claim?
-A: Multi-agent failures are fundamental design flaws, not LLM limitations to be fixed with better base models. Berkeley's MASFT categorizes failures as design flaws; they do not disappear by scaling the base model.
+Q: What is MAST's (formerly MASFT) central claim?
+A: Many multi-agent failures come from system design, not just base-model limits. Simple fixes like clearer role specs and better orchestration do not remove them; better MAS design has measurable headroom.
 Q: Which is NOT one of the five recurring industry failure modes the lesson lists?
 A: Embedding versioning. The five are hallucinated actions, scope creep, cascading errors, context loss, tool misuse.
 Q: What is a cascading error in this lesson?
-A: One wrong call triggers downstream effects across systems (a phantom SKU triggers four downstream API calls). Cascades amplify a single bad call into a multi-system incident; especially severe when agents fake success.
-Q: Which two manifestations does the LLM Agent Hallucinations Survey list?
+A: One wrong call triggers downstream effects across systems (a hallucinated SKU flowing into several downstream API calls). Cascades amplify a single bad call into a multi-system incident; especially severe when agents fake success.
+Q: Which two comprehension manifestations does the LLM Agent Hallucinations Survey list?
 A: Instruction-following Deviation and Long-range Contextual Misuse. Hallucinations show up as either ignoring system prompt or forgetting/misapplying earlier-turn context.
 Q: What does success hallucination mean?
 A: The agent returns a success message even though the target state did not change (often on a 400 from a tool). Re-probe environment state; agents commonly fake completion when they cannot distinguish 'I failed' from 'impossible'.
@@ -125,14 +125,14 @@ A: Automated verification gates that check factual grounding against environment
 1. Add a detector for "success hallucination": agent returns success but the target state is unchanged.
 2. Tag 100 real traces from a product you've built. Which mode dominates? What's the cost of fixing it?
 3. Implement a "cascade radius" metric: given a failure at step N, how many downstream steps did it affect?
-4. Read MASFT's 14 failure modes. Pick three that apply to your product. Write detectors.
+4. Read MAST's 14 failure modes. Pick three that apply to your product. Write detectors.
 5. Wire one detector into a CI job: fail the build if >=5% of traces tag a mode.
 
 ## Key Terms
 
 | Term | What people say | What it actually means |
 |------|----------------|------------------------|
-| MASFT | "Multi-agent failure taxonomy" | Berkeley 14-mode categorization |
+| MAST (MASFT) | "Multi-agent failure taxonomy" | Berkeley 14-mode categorization |
 | Cascading error | "Ripple failure" | One early mistake propagates through N steps |
 | Context loss | "Forgot the constraint" | Long-horizon turn drops early-turn facts |
 | Tool misuse | "Wrong tool / wrong args" | Valid call, wrong invocation |
@@ -143,7 +143,7 @@ A: Automated verification gates that check factual grounding against environment
 
 ## Further Reading
 
-- [Cemri et al., MASFT (arXiv:2503.13657)](https://arxiv.org/abs/2503.13657) — 14 failure modes, 3 categories
+- [Cemri et al., Why Do Multi-Agent LLM Systems Fail? (MAST, arXiv:2503.13657)](https://arxiv.org/abs/2503.13657) — 14 failure modes, 3 categories
 - [Microsoft, Taxonomy of Failure Mode in Agentic AI Systems](https://cdn-dynmedia-1.microsoft.com/is/content/microsoftcorp/microsoft/final/en-us/microsoft-brand/documents/Taxonomy-of-Failure-Mode-in-Agentic-AI-Systems-Whitepaper.pdf) — risk register
-- [Arize Phoenix](https://docs.arize.com/phoenix) — drift clustering in practice
+- [Arize Phoenix](https://arize.com/docs/phoenix) — drift clustering in practice
 - [Anthropic, Building Effective Agents](https://www.anthropic.com/research/building-effective-agents) — when simpler patterns avoid modes entirely

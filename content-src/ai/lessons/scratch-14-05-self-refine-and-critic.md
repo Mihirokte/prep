@@ -37,22 +37,23 @@ refine(task, output_1, critique_1, history) -> output_2
 ...
 stop when feedback says "no issues" or budget exhausted.
 ```
-Key detail: `refine` sees the full history — all prior outputs and critiques — so it does not repeat mistakes. The paper ablates this: drop history and quality drops sharply.
+Key detail: `refine` sees the full history — all prior outputs and critiques — so it does not repeat mistakes. The paper keeps this history by appending prior feedback and outputs to the prompt. Its ablations target the feedback itself: replacing specific, actionable feedback with generic feedback, or with none, lowers scores (sentiment reversal drops from 43.2 to 31.2 with generic feedback and to 0 with none).
 
 Headline: +20 absolute improvement averaged across 7 tasks (math, code, acronym, dialog) including GPT-4. No training, no external tools, single model.
 
-### CRITIC (Gou et al., arXiv:2305.11738, v4 Feb 2024)
+### CRITIC (Gou et al., ICLR 2024)
 
-Self-Refine's weakness: the feedback step is an LLM scoring itself. For factual claims this is unreliable (a hallucination often looks convincing to the model that produced it). CRITIC replaces `feedback(task, output)` with `verify(task, output, tools)` where `tools` includes:
+CRITIC (arXiv:2305.11738, v4 Feb 2024) targets Self-Refine's weakness: the feedback step is an LLM scoring itself. For factual claims this is unreliable (a hallucination often looks convincing to the model that produced it). CRITIC replaces `feedback(task, output)` with `verify(task, output, tools)`. The paper's tools:
 
-- A search engine for factual claims.
-- A code interpreter for code correctness.
-- A calculator for arithmetic.
-- Domain-specific verifiers (unit tests, type checkers, linters).
+- A search engine (Google) for free-form question answering.
+- A Python interpreter for mathematical program synthesis.
+- A toxicity classifier (Perspective API) for toxicity reduction.
+
+The same idea extends to calculators and domain-specific verifiers (unit tests, type checkers, linters).
 
 The verifier produces a structured critique grounded in tool results. The refiner then conditions on this critique.
 
-Headline: CRITIC outperforms Self-Refine on factual tasks because the critique is grounded. On tasks without external verifiers (creative writing, formatting), CRITIC reduces to Self-Refine.
+Headline: CRITIC improves the base model on all three task families, while the "CRITIC w/o Tool" ablation (same prompts, no tool output) gains little or even loses accuracy. The paper reads this as evidence that self-correction without external feedback is unreliable. On tasks without external verifiers (creative writing, formatting), CRITIC reduces to Self-Refine.
 
 ### The stop condition
 
@@ -70,11 +71,11 @@ Anthropic's Dec 2024 post names this as one of the five workflow patterns. Two r
 - Evaluator: scores the output and produces a critique.
 - Optimizer: revises the output given the critique.
 
-Loop until the evaluator passes. This is Self-Refine/CRITIC in Anthropic's framing. The critical engineering detail Anthropic adds: the evaluator and optimizer prompts should be substantially different so the model does not just rubber-stamp.
+Loop until the evaluator passes. This is Self-Refine/CRITIC in Anthropic's framing. Anthropic names two signs of a good fit: responses demonstrably improve when a human articulates feedback, and the LLM can provide such feedback itself.
 
 ### OpenAI Agents SDK output guardrails
 
-OpenAI Agents SDK ships this pattern as "output guardrails." A guardrail is a validator that runs on the final output of an agent. If the guardrail trips (raises `OutputGuardrailTripwireTriggered`), the output is rejected and the agent can retry. Guardrails can call tools (CRITIC-style) or be pure functions (Self-Refine-style).
+OpenAI Agents SDK ships this pattern as "output guardrails." A guardrail is a validator that runs on the final output of an agent. If the guardrail trips, the runner raises `OutputGuardrailTripwireTriggered` and halts; your code catches it and decides whether to retry. Guardrails can run another agent or call tools (CRITIC-style) or be pure functions (Self-Refine-style).
 
 ### 2026 pitfalls
 
@@ -116,7 +117,7 @@ Source: [AI Engineering from Scratch, phase 14, 05-self-refine-and-critic](https
 Q: What three prompts make up a Self-Refine loop?
 A: Generate, feedback, refine. Self-Refine uses one model in three roles: generate, feedback, refine.
 Q: Why does Self-Refine require history on the refine step?
-A: Without prior outputs and critiques the refine step repeats earlier mistakes; the ablation shows quality drops sharply. The refine prompt conditions on the full history so the model does not repeat its earlier errors.
+A: Without prior outputs and critiques the refine step can repeat earlier mistakes. The paper appends prior feedback and outputs to the refine prompt so the model does not repeat its earlier errors.
 Q: What does CRITIC change relative to Self-Refine?
 A: It replaces the self-feedback step with an external tool-grounded verifier. CRITIC swaps self-critique for a verify step routed through search, code interpreter, calculator, or domain verifiers.
 Q: Which Anthropic workflow pattern matches Self-Refine and CRITIC in Claude-friendly language?
@@ -147,7 +148,7 @@ A: Combine: verifier passes OR (model says fine AND iterations >= 2) OR iteratio
 | Evaluator-Optimizer | "Anthropic workflow pattern" | Two roles — evaluator scores, optimizer revises — looped to convergence |
 | Output guardrail | "Post-hoc check" | OpenAI Agents SDK validator that runs after an agent produces output |
 | Verify step | "Critique phase" | The load-bearing decision: grounded or self-rated |
-| Refine history | "What the model already tried" | Prior outputs + critiques prepended to refine prompt; drop and quality collapses |
+| Refine history | "What the model already tried" | Prior outputs + critiques appended to the refine prompt so mistakes are not repeated |
 | Rubber-stamp loop | "Self-agreement failure" | Same-prompt critique returns "looks good"; fix with structurally different prompts |
 | Stop condition | "Convergence test" | Verifier passes OR no feedback AND iteration cap; never single-condition |
 

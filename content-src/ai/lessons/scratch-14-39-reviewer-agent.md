@@ -73,17 +73,17 @@ Output: two review reports written to disk and a console table of dimensional sc
 
 ## Production patterns in the wild
 
-The receipts: Cloudflare's April 2026 AI Code Review system ran 131,246 review runs across 48,095 merge requests in 5,169 repos in 30 days. Median review completed in 3 minutes 39 seconds. Up to seven specialist reviewers (security, performance, code quality, docs, release management, compliance, Engineering Codex) ran in parallel under a Review Coordinator that deduplicated findings and judged severity. Top-tier model reserved exclusively for the coordinator; specialists ran on cheaper tiers.
+The receipts: Cloudflare's AI Code Review system ran 131,246 review runs across 48,095 merge requests in 5,169 repos between March 10 and April 9, 2026 ([Cloudflare, April 2026](https://blog.cloudflare.com/ai-code-review/)). Median review completed in 3 minutes 39 seconds. Up to seven specialist reviewers (security, performance, code quality, documentation, release management, compliance with Cloudflare's internal Engineering Codex, and an AGENTS.md reviewer) ran in parallel under a Review Coordinator that deduplicated findings and judged severity. Top-tier models were reserved exclusively for the coordinator; specialists ran on cheaper tiers.
 
 Four patterns make this work at scale.
 
 **Specialist pool, not one big reviewer.** One reviewer with a 5-dimension rubric works for solo repos. Once the codebase has security-critical, performance-critical, and docs surfaces, split into specialists with smaller prompts. The coordinator does deduplication; the specialists never run the full rubric. Model-tier separation falls out: cheap specialists, expensive coordinator.
 
-**Bias mitigation as design requirement, not optimization.** LLM judges show four reliable biases (Adnan Masood, April 2026): position bias (GPT-4 ~40% inconsistent on (A,B) vs (B,A) ordering), verbosity bias (~15% score inflation toward longer outputs), self-preference (judges prefer outputs from the same model family), authority (judges over-rate references to known authors). Mitigations: evaluate both orderings and only count consistent wins; use 1-4 scales that explicitly reward conciseness; rotate judges across model families; strip author names before scoring.
+**Bias mitigation as design requirement, not optimization.** LLM judges show four documented biases. Position bias: in the MT-Bench study, GPT-4 gave consistent verdicts in only 65% of pairs when the two answers were swapped ([Zheng et al., 2023](https://arxiv.org/abs/2306.05685)). Verbosity bias: judges favor longer answers, and padded "repetitive list" answers fooled GPT-3.5 and Claude-v1 in 91.3% of cases (GPT-4: 8.7%) in the same study. Self-preference: judges favor outputs from their own model family (GPT-4 gave itself about a 10% higher win rate). Authority: judges give extra credit to answers that cite authorities, regardless of evidence ([CALM, ICLR 2025](https://llm-judge-bias.github.io/)). Mitigations: evaluate both orderings and only count consistent wins; use 1-4 scales that explicitly reward conciseness; rotate judges across model families; strip author names and citations before scoring.
 
 **Calibration set, not vibes.** A 10-20 task historical set with known correct verdicts. Run the reviewer over it on every prompt change. If agreement with the historical record falls below 80%, the rubric needs revision before the reviewer ships. This is what every team eventually rediscovers; better to start with it.
 
-**Hybrid norm with the gate.** Verification gate ([Verification Gates](#/study/ai/scratch-14-38-verification-gates)) handles the deterministic checks (did acceptance run, did tests pass, did scope hold). Reviewer handles the semantic checks (was this the right work, are assumptions documented, is the handoff usable). Anthropic's 2026 guidance is explicit on this split: don't ask the reviewer to redo what the gate already proves.
+**Hybrid norm with the gate.** Verification gate ([Verification Gates](#/study/ai/scratch-14-38-verification-gates)) handles the deterministic checks (did acceptance run, did tests pass, did scope hold). Reviewer handles the semantic checks (was this the right work, are assumptions documented, is the handoff usable). Anthropic's January 2026 evals guide recommends deterministic graders where possible and LLM graders where necessary ([Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)), so don't ask the reviewer to redo what the gate already proves.
 
 ## Use It
 
@@ -144,8 +144,8 @@ A: It bundles into the handoff packet (Lesson 40); human review starts from the 
 - [OpenAI Agents SDK handoffs](https://openai.github.io/openai-agents-python/handoffs/)
 - [Anthropic Claude Code subagents](https://code.claude.com/docs/en/sub-agents)
 - [Cloudflare, Orchestrating AI Code Review at Scale](https://blog.cloudflare.com/ai-code-review/) — 7-specialist + coordinator architecture, 131k runs / 30 days
-- [Agent-as-a-Judge: Evaluating Agents with Agents (OpenReview / ICLR)](https://openreview.net/forum?id=DeVm3YUnpj) — DevAI benchmark, 366 hierarchical solution requirements
-- [Adnan Masood, Rubric-Based Evaluations and LLM-as-a-Judge: Methodologies, Biases, Empirical Validation](https://medium.com/@adnanmasood/rubric-based-evals-llm-as-a-judge-methodologies-and-empirical-validation-in-domain-context-71936b989e80) — the 4 biases and mitigations
+- [Agent-as-a-Judge: Evaluate Agents with Agents (Zhuge et al., arXiv 2410.10934; ICML 2025)](https://arxiv.org/abs/2410.10934) — DevAI benchmark, 55 tasks with 365 hierarchical requirements
+- [Adnan Masood, Rubric-Based Evaluations and LLM-as-a-Judge: Methodologies, Biases, Empirical Validation](https://medium.com/@adnanmasood/rubric-based-evals-llm-as-a-judge-methodologies-and-empirical-validation-in-domain-context-71936b989e80) — survey of judge biases and mitigations
 - [MLflow, LLM-as-a-Judge Evaluation](https://mlflow.org/llm-as-a-judge) — production tooling for separated builder/evaluator
 - [LangChain, How to Calibrate LLM-as-a-Judge with Human Corrections](https://www.langchain.com/articles/llm-as-a-judge) — calibration-set workflow
 - [Evidently AI, LLM-as-a-judge: a complete guide](https://www.evidentlyai.com/llm-guide/llm-as-a-judge)

@@ -85,15 +85,15 @@ Output: a console table of outcomes per pipeline, the markdown report saved next
 
 The skeptic's question is "how much does the workbench actually help?" The 2026 numbers say a lot more than the explanation.
 
-**Terminal Bench Top-30 to Top-5 on the same model.** LangChain's *Anatomy of an Agent Harness* (April 2026): a coding agent jumped from outside the top 30 to rank five on Terminal Bench 2.0 by changing only the harness. Same model. Different surfaces. Twenty-five-rank delta.
+**Terminal Bench Top 30 to Top 5 on the same model.** LangChain's *The Anatomy of an Agent Harness* (March 2026) recaps how its coding agent moved from the Top 30 to the Top 5 on Terminal Bench 2.0 by changing only the harness. Same model. Different surfaces.
 
-**Vercel 80% to 100% by deleting tools.** Vercel reported deleting 80% of its agent's tools moved the success rate from 80% to 100%. Smaller tool surface, sharper scope, fewer ways to fail. Negative space wins.
+**Vercel 80% to 100% by deleting tools.** Vercel reported that removing 80% of its d0 agent's tools moved the success rate from 80% to 100% ([Vercel](https://vercel.com/blog/we-removed-80-percent-of-our-agents-tools)). Smaller tool surface, sharper scope, fewer ways to fail. Negative space wins.
 
-**Harvey 2x accuracy via harness alone.** Legal agents more than doubled their accuracy through harness optimization, no model change.
+**Harvey roughly 2x via harness alone.** In a small 12-task experiment, Harvey's legal agents moved from a 40.8% to an 87.7% average score through harness optimization, with no model change ([Artificial Lawyer, April 2026](https://www.artificiallawyer.com/2026/04/07/harvey-drives-legal-agent-learning-via-harness-engineering/)).
 
-**88% of enterprise AI agent projects fail to reach production.** The preprints.org *Harness Engineering for Language Agents* paper (March 2026) traces the failures to runtime, not reasoning: stale state, brittle retries, overgrown context, poor recovery from intermediate mistakes.
+**Runtime, not reasoning.** The preprints.org *Harness Engineering for Language Agents* paper (March 2026) frames reliability as a property of the harness layer: which instructions stay authoritative, what actions are available, how state is carried forward, and how failures are handled over time. Stale state, brittle retries, overgrown context and poor recovery from intermediate mistakes are harness problems.
 
-**Long-context collapse.** WebAgent baseline 40-50% success drops to under 10% in long-context conditions, mostly from infinite loops and goal loss. The Ralph Loop and the handoff packet exist to absorb that.
+**Long-context collapse.** Long sessions drift into loops and lose the goal as context grows. The Ralph Loop and the handoff packet exist to absorb that.
 
 **False negatives still exist.** Single-step factual tasks, one-line lints, formatter runs, anything the model has memorized verbatim — these run faster prompt-only. The benchmark should enumerate them honestly so the workbench is not framed as overkill.
 
@@ -122,12 +122,12 @@ Q: What is the goal of running the same task through prompt-only and workbench-g
 A: To produce a before/after report you can hand to a skeptic with numbers, not arguments. The numbers do the arguing; the case is made on a real-feeling task, not a toy.
 Q: Which is NOT one of the five outcomes measured?
 A: model_perplexity. The five are tests_actually_run, acceptance_met, files_outside_scope, handoff_quality, reviewer_total.
-Q: What did LangChain's Anatomy of an Agent Harness measure on Terminal Bench 2.0?
-A: Same model moved from outside top 30 to rank five by changing only the harness. Twenty-five-rank delta on the same model is the headline harness-vs-model receipt.
-Q: What does the preprints.org paper cite as the failure rate for enterprise agent projects?
-A: About 88% fail to reach production, with failures clustering around runtime, not reasoning. The Harness Engineering for Language Agents preprint traces failures to runtime issues (stale state, brittle retries, overgrown context).
-Q: What does WebAgent baseline accuracy do in long-context conditions?
-A: Drops from 40-50% to under 10% mostly from infinite loops and goal loss. Long-context collapse is what the Ralph Loop and handoff packet exist to absorb.
+Q: What did LangChain's Anatomy of an Agent Harness report on Terminal Bench 2.0?
+A: Its coding agent moved from the Top 30 to the Top 5 by changing only the harness. The same model with a different harness is the headline harness-vs-model receipt.
+Q: How does the Harness Engineering for Language Agents preprint frame agent reliability?
+A: As a property of the harness layer: which instructions stay authoritative, what actions are available, how state is carried forward, and how failures are handled. Stale state, brittle retries and overgrown context are runtime problems, not reasoning problems.
+Q: What does the handoff packet absorb in long sessions?
+A: Long-context collapse: loops and goal loss as context grows. The Ralph Loop and the handoff packet exist to absorb it.
 Q: What does the lesson say about false negatives (cases where prompt-only is faster)?
 A: Single-step factual tasks, one-line lints, formatter runs are faster prompt-only; enumerate them honestly so the workbench is not framed as overkill. Honest enumeration of prompt-only-fastest cases keeps the harness argument credible.
 Q: Where do you cite the report from this lesson?
@@ -155,9 +155,9 @@ A: When someone wants to drop the verification gate 'just for this sprint', or w
 
 ## Further Reading
 
-- [LangChain, The Anatomy of an Agent Harness](https://blog.langchain.com/the-anatomy-of-an-agent-harness/) — Terminal Bench Top-30 to Top-5 receipt
+- [LangChain, The Anatomy of an Agent Harness](https://www.langchain.com/blog/the-anatomy-of-an-agent-harness) — Terminal Bench Top 30 to Top 5 receipt
 - [MongoDB, The Agent Harness: Why the LLM Is the Smallest Part of Your Agent System](https://www.mongodb.com/company/blog/technical/agent-harness-why-llm-is-smallest-part-of-your-agent-system) — Vercel + Harvey numbers
-- [preprints.org, Harness Engineering for Language Agents](https://www.preprints.org/manuscript/202603.1756) — 88% enterprise failure rate, runtime root causes
+- [preprints.org, Harness Engineering for Language Agents](https://www.preprints.org/manuscript/202603.1756) — the harness layer as control, agency and runtime
 - [HN: Improving 15 LLMs at Coding in One Afternoon. Only the Harness Changed](https://news.ycombinator.com/item?id=46988596) — replicated across 15 models
 - [Cloudflare, Orchestrating AI Code Review at Scale](https://blog.cloudflare.com/ai-code-review/) — 131k review runs / 30 days in production
 - [Anthropic, Building Effective Agents](https://www.anthropic.com/research/building-effective-agents)

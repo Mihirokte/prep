@@ -39,19 +39,19 @@ Planning: given a goal task and an initial state, find a decomposition into prim
 
 HTN is older than LLMs and still the reference for provably-correct plans.
 
-### ChatHTN (Gopalakrishnan et al., 2025)
+### ChatHTN (Munoz-Avila et al., NeuS 2025)
 
-ChatHTN (arXiv:2505.11814) interleaves symbolic HTN with LLM queries:
+ChatHTN (arXiv:2505.11814, presented at the 2nd International Conference on Neuro-symbolic Systems) interleaves symbolic HTN with ChatGPT queries:
 
 1. Try to decompose the current compound task with existing methods.
 2. If no method applies, ask the LLM: "how would you decompose `task` in state `s`?"
-3. Translate the LLM response into candidate subtasks.
-4. Validate against the operator schema; reject invalid decompositions.
+3. Translate the LLM response into a sequence of primitive tasks.
+4. Append a verifier task that checks the compound task's effects actually hold; reject decompositions that fail it.
 5. Recurse.
 
 The paper's central claim: every plan produced is provably sound because LLM suggestions only enter as candidate decompositions, never as direct plan edits. The symbolic layer owns correctness; the LLM expands the method library.
 
-Online method learning (OpenReview `gwYEDY9j2x`, 2025 follow-up) adds a learner that generalizes LLM-produced decompositions by regression — cutting LLM query frequency up to 75%.
+Online method learning (arXiv:2511.12901, OpenReview `gwYEDY9j2x`, 2025 follow-up) adds a learner that generalizes LLM-produced decompositions into reusable methods using goal regression. The authors report fewer calls to ChatGPT while solving at least as many problems.
 
 ### AlphaEvolve (Novikov et al., 2025)
 
@@ -67,8 +67,8 @@ Loop:
 Published wins:
 
 - First improvement over Strassen for 4x4 complex matrix multiplication in 56 years (48 scalar multiplications).
-- 0.7% recovered Google compute via a Borg scheduling heuristic.
-- 32% FlashAttention speedup on a frontier workload.
+- 0.7% of Google's fleet-wide compute recovered on average via a data-center scheduling heuristic (Borg).
+- 32% speedup of a FlashAttention kernel for the configuration of interest.
 
 The hard constraint: the fitness function must be machine-checkable. Evolutionary search over prose answers does not converge.
 
@@ -105,8 +105,8 @@ The trace shows the HTN planner decomposing a compound task (with a mid-plan LLM
 
 - **HTN planners** — `pyhop`, `SHOP3`, or build your own for domain-specific policy enforcement.
 - **ChatHTN** — research code; the pattern (symbolic + LLM fallback) ports cleanly to any HTN planner.
-- **AlphaEvolve** — DeepMind paper; the pattern (ensemble + evaluator) is reproducible. OpenEvolve and similar open-source forks are emerging.
-- **Agent frameworks** — none ship first-class HTN or AlphaEvolve yet. Build it as a subagent or a background worker.
+- **AlphaEvolve** — DeepMind paper; the pattern (ensemble + evaluator) is reproducible. Google made it generally available on Google Cloud's Gemini Enterprise Agent Platform in July 2026 ([Google announcement](https://blog.google/innovation-and-ai/infrastructure-and-cloud/google-cloud/alphaevolve-on-cloud/)). [OpenEvolve](https://github.com/algorithmicsuperintelligence/openevolve) is an open-source implementation.
+- **Agent frameworks** — none of the general agent frameworks in this chapter ship first-class HTN or AlphaEvolve-style search. Build it as a subagent or a background worker.
 
 ## Ship It
 
@@ -156,6 +156,6 @@ A: When you do not need formal soundness or a machine-checkable fitness; most ag
 
 ## Further Reading
 
-- [Gopalakrishnan et al., ChatHTN (arXiv:2505.11814)](https://arxiv.org/abs/2505.11814) — symbolic + LLM hybrid planner
+- [Munoz-Avila et al., ChatHTN (arXiv:2505.11814)](https://arxiv.org/abs/2505.11814) — symbolic + LLM hybrid planner
 - [Novikov et al., AlphaEvolve (arXiv:2506.13131)](https://arxiv.org/abs/2506.13131) — evolutionary code search with LLM mutations
 - [Anthropic, Building Effective Agents](https://www.anthropic.com/research/building-effective-agents) — when to reach for a planner vs a simple loop

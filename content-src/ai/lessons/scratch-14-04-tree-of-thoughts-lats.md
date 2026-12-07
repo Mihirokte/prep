@@ -33,7 +33,7 @@ Each node is a coherent intermediate step ("a thought"). Each node can expand to
               /   \              |                  |
           ...    ...          ...                finish
 ```
-Self-evaluation is the load-bearing piece. The paper shows three variants: `sure / likely / impossible` classification, `1..10` numeric score, and vote among candidates. All three beat CoT substantially on Game of 24 (4% -> 74% with GPT-4).
+Self-evaluation is the load-bearing piece. The paper describes two ways to score states: value each state independently (a `1..10` scalar or a `sure / likely / impossible` classification) or vote across candidates. On Game of 24 it uses the classification (`sure / maybe / impossible`) with BFS keeping the best 5 candidates per step, which lifts GPT-4 from 4% (CoT) to 74%.
 
 ### LATS (Zhou et al., ICML 2024)
 
@@ -58,7 +58,7 @@ UCT formula: `Q(s, a) + c * sqrt(ln N(s) / N(s, a))`. First term is exploitation
 
 ### The cost reality
 
-Search explodes tokens. ToT on Game of 24 uses 100–1000x the tokens of CoT. LATS is similar. This is not free; reserve search for:
+Search explodes tokens. On Game of 24 the ToT paper reports about 5.5k completion tokens per problem, close to the cost of 100 CoT samples, so roughly 100x a single CoT run. LATS is similarly expensive. This is not free; reserve search for:
 
 - Tasks where a single trajectory is demonstrably insufficient (Game of 24, complex code).
 - Tasks where wall-clock is less important than correctness.
@@ -74,7 +74,7 @@ Most production agents do not run LATS. They run ReAct with tool-grounded verifi
 - Deep-research agents that explore multiple query paths.
 - Planning-heavy workflows inside LangGraph subgraphs.
 
-AlphaEvolve ([Planning with HTN and Evolutionary Search](#/study/ai/scratch-14-11-planning-htn-and-evolutionary)) is the 2025 extreme: evolutionary search over code, machine-checkable fitness, frontier gains (first 4x4 matmul improvement in 56 years).
+AlphaEvolve ([Planning with HTN and Evolutionary Search](#/study/ai/scratch-14-11-planning-htn-and-evolutionary)) is the 2025 extreme: evolutionary search over code, machine-checkable fitness, frontier gains (48 scalar multiplications for 4x4 complex matrices, the first improvement on Strassen's algorithm in that setting in 56 years).
 
 ## Build It
 
@@ -92,7 +92,7 @@ The trace shows ToT expanding three candidates per node with BFS, compared to LA
 
 ## Use It
 
-LangGraph ships ToT-style exploration as subgraph patterns; the LangChain team's blog on LATS (May 2024) is the reference tutorial. LlamaIndex ships a `TreeOfThoughts` agent. For most 2026 production agents this pattern lives behind an `if task_complexity > threshold: use_search()` gate — see the evaluator-optimizer pattern in [Self-Refine and CRITIC: Iterative Output Improvement](#/study/ai/scratch-14-05-self-refine-and-critic).
+LangGraph ships ToT-style exploration as subgraph patterns; the LangChain team's [Reflection Agents post](https://www.langchain.com/blog/reflection-agents), with its LangGraph LATS implementation, is the reference tutorial. LlamaIndex ships a LATS agent integration ([`llama-index-agent-lats`](https://pypi.org/project/llama-index-agent-lats/)). For most 2026 production agents this pattern lives behind an `if task_complexity > threshold: use_search()` gate — see the evaluator-optimizer pattern in [Self-Refine and CRITIC: Iterative Output Improvement](#/study/ai/scratch-14-05-self-refine-and-critic).
 
 ## Ship It
 
@@ -116,7 +116,7 @@ A: It weights the exploration term sqrt(ln N / n) against the exploitation term 
 Q: When is search actively harmful compared to a single trajectory?
 A: When the evaluator is noisy and there is a single right answer, so the search converges on a good-scoring wrong answer. A noisy value function plus a single correct answer is exactly when search overfits to the noise.
 Q: Roughly how much more token usage should you budget for ToT on Game of 24 compared with CoT?
-A: 100x to 1000x. The lesson cites 100-1000x token cost for ToT on Game of 24 versus CoT.
+A: About 100x. The ToT paper reports about 5.5k completion tokens per Game of 24 problem, close to the cost of 100 CoT samples.
 ```
 
 ===DEEPER===
@@ -139,7 +139,7 @@ A: 100x to 1000x. The lesson cites 100-1000x token cost for ToT on Game of 24 ve
 | Policy | "Action proposer" | ReAct-style generator; emits candidate next thoughts/actions |
 | Rollout | "Simulated trajectory" | Walk from a node to a leaf using policy, score with value |
 | Backpropagate | "Update ancestors" | Push the leaf's reward up the path, updating visit counts and Q |
-| Search cost | "Token explosion" | 100-1000x CoT on Game of 24; budget before you adopt |
+| Search cost | "Token explosion" | About 100x a single CoT run on Game of 24; budget before you adopt |
 
 ## Further Reading
 

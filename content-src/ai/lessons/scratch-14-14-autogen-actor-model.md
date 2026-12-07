@@ -4,7 +4,7 @@ chapter: ai-agent-engineering
 title: The Actor Model for Agents: Async Messages and Typed Runtimes
 minutes: 0
 ---
-> Agents as actors: async message exchange, event-driven handlers, fault isolation, natural concurrency. AutoGen v0.4 (Microsoft Research, Jan 2025) redesigned agent orchestration around this model; the framework is now in maintenance mode, with Microsoft Agent Framework (public preview Oct 2025) as its production successor.
+> Agents as actors: async message exchange, event-driven handlers, fault isolation, natural concurrency. AutoGen v0.4 (Microsoft Research, Jan 2025) redesigned agent orchestration around this model; the AutoGen repo is now archived and no longer maintained, with Microsoft Agent Framework (public preview Oct 2025, 1.0 in April 2026) as its production successor.
 
 **Prerequisites:** [The agent loop and its interface](#/study/ai/ai-agent-loop), [The five workflow patterns](#/study/ai/ai-workflow-patterns)
 
@@ -57,11 +57,11 @@ In the v0.2 model, calling `agent_a.chat(agent_b)` synchronously blocks agent_a 
 
 ### Observability
 
-OpenTelemetry support is built in. Every message emits a span; tool calls carry `gen_ai.*` attributes per the 2026 OTel GenAI semantic conventions ([OpenTelemetry GenAI: Tracing Tool Calls End-to-End](#/study/ai/scratch-13-20-opentelemetry-genai)).
+OpenTelemetry support is built in. The agent runtime is instrumented to log message metadata as spans, and AutoGen follows the OTel semantic conventions for agents and tools plus the GenAI semantic conventions, which its docs describe as still under development ([AutoGen tracing docs](https://microsoft.github.io/autogen/stable/user-guide/agentchat-user-guide/tracing.html); see [OpenTelemetry GenAI: Tracing Tool Calls End-to-End](#/study/ai/scratch-13-20-opentelemetry-genai)).
 
-### Status: maintenance mode
+### Status: archived
 
-Early 2026: AutoGen v0.7.x is stable for research and prototyping. Microsoft has shifted active development to the Microsoft Agent Framework, the production successor (public preview Oct 1 2025; 1.0 GA was targeted for end of Q1 2026). AutoGen patterns port forward cleanly — the actor model is the durable idea.
+As of December 2026, the [microsoft/autogen repo](https://github.com/microsoft/autogen) is archived: Microsoft no longer ships bug fixes, security fixes, or features, and advises against production use. The last release on PyPI is 0.7.5 (September 2025). Microsoft Agent Framework is the production successor: public preview on October 1, 2025, and 1.0 for .NET and Python in April 2026 ([Agent Framework 1.0 announcement](https://devblogs.microsoft.com/agent-framework/microsoft-agent-framework-version-1-0/)). AutoGen patterns port forward, and Microsoft publishes an AutoGen-to-Agent-Framework migration guide; the actor model is the durable idea.
 
 ## Build It
 
@@ -80,8 +80,8 @@ The trace shows message delivery, a simulated failure in one actor that does not
 
 ## Use It
 
-- **AutoGen v0.4/v0.7** (maintenance) — stable for research, prototyping, multi-agent patterns.
-- **Microsoft Agent Framework** — the production successor (public preview Oct 2025); same actor-model ideas in a refreshed API.
+- **AutoGen v0.4/v0.7** (archived) — still readable as a reference for actor-model multi-agent patterns; not for new production work.
+- **Microsoft Agent Framework** — the production successor (1.0 since April 2026); it combines AutoGen's orchestration ideas with Semantic Kernel's foundations in a refreshed API.
 - **LangGraph swarm topology** ([Stateful Graph Orchestration: Durable Execution and Checkpoints](#/study/ai/scratch-14-13-langgraph-stateful-graphs)) — similar pattern via shared-tool handoffs.
 - **Custom actor runtime** — when you need specific transport (NATS, RabbitMQ, gRPC).
 
@@ -104,10 +104,10 @@ Q: Which AgentChat topology rotates agents in a fixed order?
 A: RoundRobinGroupChat. RoundRobinGroupChat is fixed rotation; SelectorGroupChat uses a selector to pick next.
 Q: What is Magentic-One in this lesson?
 A: A reference multi-agent team for web browsing, code execution, and file handling built on AgentChat. Magentic-One is Microsoft's reference team that demonstrates the AgentChat API.
-Q: What is the lesson's stated status of AutoGen v0.4 in early 2026?
-A: Stable but in maintenance mode; Microsoft Agent Framework is the forward path. AutoGen v0.7.x is stable for research; active development has shifted to Microsoft Agent Framework.
+Q: What is the status of AutoGen as of December 2026?
+A: Archived and no longer maintained; Microsoft Agent Framework is the forward path. The repo is archived (last release 0.7.5); Microsoft Agent Framework reached 1.0 in April 2026.
 Q: Which observability standard does AutoGen v0.4 emit by default?
-A: OpenTelemetry spans with gen_ai.* attributes per the OTel GenAI semantic conventions. Every message emits a span; tool calls carry gen_ai.* attributes per OTel GenAI conventions.
+A: OpenTelemetry spans, following the OTel GenAI semantic conventions. The runtime is instrumented to log message metadata as spans; AutoGen follows the agent, tool, and GenAI semantic conventions.
 ```
 
 ===DEEPER===
@@ -137,4 +137,4 @@ A: OpenTelemetry spans with gen_ai.* attributes per the OTel GenAI semantic conv
 
 - [AutoGen v0.4, Microsoft Research](https://www.microsoft.com/en-us/research/articles/autogen-v0-4-reimagining-the-foundation-of-agentic-ai-for-scale-extensibility-and-robustness/) — the redesign post
 - [LangGraph overview](https://docs.langchain.com/oss/python/langgraph/overview) — graph-shaped alternative
-- [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) — spans AutoGen emits by default
+- [OpenTelemetry GenAI semantic conventions](https://github.com/open-telemetry/semantic-conventions-genai) — the conventions AutoGen's spans follow (moved out of the main semconv site)

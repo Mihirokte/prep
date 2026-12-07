@@ -4,7 +4,7 @@ chapter: ai-agent-engineering
 title: Computer Use: Claude, OpenAI CUA, Gemini
 minutes: 0
 ---
-> Three production computer-use models in 2026. All three are vision-based. All three treat screenshots, DOM text, and tool outputs as untrusted input. Only direct user instructions count as permission. Per-step safety services are the norm.
+> Three production computer-use models in 2026. All three are vision-based. All three vendors tell you to treat screenshots, DOM text, and tool outputs as untrusted input; only direct user instructions should count as permission. Per-step safety services are the norm.
 
 **Prerequisites:** [Benchmarks: WebArena and OSWorld](#/study/ai/scratch-14-20-benchmarks-webarena-osworld), [Prompt injection and agent security](#/study/ai/ai-prompt-injection)
 
@@ -13,7 +13,7 @@ minutes: 0
 - Describe Claude computer use: screenshot in, keyboard/mouse commands out, no accessibility API.
 - Recall the launch benchmark numbers this lesson cites: OpenAI CUA on OSWorld / WebArena / WebVoyager, and Gemini 2.5 Computer Use on Online-Mind2Web.
 - Explain the per-step safety pattern Gemini 2.5 Computer Use documents.
-- Summarize the untrusted-input contract all three models enforce.
+- Summarize the untrusted-input contract all three vendors document.
 
 ## The Problem
 
@@ -23,26 +23,26 @@ Desktop and web agents have to see the screen and drive input. Three vendors shi
 
 ### Claude computer use (Anthropic, Oct 22 2024)
 
-- Claude 3.5 Sonnet, then Claude 4 / 4.5. Public beta.
+- Launched in public beta with the upgraded Claude 3.5 Sonnet. As of December 2026 the `computer_toolset_20260801` toolset is generally available with no beta header on current models (for example Claude Opus 5.5, Sonnet 5.5, Haiku 5.5); older versions (`computer_20251124`, `computer_20250124`) still need beta headers ([computer use tool docs](https://platform.claude.com/docs/en/agents-and-tools/tool-use/computer-use-tool)).
 - Vision-based: screenshot in, keyboard/mouse commands out.
 - No OS accessibility APIs — Claude reads pixels.
-- Implementation requires three pieces: an agent loop, the `computer` tool (schema baked into the model, not developer-configurable), a virtual display (Xvfb on Linux).
-- Claude is trained to count pixels from reference points to target locations, producing resolution-independent coordinates.
+- Implementation requires three pieces: an agent loop, the Anthropic-defined computer tool (schema built into the model, not developer-modifiable), a virtual display (Xvfb on Linux).
+- Claude is trained to count how many pixels to move the cursor to click in the right place ([Developing a computer use model](https://www.anthropic.com/news/developing-computer-use)).
 
 ### OpenAI CUA / Operator (Jan 2025)
 
-- GPT-4o variant trained with RL on GUI interaction.
+- Combines GPT-4o's vision with reasoning trained through reinforcement learning on GUI interaction.
 - Merged into ChatGPT agent mode on July 17 2025.
 - Benchmark (at launch): OSWorld 38.1%, WebArena 58.1%, WebVoyager 87%.
-- Developer API: `computer-use-preview-2025-03-11` via Responses API.
+- Developer API at launch: `computer-use-preview` (snapshot `computer-use-preview-2025-03-11`) via the Responses API. As of December 2026 that model is shut down; the GA path is the `computer` tool (`tools: [{type: "computer"}]`) on current GPT models ([computer use guide](https://developers.openai.com/api/docs/guides/tools-computer-use), [model page](https://developers.openai.com/api/docs/models/computer-use-preview)).
 
 ### Gemini 2.5 Computer Use (Google DeepMind, Oct 7 2025)
 
-- Browser-only (13 actions).
-- ~70% Online-Mind2Web accuracy.
+- Primarily optimized for web browsers, with 13 supported UI actions; not optimized for desktop OS control.
+- About 70% Online-Mind2Web accuracy at launch ([Google DeepMind launch post](https://blog.google/technology/google-deepmind/gemini-computer-use-model/)).
 - Lower latency than Anthropic and OpenAI at launch.
 - Per-step safety service: assesses each action before execution; rejects unsafe actions.
-- Gemini 3 Flash ships computer use built in.
+- As of December 2026, computer use is built into Gemini 3.x and Gemini 4 models, which add mobile and desktop environments and opt-in prompt-injection screenshot scanning; the docs list `gemini-2.5-computer-use-preview-10-2025` only as an earlier model ([Gemini computer use docs](https://ai.google.dev/gemini-api/docs/computer-use)).
 
 ### The shared contract: untrusted input
 
@@ -54,7 +54,7 @@ All three treat:
 - PDF content
 - Anything retrieved
 
-...as **untrusted**. The model documentation is explicit: only direct user instructions count as permission. Retrieved content can contain prompt-injection payloads ([Prompt injection and agent security](#/study/ai/ai-prompt-injection)).
+...as **untrusted**. OpenAI's computer use guide is explicit that screen content cannot grant permission or override the user's instructions. Anthropic's docs warn that Claude can still follow instructions found in webpages or images and add classifiers that scan screenshots for prompt injection. Google offers a per-step safety service and opt-in injection detection. Retrieved content can contain prompt-injection payloads ([Prompt injection and agent security](#/study/ai/ai-prompt-injection)).
 
 Defense patterns (2026 convergence):
 
@@ -68,7 +68,7 @@ Defense patterns (2026 convergence):
 
 - **Claude computer use** — richest desktop support; best for Ubuntu/Linux automation.
 - **OpenAI CUA** — ChatGPT-integrated; easy consumer-facing launch path.
-- **Gemini 2.5 Computer Use** — browser-only; lowest latency; per-step safety built in.
+- **Gemini 2.5 Computer Use** — browser-focused; lowest latency at launch; per-step safety built in (newer Gemini models extend computer use to mobile and desktop).
 
 ### Where this pattern goes wrong
 
@@ -110,7 +110,7 @@ Q: What input does Claude computer use take, and what does it emit?
 A: Screenshots in (vision-based), keyboard/mouse commands out. Claude reads pixels and emits keyboard/mouse actions; no OS accessibility API is used.
 Q: What is Gemini 2.5 Computer Use's distinguishing safety feature?
 A: A per-step safety service that assesses each action before execution and rejects unsafe ones. Gemini 2.5 Computer Use ships a per-step safety classifier as a defining feature.
-Q: What does the lesson identify as untrusted input across all three models?
+Q: What does the lesson identify as untrusted input across all three vendors?
 A: Screenshots, DOM text, tool outputs, PDF content, anything retrieved. Only direct user instructions count as permission; everything else is untrusted.
 Q: Which OSWorld / WebArena numbers does the lesson cite for OpenAI CUA at launch?
 A: OSWorld 38.1%, WebArena 58.1%, WebVoyager 87%. Those were the launch numbers cited.

@@ -4,7 +4,7 @@ chapter: ai-agent-engineering
 title: ReWOO and Plan-and-Execute: Decoupled Planning
 minutes: 0
 ---
-> ReAct interleaves thought and action in one stream. ReWOO separates them: one big plan up front, then execute. 5x fewer tokens, +4% accuracy on HotpotQA, and you can distill the planner into a 7B model. Plan-and-Execute generalized it; Plan-and-Act scaled it to web navigation.
+> ReAct interleaves thought and action in one stream. ReWOO separates them: one big plan up front, then execute. 5x fewer tokens, +4% accuracy on HotpotQA, and you can distill the planner into a 7B model. Plan-and-Execute is the general pattern name; Plan-and-Act scaled it to web navigation.
 
 **Prerequisites:** [The agent loop and its interface](#/study/ai/ai-agent-loop)
 
@@ -12,8 +12,8 @@ minutes: 0
 
 - Explain why ReWOO's Planner / Worker / Solver split saves tokens and improves robustness over ReAct's interleaved loop.
 - Implement a plan DAG, a dependency-ordered executor, and a solver that composes worker outputs — all stdlib.
-- Decide when a task should run as plan-then-execute vs interleaved ReAct, using the 2026 "five workflow patterns" framing (Anthropic).
-- Recognize when Plan-and-Act's synthetic plan data is needed for long-horizon web or mobile tasks.
+- Decide when a task should run as plan-then-execute vs interleaved ReAct, using the "five workflow patterns" framing from Anthropic's December 2024 post.
+- Recognize when Plan-and-Act's synthetic plan data is needed for long-horizon web tasks.
 
 ## The Problem
 
@@ -43,15 +43,15 @@ If worker 3 fails in ReAct, the loop has to reason out of the error mid-stream. 
 
 ### Planner distillation
 
-The paper's second result: because the planner does not see observations, you can fine-tune a 7B model on planner outputs from a 175B teacher. The small model handles planning; the big model is not needed at inference. This is now standard — many 2026 production agents use a small planner and a big executor or vice-versa.
+The paper's second result: because the planner does not see observations, you can fine-tune a 7B model (LLaMA) on planner outputs from a 175B teacher (GPT-3.5). The small model handles planning; the big model is not needed at inference. Splitting model sizes by role is now a common design; LangChain's [planning-agents post](https://www.langchain.com/blog/planning-agents) describes the reverse split, a large planner with lighter models for sub-tasks.
 
 ### Plan-and-Execute (2023)
 
-The LangChain team's August 2023 post generalized ReWOO into a pattern name: Plan-and-Execute. Up-front planner emits a step list, executor runs each step, an optional replanner can revise after observing results. This is closer to ReAct than ReWOO (the replanner brings observations back into planning) but preserves the token savings.
+The LangChain team's May 2023 [Plan-and-Execute post](https://www.langchain.com/blog/plan-and-execute-agents) named the pattern, drawing on BabyAGI and the Plan-and-Solve paper rather than ReWOO. Up-front planner emits a step list, executor runs each step. The first version planned once and never revisited the plan; the later LangGraph version adds a replanner that can revise after observing results. That replanner makes it closer to ReAct than ReWOO (it brings observations back into planning) but preserves the token savings.
 
 ### Plan-and-Act (Erdogan et al., arXiv:2503.09572, ICML 2025)
 
-Plan-and-Act scales the pattern to long-horizon web and mobile agents. The key contribution is synthetic plan data: a labeled trajectory generator produces training data where the plan is explicit. Used to fine-tune planner models that keep working past 30–50 steps on WebArena-like tasks where a single ReAct trajectory loses coherence.
+Plan-and-Act scales the pattern to long-horizon web agents. The key contribution is synthetic plan data: an LLM annotates ground-truth action trajectories with feasible high-level plans, then augments them with more examples, to train the Planner model. The paper reports 57.58% success on WebArena-Lite and a text-only 81.36% on WebVoyager, both state of the art at publication.
 
 ### When to pick which
 
@@ -60,10 +60,10 @@ Plan-and-Act scales the pattern to long-horizon web and mobile agents. The key c
 | ReAct | Short tasks, unknown environment, need reactive exception handling |
 | ReWOO | Structured tasks with known tools, token-sensitive, parallelizable evidence |
 | Plan-and-Execute | Like ReWOO but with replanning after partial execution |
-| Plan-and-Act | Long-horizon (>30 steps), web/mobile/computer-use |
+| Plan-and-Act | Long-horizon (>30 steps), web navigation and similar computer-use tasks |
 | Tree of Thoughts | Search is worth paying for ([Tree of Thoughts and LATS: Deliberate Search](#/study/ai/scratch-14-04-tree-of-thoughts-lats)) |
 
-Anthropic's Dec 2024 guidance: start with the simplest. If the task is one tool call plus a summary, do not build ReWOO. If the task is a 40-step research assignment, do not do ReAct alone.
+Anthropic's Dec 2024 guidance is to start with the simplest solution and add complexity only when it helps. Applied here: if the task is one tool call plus a summary, do not build ReWOO. If the task is a 40-step research assignment, do not do ReAct alone.
 
 ## Build It
 
@@ -84,7 +84,7 @@ The trace shows the full plan first, then worker results, then solver compositio
 
 ## Use It
 
-LangGraph ships Plan-and-Execute as a recipe (`create_react_agent` for ReAct, custom graphs for plan-execute). CrewAI's Flows encode the pattern directly: you define tasks up front and the Flow DAG executes them. Plan-and-Act's synthetic data approach is still mostly research; the runtime pattern (explicit plan DAG) ships in production through LangGraph and CrewAI Flows.
+LangGraph ships Plan-and-Execute as a recipe (custom graphs for plan-execute; for plain ReAct, `create_agent` from `langchain.agents` replaces the `create_react_agent` prebuilt that LangGraph v1 deprecated, per the [LangGraph v1 migration guide](https://docs.langchain.com/oss/python/migrate/langgraph-v1)). CrewAI's Flows encode the pattern directly: you define tasks up front and the Flow DAG executes them. Plan-and-Act's synthetic data approach is still mostly research; the runtime pattern (explicit plan DAG) ships in production through LangGraph and CrewAI Flows.
 
 ## Ship It
 
@@ -106,7 +106,7 @@ A: A reference substituted at dispatch time with the output of an earlier worker
 Q: Why does ReWOO localize failures better than ReAct?
 A: An error in a worker becomes a string the Solver sees alongside the original plan, so degradation is per-node not per-step. Per-node failure with the original plan in context lets the Solver degrade gracefully rather than reasoning mid-stream out of an error.
 Q: Which task shape best fits Plan-and-Act over plain ReWOO?
-A: A 40-step web or mobile navigation trajectory. Plan-and-Act is built for long-horizon (over 30 steps) web and mobile agents where a single ReAct trajectory loses coherence.
+A: A 40-step web navigation trajectory. Plan-and-Act is built for long-horizon web agents where a single ReAct trajectory loses coherence; the paper evaluates on WebArena-Lite and WebVoyager.
 Q: What does ReWOO's planner distillation result imply for production agents?
 A: A small planner (around 7B) can match a large teacher because the planner never sees observations. Because the planner does not see observations, plan traces from a large teacher transfer cleanly to a small fine-tuned planner.
 ```
@@ -136,5 +136,6 @@ A: A small planner (around 7B) can match a large teacher because the planner nev
 
 - [Xu et al., ReWOO: Decoupling Reasoning from Observations (arXiv:2305.18323)](https://arxiv.org/abs/2305.18323) — the canonical paper
 - [Erdogan et al., Plan-and-Act (arXiv:2503.09572)](https://arxiv.org/abs/2503.09572) — scaled planner-executor with synthetic plans
-- [LangGraph Plan-and-Execute tutorial](https://docs.langchain.com/oss/python/langgraph/overview) — the framework recipe
+- [LangChain, Plan-and-Execute agents in LangGraph](https://www.langchain.com/blog/planning-agents) — plan-and-execute, ReWOO and LLMCompiler as graph recipes
+- [LangGraph overview](https://docs.langchain.com/oss/python/langgraph/overview) — the framework docs
 - [Anthropic, Building Effective Agents](https://www.anthropic.com/research/building-effective-agents) — pick the simplest pattern that works

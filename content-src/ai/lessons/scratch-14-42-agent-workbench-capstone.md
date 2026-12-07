@@ -97,11 +97,11 @@ A pack is only valuable if it survives forks, updates, and an unfriendly upstrea
 
 **`VERSION` is the contract, not the marketing.** Major bumps require a state migration. Minor bumps require a checker re-run. Patch bumps are doc-only. The installer writes `.workbench-version` into the target repo on every install; `lint_pack.py` refuses to ship if the target's lock disagrees with the pack's `VERSION`. This is how `npm`, `Cargo`, and `pyproject.toml` survive 10 years of churn; nothing about agents changes the rules.
 
-**Single source for cross-tool distribution.** Nx ships one `nx ai-setup` that lays down `AGENTS.md`, `CLAUDE.md`, `.cursor/rules/`, `.github/copilot-instructions.md`, and an MCP server from a single config. The pack should do the same; the installer emits the symlinks (`ln -s AGENTS.md CLAUDE.md`) so a single source of truth fans out to every coding agent. Forking the pack to support one tool over another is a failure mode.
+**Single source for cross-tool distribution.** Nx's `npx nx configure-ai-agents` (February 2026) sets up an MCP server, a set of skills and CLAUDE.md / AGENTS.md guidelines for Claude Code, Cursor, GitHub Copilot, Gemini, Codex and OpenCode, all generated from a single source of truth ([Nx blog](https://nx.dev/blog/nx-ai-agent-skills)). The pack should do the same; the installer emits the symlinks (`ln -s AGENTS.md CLAUDE.md`) so a single source of truth fans out to every coding agent. Forking the pack to support one tool over another is a failure mode.
 
 **`uninstall.sh` that refuses on non-trivial state.** Uninstalling the pack must not delete the user's `agent_state.json`, `task_board.json`, or `outputs/`. The uninstaller removes the schemas, scripts, docs, and `AGENTS.md` (with `--keep-agents-md` opt-out) and refuses to proceed if state files have any uncommitted changes. State belongs to the user; the pack does not own it.
 
-**Skill-as-publishable. SkillKit-style distribution.** The pack ships as a SkillKit skill: `skillkit install agent-workbench-pack` lays it down across 32 AI agents from a single source. The pack repo is the source of truth; SkillKit is the distribution channel. Vendor lock-in collapses; the seven surfaces stay the same.
+**Skill-as-publishable. SkillKit-style distribution.** The pack ships as a SkillKit skill: `skillkit add <your-org>/agent-workbench-pack` lays it down across SkillKit's supported agents (46 as of December 2026, [SkillKit README](https://github.com/rohitg00/skillkit)) from a single source. The pack repo is the source of truth; SkillKit is the distribution channel. Vendor lock-in collapses; the seven surfaces stay the same.
 
 ## Use It
 
@@ -201,13 +201,13 @@ A: vendor_proprietary_weights/. Pack layout is AGENTS.md, docs/, schemas/, scrip
 Q: Why does the pack carry a VERSION file?
 A: Major bumps for schema/script changes that require migrations; minor for additions; patch for doc-only; the target repo records which version it was installed against. Same shape as npm, Cargo, pyproject.toml; VERSION is the contract, not the marketing.
 Q: What does cross-tool distribution look like in this pack?
-A: One source file with symlinks (ln -s AGENTS.md CLAUDE.md, .cursor/rules/, .github/copilot-instructions.md) so the same source fans out to every coding agent. Nx's nx ai-setup is the reference; the pack's installer does the same with symlinks.
+A: One source file with symlinks (ln -s AGENTS.md CLAUDE.md) so the same source fans out to every coding agent. Nx's npx nx configure-ai-agents is the reference: one source of truth generates the config for six coding tools.
 Q: How does the lesson recommend the uninstaller behave?
 A: Refuse on non-trivial state; never delete user agent_state.json, task_board.json, or outputs/; only remove schemas, scripts, docs, and AGENTS.md (with opt-out). State belongs to the user; the pack does not own it.
 Q: What stays OUT of the pack?
 A: Project-specific tasks, vendor SDK calls, team onboarding prose — the pack is framework-agnostic and lives next to onboarding, not inside it. Tasks belong on the target repo's board, not the pack; vendor SDK calls would lock the pack to one framework.
 Q: Through what channel does the pack ship to many coding agents at once?
-A: SkillKit-style distribution (skillkit install agent-workbench-pack) lays it down across 32 AI agents from a single source. Pack repo is the source of truth; SkillKit is the distribution channel; vendor lock-in collapses.
+A: SkillKit-style distribution (skillkit add your-org/agent-workbench-pack) lays it down across every SkillKit-supported agent from a single source. Pack repo is the source of truth; SkillKit is the distribution channel; vendor lock-in collapses.
 ```
 
 ===DEEPER===
@@ -232,7 +232,7 @@ A: SkillKit-style distribution (skillkit install agent-workbench-pack) lays it d
 ## Further Reading
 
 - Phases 14 · 31 to 14 · 41 — every surface this pack bundles
-- [SkillKit](https://github.com/rohitg00/skillkit) — install this skill across 32 AI agents
+- [SkillKit](https://github.com/rohitg00/skillkit) — install this skill across SkillKit's supported agents (46 as of December 2026)
 - [Nx Blog, Teach Your AI Agent How to Work in a Monorepo](https://nx.dev/blog/nx-ai-agent-skills) — single-source generator across six tools
 - [agents.md — the open spec](https://agents.md/) — what your pack's router must implement
 - [HKUDS/OpenHarness](https://github.com/HKUDS/OpenHarness) — reference implementation of a pack-equivalent

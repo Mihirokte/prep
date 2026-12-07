@@ -103,9 +103,9 @@ Output: the contract, the two runs, the per-run verdicts, and a saved `scope_rep
 
 ## Production patterns in the wild
 
-A practitioner running "specsmaxxing" (scope contracts in YAML before invoking the agent) reports rabbit-hole rate dropped from 52% to 21% in three weeks without changing the agent. The contract did the work, not the model. Three patterns make the gain stick.
+A practitioner running "specsmaxxing" (scope contracts in YAML before invoking the agent) reports in a personal log that rabbit holes dropped from 52% to 21% of sessions in three weeks without changing the agent ([Agentic Coding Is Not a Trap](https://dev.to/jtorchia/agentic-coding-is-not-a-trap-i-answered-the-viral-hn-post-with-my-own-production-logs-33d9)). The contract did the work, not the model. Three patterns make the gain stick.
 
-**Violation budgets, not binary failures.** `agent-guardrails` (the OSS merge gate used by Claude Code, Cursor, Windsurf, Codex via MCP) ships a `violationBudget` per task: minor scope slips within budget are surfaced as warnings; only when the budget is exceeded does the merge gate refuse. Pair with `violationSeverity: "error" | "warning"`. The budget is the difference between a gate that ships and a gate that gets disabled by the team that hated it.
+**Violation budgets, not binary failures.** `agent-guardrails` (an OSS merge gate that works beside Claude Code, Codex, Cursor, Gemini CLI and OpenCode, with an MCP server for agents that support it) ships a `checks.scope.violationBudget` setting: minor scope slips within budget are treated as soft warnings, and `checks.scope.violationSeverity` decides whether scope violations are blocking errors or warnings ([agent-guardrails README](https://github.com/logi-cmd/agent-guardrails)). The budget is the difference between a gate that ships and a gate that gets disabled by the team that hated it.
 
 **Severity asymmetry by path family.** Off-scope writes to `docs/**` are usually `warn`; off-scope writes to `scripts/**`, `migrations/**`, `config/prod/**` are always `block`. This asymmetry has to live in the contract, not in the runtime, because it is project-specific and changes per task.
 
@@ -117,7 +117,7 @@ A practitioner running "specsmaxxing" (scope contracts in YAML before invoking t
 
 Production patterns:
 
-- **Claude Code slash commands.** A `/scope` command writes the contract and pins it as session context. Subagents read the contract before acting.
+- **Claude Code slash commands.** A custom `/scope` command writes the contract and pins it as session context. Subagents read the contract before acting.
 - **GitHub PRs.** Push the contract as a JSON file in the PR body or as a checked-in artifact. CI runs the scope checker against the merge diff.
 - **LangGraph interrupts.** A scope violation triggers an interrupt; the handler asks the human whether the contract needs to grow or the agent needs to back off.
 
@@ -169,14 +169,14 @@ A: Wall clock and external-host access are scope dimensions; file globs alone ar
 
 ## Further Reading
 
-- [LangGraph human-in-the-loop interrupts](https://langchain-ai.github.io/langgraph/concepts/human_in_the_loop/)
-- [OpenAI Agents SDK tool approval policies](https://platform.openai.com/docs/guides/agents-sdk)
+- [LangGraph human-in-the-loop interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts)
+- [OpenAI Agents SDK tool approvals (needs_approval)](https://openai.github.io/openai-agents-python/human_in_the_loop/)
 - [logi-cmd/agent-guardrails — merge gates and scope validation](https://github.com/logi-cmd/agent-guardrails) — violation budgets, severity tiers
 - [Dev|Journal, Preventing AI Agent Configuration Drift with Agent Contract Testing](https://earezki.com/ai-news/2026-05-05-i-built-a-tiny-ci-tool-to-keep-ai-agent-configs-from-drifting-in-my-repo/) — `--strict` mode without external deps
 - [Agentic Coding Is Not a Trap (production logs)](https://dev.to/jtorchia/agentic-coding-is-not-a-trap-i-answered-the-viral-hn-post-with-my-own-production-logs-33d9) — specsmaxxing receipts: 52% → 21%
-- [OpenCode permission globs](https://opencode.ai/docs/agents/) — fine-grained per-permission scope
+- [OpenCode permission wildcards](https://opencode.ai/docs/permissions/) — fine-grained per-permission scope
 - [Knostic, AI Coding Agent Security: Threat Models and Protection Strategies](https://www.knostic.ai/blog/ai-coding-agent-security) — scope as part of least privilege
-- [Augment Code, AI Spec Template](https://www.augmentcode.com/guides/ai-spec-template) — three-tier boundary system (must/ask/never)
+- [Augment Code, AI Spec Template](https://www.augmentcode.com/guides/ai-spec-template) — three-tier boundary system (always/ask first/never)
 - [Prompt injection and agent security](#/study/ai/ai-prompt-injection) — prompt injection defenses that pair with scope locks
 - [Agent Instructions as Executable Constraints](#/study/ai/scratch-14-33-instructions-as-executable-constraints) — the rule set this contract specializes per task
 - [Verification Gates](#/study/ai/scratch-14-38-verification-gates) — the verification gate the checker reports into

@@ -117,4 +117,4 @@ A: A warning banner cannot prevent access or authority. Configuration, access co
 ## Further Reading
 
 - [Barry Boehm, A Spiral Model of Software Development and Enhancement](https://dl.acm.org/doi/10.1145/12944.12948), for matching each iteration’s commitment to resolved risk.
-- [Fagerholm et al., Building Blocks for Continuous Experimentation](https://doi.org/10.1145/2601248.2601276), for the organizational and technical conditions required to run experiments continuously.
+- [Fagerholm et al., Building Blocks for Continuous Experimentation](https://doi.org/10.1145/2593812.2593816), for the organizational and technical conditions required to run experiments continuously.

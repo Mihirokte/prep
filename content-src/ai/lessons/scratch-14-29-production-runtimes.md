@@ -25,7 +25,7 @@ Production agents fail in ways a Jupyter notebook doesn't surface: network timeo
 
 - Synchronous HTTP. User waits for completion.
 - Only viable for short tasks (<30s).
-- Stacks: Agno (Python + FastAPI), Mastra (TypeScript + Express/Hono/Fastify/Koa).
+- Stacks: Agno (Python, served by its FastAPI runtime AgentOS), Mastra (TypeScript + Express/Hono/Fastify/Koa and other server adapters).
 - Observability: standard HTTP access logs + OTel spans.
 
 ### Streaming
@@ -45,14 +45,14 @@ Production agents fail in ways a Jupyter notebook doesn't surface: network timeo
 ### Queue-based / background
 
 - Job enters a queue, workers pick up, results flow back via webhooks or pub/sub.
-- Essential for long-horizon agents (dozens-to-hundreds of steps per task, per Anthropic's computer use announcement).
+- Essential for long-horizon agents (Anthropic's computer use announcement describes early customers running tasks of dozens, and sometimes hundreds, of steps).
 - Stacks: Celery (Python), BullMQ (Node), SQS + Lambda (AWS), custom.
 - Observability: queue depth, per-job latency distribution, DLQ size.
 
 ### Event-driven
 
 - Agents subscribe to triggers: new email, PR opened, cron fire.
-- Claude Managed Agents covers this out of the box ([The Harness as a Library: Subagents and Session Store](#/study/ai/scratch-14-17-claude-agent-sdk)).
+- Claude Managed Agents covers part of this out of the box: scheduled deployments run an agent on a cron schedule, and webhooks notify you of session events. Inbound triggers such as a new email still come from your own code starting a session (as of December 2026, [scheduled deployments](https://platform.claude.com/docs/en/managed-agents/scheduled-deployments), [webhooks](https://platform.claude.com/docs/en/managed-agents/webhooks); see also [The Harness as a Library: Subagents and Session Store](#/study/ai/scratch-14-17-claude-agent-sdk)).
 - CrewAI Flows ([Role-Based Agent Teams: Roles, Tasks, Processes](#/study/ai/scratch-14-15-crewai-role-based-crews)) structures event-driven deterministic workflows.
 - Observability: trigger source, event-to-start latency, agent latency.
 
@@ -65,8 +65,8 @@ Production agents fail in ways a Jupyter notebook doesn't surface: network timeo
 ### 2026 deployment patterns
 
 - **CrewAI Flows** for event-driven production.
-- **Agno** stateless FastAPI for Python microservices.
-- **Mastra** server adapters (Express, Hono, Fastify, Koa) for embedding.
+- **Agno** AgentOS (FastAPI runtime, DB-backed sessions) for Python microservices.
+- **Mastra** server adapters (Express, Hono, Fastify, Koa, Elysia, NestJS) for embedding.
 - **Pipecat Cloud / LiveKit Cloud** for managed voice ([Voice Agents: Pipecat and LiveKit](#/study/ai/scratch-14-22-voice-agents-pipecat-livekit)).
 - **Claude Managed Agents** for hosted long-running async.
 
@@ -122,7 +122,7 @@ A: When the task takes longer than about 30 seconds and users hang up while work
 Q: What is durable execution's core property?
 A: State is checkpointed after every step so the runtime can resume from the last successful step on failure. Checkpoint-and-resume is the differentiator; LangGraph is the lesson's reference.
 Q: Which Anthropic observation justifies queue-based runtimes for long-horizon agents?
-A: Computer use announcement: dozens-to-hundreds of steps per task is normal. Anthropic flagged dozens-to-hundreds of steps per task as normal; that workload needs queues or durable runtimes.
+A: The computer use announcement: early customers ran tasks needing dozens, and sometimes hundreds, of steps. That workload needs queues or durable runtimes.
 Q: What does the lesson mean by 'observability is load-bearing'?
 A: Without OTel GenAI spans and a Langfuse/Phoenix/Opik backend you cannot debug a multi-step agent that failed at step 40. Observability is not optional for multi-step agents; it is the difference between debugging and replaying from scratch.
 Q: Why must queue workers have a dead-letter queue (DLQ)?

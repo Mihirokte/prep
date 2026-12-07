@@ -4,15 +4,15 @@ chapter: ai-agent-engineering
 title: OpenAI Agents SDK: Handoffs, Guardrails, Tracing
 minutes: 0
 ---
-> OpenAI Agents SDK is the lightweight multi-agent framework built on the Responses API. Five primitives: Agent, Handoff, Guardrail, Session, Tracing. Handoffs are tools named `transfer_to_<agent>`. Guardrails trip on input or output. Tracing is on by default.
+> OpenAI Agents SDK is the lightweight multi-agent framework that uses the Responses API by default for OpenAI models. Five building blocks: the three core primitives the docs name (Agent, Handoff, Guardrail) plus built-in Session and Tracing. Handoffs are tools named `transfer_to_<agent>`. Guardrails trip on input or output. Tracing is on by default.
 
 **Prerequisites:** [The agent loop and its interface](#/study/ai/ai-agent-loop), [Tool calling](#/study/ai/ai-tool-calling)
 
 ## Learning Objectives
 
-- Name the five primitives of the OpenAI Agents SDK.
+- Name the five building blocks of the OpenAI Agents SDK (three core primitives plus Sessions and Tracing).
 - Explain handoffs: why they are modeled as tools, what name shape the model sees, and how context transfers.
-- Distinguish input guardrails, output guardrails, and tool guardrails; explain `run_in_parallel` vs blocking mode.
+- Distinguish input guardrails, output guardrails, and tool guardrails; explain `run_in_parallel` vs blocking mode for input guardrails.
 - Implement a stdlib runtime with handoffs + guardrails + span-style tracing.
 
 ## The Problem
@@ -21,7 +21,9 @@ Agents that cannot delegate cleanly end up stuffing everything into one prompt. 
 
 ## The Concept
 
-### Five primitives
+### Five building blocks
+
+The SDK docs call the first three "primitives" and list Sessions and Tracing as built-in features ([OpenAI Agents SDK docs](https://openai.github.io/openai-agents-python/), as of December 2026).
 
 1. **Agent.** LLM + instructions + tools + handoffs.
 2. **Handoff.** Delegation to another agent. Represented to the model as a tool named `transfer_to_<agent_name>`.
@@ -43,11 +45,11 @@ This is the supervisor pattern ([Stateful Graph Orchestration: Durable Execution
 
 Three flavors:
 
-- **Input guardrails.** Run on the first agent's input. Reject unsafe or out-of-scope requests before any LLM call.
+- **Input guardrails.** Run on the first agent's input. Reject unsafe or out-of-scope requests; in blocking mode this happens before the agent's LLM call starts.
 - **Output guardrails.** Run on the last agent's output. Catch PII leaks, policy violations, malformed responses.
 - **Tool guardrails.** Run per-function-tool. Validate arguments, check permissions, audit execution.
 
-Mode:
+Mode (input guardrails only; output guardrails always run after the agent completes and do not take `run_in_parallel`):
 
 - **Parallel** (default). Guardrail LLM runs alongside the main LLM. Lower tail latency. If tripped, the main LLM's work is discarded (token waste).
 - **Blocking** (`run_in_parallel=False`). Guardrail LLM runs first. If tripped, no tokens wasted on the main call.
@@ -65,7 +67,7 @@ On by default. Every LLM generation, tool call, handoff, and guardrail emits a s
 ### Where this pattern goes wrong
 
 - **Handoff drift.** Agent A hands off to Agent B which hands back to Agent A. Add a hop counter.
-- **Guardrail bypass.** Tool guardrails only fire on function tools; built-in tools (file reader, web fetch) need separate policy.
+- **Guardrail bypass.** Tool guardrails only fire on function tools; hosted tools (`WebSearchTool`, `FileSearchTool`, `HostedMCPTool`, `CodeInterpreterTool`) and built-in execution tools (`ComputerTool`, `ShellTool`) do not go through that pipeline, and neither do handoffs, so they need separate policy.
 - **Over-tracing.** Sensitive content in spans. Pair with OTel GenAI content-capture rules ([OpenTelemetry GenAI: Tracing Tool Calls End-to-End](#/study/ai/scratch-13-20-opentelemetry-genai)) — store externally, reference by ID.
 
 ## Build It
@@ -100,7 +102,7 @@ Source: [AI Engineering from Scratch, phase 14, 16-openai-agents-sdk](https://gi
 
 ```recall
 Q: What are the five primitives of the OpenAI Agents SDK?
-A: Agent, Handoff, Guardrail, Session, Tracing. The SDK ships these five primitives.
+A: Agent, Handoff, Guardrail, Session, Tracing. The docs call the first three primitives; Sessions and Tracing are built-in features.
 Q: How does the model see a handoff?
 A: As a tool named transfer_to_<agent_name>. Handoffs are exposed as tools with the transfer_to_<agent> name shape.
 Q: Which three guardrail types does the SDK ship?
@@ -112,7 +114,7 @@ A: On by default; OPENAI_AGENTS_DISABLE_TRACING=1 opts out. Spans for LLM, tool,
 Q: What is handoff drift and how does the lesson recommend mitigating it?
 A: Agent A hands off to B which hands back to A in a loop; add a hop counter. A hop counter caps transfer chains before they loop indefinitely.
 Q: Why are built-in tools a guardrail gap?
-A: Tool guardrails only fire on function tools; built-in tools (file reader, web fetch) need separate policy. Per-tool guardrails cover function tools; built-in tools require a separate policy layer.
+A: Tool guardrails only fire on function tools; hosted tools (web search, file search) and built-in execution tools (computer, shell) need separate policy. Per-tool guardrails cover function tools; hosted and built-in tools require a separate policy layer.
 ```
 
 ===DEEPER===
@@ -120,7 +122,7 @@ A: Tool guardrails only fire on function tools; built-in tools (file reader, web
 
 1. Add a handoff hop counter: refuse after N transfers. Trace the behavior.
 2. Implement `nest_handoff_history` as an option — collapse prior messages into one summary before transferring.
-3. Write a blocking output guardrail. Compare latency on prompts that would trip it vs ones that pass.
+3. Write a blocking input guardrail. Compare latency on prompts that would trip it vs ones that pass.
 4. Wire `add_trace_processor` to a JSON logger. What shape does it emit per span?
 5. Read the SDK docs. Port your stdlib toy to `openai-agents-python`. What did you model wrong?
 
@@ -140,6 +142,6 @@ A: Tool guardrails only fire on function tools; built-in tools (file reader, web
 ## Further Reading
 
 - [OpenAI Agents SDK docs](https://openai.github.io/openai-agents-python/) — primitives, handoffs, guardrails, tracing
-- [Claude Agent SDK overview](https://platform.claude.com/docs/en/agent-sdk/overview) — Claude-flavored counterpart
+- [Claude Agent SDK overview](https://code.claude.com/docs/en/agent-sdk/overview) — Claude-flavored counterpart
 - [Anthropic, Building Effective Agents](https://www.anthropic.com/research/building-effective-agents) — when to reach for handoffs at all
 - [OpenTelemetry GenAI semantic conventions](https://opentelemetry.io/docs/specs/semconv/gen-ai/) — the standard Agents SDK spans map to

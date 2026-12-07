@@ -95,8 +95,8 @@ Every popular harness pattern reduces to the eight primitives. Translation table
 |------------------------------|--------------------|
 | Ralph Loop (Claude Code, Codex, agentic_harness book) — re-inject original intent into a fresh context window when the agent tries to stop early | A trigger that re-enqueues a task with a clean context; session persistence carries the goal forward |
 | Plan / Execute / Verify (PEV) | Three workers, one per role, communicating via state and a queue between phases |
-| Harness-compute separation (OpenAI Agents SDK, April 2026) — split control plane from execution plane | Restating control-plane / data-plane. Predates the agent label by decades |
-| Open Agent Passport (OAP, March 2026) — sign and audit every tool call against a declarative policy before execution | An authorization policy enforced by a pre-action worker, with a signed audit queue |
+| Harness-compute separation (OpenAI Agents SDK, April 2026, [Sandbox Agents docs](https://developers.openai.com/api/docs/guides/agents/sandboxes)) — split control plane from execution plane | Restating control-plane / data-plane. Predates the agent label by decades |
+| Open Agent Passport (OAP, March 2026, [arXiv:2603.20953](https://arxiv.org/abs/2603.20953)) — sign and audit every tool call against a declarative policy before execution | An authorization policy enforced by a pre-action worker, with a signed audit queue |
 | Guides and Sensors (Birgitta Böckeler / Thoughtworks) — feedforward rules + feedback observability | Authorization policy + verification functions + observability traces |
 | Progressive compaction, 5-stage (Claude Code reverse engineering, April 2026) | A state-management worker that runs cron-like over session persistence to keep it within a budget |
 | Hooks / middleware (LangChain, Claude Code) — intercept model and tool calls | Triggers + functions wrapped around the runtime's invocation path |
@@ -110,11 +110,10 @@ Every entry in that table is the agent community arriving at a primitive that al
 
 The harness-over-model claim has numbers behind it now. Worth knowing, because they are also the only honest argument against "just wait for a smarter model."
 
-- Terminal Bench 2.0 — same model, harness change moved a coding agent from outside the top 30 to rank five (LangChain, *Anatomy of an Agent Harness*).
-- Vercel — deleted 80% of its agent's tools; success rate jumped from 80% to 100% (MongoDB).
-- Harvey — legal agents more than doubled accuracy through harness optimization alone (MongoDB).
-- 88% of enterprise AI agent projects fail to reach production. The failures cluster around runtime, not reasoning (preprints.org, *Harness Engineering for Language Agents*, March 2026).
-- A 2025 benchmark study across three popular open-source frameworks reported ~50% task completion; long-context WebAgent collapsed from 40-50% to under 10% in long-context conditions, mostly from infinite loops and goal loss (covered widely in early 2026 writeups).
+- Terminal Bench 2.0 — same model (gpt-5.2-codex), harness changes only, moved LangChain's coding agent from Top 30 to Top 5, 52.8% to 66.5% (LangChain, [Improving Deep Agents with harness engineering](https://blog.langchain.com/improving-deep-agents-with-harness-engineering/), February 2026).
+- Vercel — removed 80% of its d0 text-to-SQL agent's tools; success rate on 5 benchmark queries went from 80% to 100% (Vercel, [We removed 80% of our agent's tools](https://vercel.com/blog/we-removed-80-percent-of-our-agents-tools), December 2025).
+- Harvey — in a small-scale experiment, harness optimization moved the average score across 12 legal tasks from 40.8% to 87.7% ([Artificial Lawyer, April 2026](https://www.artificiallawyer.com/2026/04/07/harvey-drives-legal-agent-learning-via-harness-engineering/), quoting Harvey).
+- The evidence is not one-sided: MongoDB's roundup also notes Scale AI's SWE-Atlas found harness choice within the margin of error for some model families ([MongoDB](https://www.mongodb.com/company/blog/technical/agent-harness-why-llm-is-smallest-part-of-your-agent-system)).
 
 The takeaway is not "harness wins forever." Models do absorb harness tricks over time. The takeaway is that today, the load-bearing engineering is around the model, not inside it, and the primitives that carry that load are the ones every production system has always needed.
 
@@ -122,11 +121,11 @@ The takeaway is not "harness wins forever." Models do absorb harness tricks over
 
 This is the part you do not need to be polite about.
 
-- LangChain's *Anatomy of an Agent Harness* walks through the core harness components: prompts, tools, hooks, sandboxes, orchestration, memory, skills, subagents, and a runtime "dumb loop." It does not name queues, workers as a deployment unit, trigger semantics, session persistence as a separate concern, or authorization policy. It treats the harness as an object you configure, not as a system you deploy.
+- LangChain's *Anatomy of an Agent Harness* walks through the core harness components: prompts, tools, hooks, sandboxes, orchestration, memory, skills, subagents, and the while/ReAct loop at the core. It does not name queues, workers as a deployment unit, trigger semantics, session persistence as a separate concern, or authorization policy. It treats the harness as an object you configure, not as a system you deploy.
 - Addy Osmani's *Agent Harness Engineering* lands the framing `Agent = Model + Harness` and the ratchet pattern, but stops short of saying what a harness is built out of. It reads as a stance, not a spec.
-- Anthropic and OpenAI go deepest on the surfaces but stay inside their own runtimes. The "harness-compute separation" announcement in the April 2026 Agents SDK is the first vendor piece that explicitly endorses the control-plane / data-plane split. That is a primitive idea, not a new one.
+- Anthropic and OpenAI go deepest on the surfaces but stay inside their own runtimes. The "harness-compute separation" in the April 2026 Agents SDK update explicitly endorses the control-plane / data-plane split; OpenAI's docs call the harness "the control plane around the model." That is a primitive idea, not a new one.
 - The agentic_harness book treats harness as a config object (Jaymin West's *Agentic Engineering*, chapter 6) and the strongest line in it is "the harness is the primary security boundary in an agentic system." That is just authorization policy, restated.
-- Hacker News threads keep arriving at the same place. The April 2026 thread *The agent harness belongs outside the sandbox* argues the harness should sit "more like a hypervisor that sits outside everything and authorises access based on context and user." That is, again, authorization policy as a separate plane.
+- Hacker News threads keep arriving at the same place. In the May 2026 thread *The agent harness belongs outside the sandbox*, one commenter argues for a dedicated security layer, "more like a hypervisor type layer that sits outside of everything and authorises access based on context, human user, etc." That is, again, authorization policy as a separate plane.
 
 You do not need to disagree with any of these pieces to notice the gap. They are writing UX descriptions of a system that already exists. We are writing the system. When the system is built right, the seven surfaces fall out of the primitives. When it is built wrong, no amount of `AGENTS.md` polish fixes the missing queue.
 
@@ -172,9 +171,9 @@ A: Instructions, state, scope, feedback, verification, review, handoff. The seve
 Q: Which is NOT one of the eight distributed-systems primitives the lesson maps surfaces to?
 A: Backpropagation. The eight primitives are function, worker, trigger, runtime, HTTP/RPC, queue, session persistence, authorization policy.
 Q: What did Vercel's reported harness change move success rate from and to?
-A: 80% to 100%, by deleting 80% of the agent's tools. Deleting 80% of tools moved Vercel's agent from 80% to 100% success.
+A: 80% to 100%, by removing 80% of the agent's tools. Removing 80% of tools moved Vercel's d0 agent from 80% to 100% success on its 5-query benchmark.
 Q: What does Terminal Bench 2.0 demonstrate about model vs harness?
-A: Same model moved from outside top 30 to rank five by changing only the harness. LangChain's Anatomy of an Agent Harness: same model, harness change, 25+ rank jump.
+A: Same model moved from Top 30 to Top 5 by changing only the harness. LangChain kept gpt-5.2-codex fixed and went from 52.8% to 66.5%.
 Q: What does the lesson recommend doing when you hear new harness vocabulary?
 A: Translate back to primitives (function, worker, trigger, runtime, HTTP/RPC, queue, persistence, policy) before adopting. Reason from primitives, not vendor taxonomies; the vocabulary changes but the engineering does not.
 Q: Where does chat history sit relative to the workbench?
@@ -218,7 +217,7 @@ Practitioner pieces with usable detail:
 
 - [Martin Fowler / Birgitta Böckeler, Harness engineering for coding agent users](https://martinfowler.com/articles/harness-engineering.html) — guides (feedforward) + sensors (feedback); the cleanest control-theory framing
 - [HumanLayer, Skill Issue: Harness Engineering for Coding Agents](https://www.humanlayer.dev/blog/skill-issue-harness-engineering-for-coding-agents) — "it's not a model problem, it's a configuration problem"
-- [MongoDB, The Agent Harness: Why the LLM Is the Smallest Part of Your Agent System](https://www.mongodb.com/company/blog/technical/agent-harness-why-llm-is-smallest-part-of-your-agent-system) — receipts: Vercel 80% to 100%, Harvey 2x accuracy, Terminal Bench Top 30 to Top 5
+- [MongoDB, The Agent Harness: Why the LLM Is the Smallest Part of Your Agent System](https://www.mongodb.com/company/blog/technical/agent-harness-why-llm-is-smallest-part-of-your-agent-system) — receipts roundup: Vercel 80% to 100%, Harvey more than 2x accuracy, Terminal Bench Top 30 to Top 5, plus counter-evidence
 - [Augment Code, Harness Engineering for AI Coding Agents](https://www.augmentcode.com/guides/harness-engineering-ai-coding-agents) — constraint-first walkthrough
 - [Sequoia podcast, Harrison Chase on Context Engineering Long-Horizon Agents](https://sequoiacap.com/podcast/context-engineering-our-way-to-long-horizon-agents-langchains-harrison-chase/) — runtime concerns over model concerns
 

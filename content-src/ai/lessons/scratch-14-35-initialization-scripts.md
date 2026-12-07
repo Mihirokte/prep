@@ -73,7 +73,7 @@ The script prints the table of probes, writes `init_report.json`, and exits zero
 
 Three patterns separate a useful init script from a ceremony.
 
-**Last-known-good commit anchoring.** Probe the current commit against a `LKG` file written on the last successful merge. If the diff exceeds a budget (default 50 files), refuse to start and require a human to ratify the new baseline. This is what Cloudflare's AI Code Review uses to scope reviewer agents: every review session anchors against the same last-known-good and never compounds drift across sessions.
+**Last-known-good commit anchoring.** Probe the current commit against a `LKG` file written on the last successful merge. If the diff exceeds a budget (default 50 files), refuse to start and require a human to ratify the new baseline. Every session then anchors against the same last-known-good commit, so drift cannot compound silently across sessions.
 
 **Lock files with TTL.** Write a `prereqs.lock` after the first successful probe pass. Subsequent runs trust the lock for N hours (24h default) and skip the expensive probes. The init script reads the lock first; if it is fresh and the dependency manifest hash matches, it short-circuits. This is the same pattern Docker uses for layer caches: idempotent probe + content hash = skip.
 
@@ -83,7 +83,7 @@ Three patterns separate a useful init script from a ceremony.
 
 In production:
 
-- **Claude Code hooks.** `pre-task` hook calls the init script and refuses to launch the agent if it fails.
+- **Claude Code hooks.** A `SessionStart` hook runs the init script and adds the report to Claude's context. `SessionStart` cannot block, so pair it with a `UserPromptSubmit` or `PreToolUse` hook that refuses work while `init_report.json` shows a failed probe (as of December 2026, [Claude Code hooks reference](https://code.claude.com/docs/en/hooks)).
 - **GitHub Actions.** A `setup-agent` job runs the init script; the agent job depends on it.
 - **Docker entrypoint.** The agent container runs the init script before exec-ing the agent runtime; logs surface on failure.
 
@@ -107,7 +107,7 @@ A: Token-by-token sampling temperature. Probes include runtime versions, deps, t
 Q: Why does the lesson say init must be idempotent?
 A: Running it twice should be a no-op except for a fresh timestamp, so it can be wired into CI, hooks, or a pre-task slash command. Idempotence makes init safe to call from many entry points (hooks, CI, slash command).
 Q: What is last-known-good commit anchoring?
-A: Probe the current commit against an LKG file; refuse to start if the diff exceeds a budget without human ratification. Cloudflare's AI Code Review scopes reviewers against the LKG to prevent drift compounding across sessions.
+A: Probe the current commit against an LKG file; refuse to start if the diff exceeds a budget without human ratification. Every session anchors against the same baseline, so drift cannot compound silently across sessions.
 Q: What does the lock file with TTL pattern do?
 A: Writes prereqs.lock after a successful probe pass; subsequent runs trust the lock for 24h and skip expensive probes if the manifest hash matches. Same shape as Docker layer caches: idempotent probe + content hash = skip.
 Q: What should NEVER appear in the init hot path?
@@ -136,7 +136,7 @@ A: Network calls, LLM calls, external license checks; probes are deterministic p
 ## Further Reading
 
 - [Anthropic, Effective harnesses for long-running agents](https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents)
-- [GitHub Actions, composite actions for setup](https://docs.github.com/en/actions/sharing-automations/creating-actions/creating-a-composite-action)
+- [GitHub Actions, composite actions for setup](https://docs.github.com/en/actions/tutorials/create-actions/create-a-composite-action)
 - [microservices.io, GenAI dev platform: guardrails](https://microservices.io/post/architecture/2026/03/09/genai-development-platform-part-1-development-guardrails.html) — pre-commit + CI checks as init
 - [Augment Code, How to Build Your AGENTS.md (2026)](https://www.augmentcode.com/guides/how-to-build-agents-md) — init expectations
 - [Codex Blog, Codex CLI Context Compaction](https://codex.danielvaughan.com/2026/03/31/codex-cli-context-compaction-architecture/) — session start as compaction-aware init

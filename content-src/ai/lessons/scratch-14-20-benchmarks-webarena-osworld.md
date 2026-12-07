@@ -11,7 +11,7 @@ minutes: 0
 ## Learning Objectives
 
 - Describe WebArena's four self-hosted apps and why execution-based evaluation matters.
-- Explain why OSWorld uses real OS screenshots instead of accessibility APIs.
+- Explain why OSWorld reports screenshot-only results separately from accessibility-tree results.
 - Name the two primary OSWorld failure modes: GUI grounding and operational knowledge.
 - Summarize what OSWorld-G and OSWorld-Human add on top of the base benchmark.
 
@@ -37,10 +37,10 @@ The self-hosted framing matters — the benchmark is not flaky because the targe
 
 ### OSWorld (Xie et al., NeurIPS 2024)
 
-- 369 real computer tasks across Ubuntu, Windows, macOS.
+- 369 real computer tasks in an environment that supports Ubuntu, Windows, and macOS.
 - Free-form keyboard and mouse control of real applications.
-- 1920×1080 screenshots as the observation.
-- At release: best model 12.24% vs human 72.36%.
+- Four observation settings: 1920×1080 screenshots, the accessibility (a11y) tree, screenshot plus a11y tree, and Set-of-Mark.
+- At release: best model 12.24% (GPT-4 reading the a11y tree) vs human 72.36%; screenshot-only agents with the strongest VLMs reached only about 5.3-5.8% ([OSWorld paper](https://arxiv.org/abs/2404.07972)).
 
 ### Primary failure modes
 
@@ -50,16 +50,16 @@ The self-hosted framing matters — the benchmark is not flaky because the targe
 ### Follow-ups
 
 - **OSWorld-G** — 564-sample grounding suite + Jedi training set. Decomposes grounding from planning so you can measure them separately.
-- **OSWorld-Human** — manually curated gold action trajectories. Shows top agents use 1.4-2.7x more steps than necessary (the trajectory-efficiency gap).
+- **OSWorld-Human** — manually curated gold action trajectories. Across 16 agents, even the best take 2.7-4.3x more steps than necessary (the trajectory-efficiency gap; v2, May 2026, [arXiv:2506.16042](https://arxiv.org/abs/2506.16042); v1 reported 1.4-2.7x).
 
 ### Why this matters
 
-Claude computer use, OpenAI CUA, Gemini 2.5 Computer Use ([Computer Use: Claude, OpenAI CUA, Gemini](#/study/ai/scratch-14-21-computer-use-agents)) all train on workloads shaped by WebArena and OSWorld. The benchmarks are the target; the production models are the shipped answer.
+Claude computer use, OpenAI CUA, Gemini 2.5 Computer Use ([Computer Use: Claude, OpenAI CUA, Gemini](#/study/ai/scratch-14-21-computer-use-agents)) all report results on OSWorld and WebArena-style benchmarks at launch. The benchmarks are the target; the production models are the shipped answer.
 
 ### Where benchmarking goes wrong
 
-- **Screenshot-only evals.** OSWorld is screenshot-driven; evaluating an agent that uses DOM or accessibility APIs on OSWorld misses the grounding challenge.
-- **Ignoring trajectory length.** Scoring only success-rate misses the 1.4-2.7x step inefficiency OSWorld-Human surfaces.
+- **Mixed observation settings.** OSWorld reports results per observation setting; comparing an agent that reads the accessibility tree with a screenshot-only agent hides the grounding challenge.
+- **Ignoring trajectory length.** Scoring only success-rate misses the 2.7-4.3x step inefficiency OSWorld-Human surfaces.
 - **Stale self-hosted apps.** WebArena's apps pin specific versions; update without re-curation breaks comparability.
 
 ## Build It
@@ -79,7 +79,7 @@ Output: per-task success rate and trajectory efficiency, mirroring OSWorld-Human
 
 ## Use It
 
-- **WebArena Verified** self-hosted on an internal cluster for continuous evaluation.
+- **WebArena Verified** ([ServiceNow's re-audited release](https://github.com/ServiceNow/webarena-verified) of the 812 tasks with deterministic evaluators) self-hosted on an internal cluster for continuous evaluation.
 - **OSWorld** in a VM fleet for desktop agents.
 - **Computer-use agents** ([Computer Use: Claude, OpenAI CUA, Gemini](#/study/ai/scratch-14-21-computer-use-agents)) — Claude, OpenAI CUA, Gemini — all trained on workloads like these.
 - **Your own product flows** — capture gold trajectories for your top 20 tasks; run agents against them weekly.
@@ -95,18 +95,18 @@ Source: [AI Engineering from Scratch, phase 14, 20-benchmarks-webarena-osworld](
 ```recall
 Q: Why does WebArena self-host its four target apps?
 A: To pin reproducible versions so evaluation is execution-based and not flaky. Pinned self-hosted apps make execution-based evaluation reliable and comparable over time.
-Q: Why does OSWorld use real OS screenshots rather than accessibility APIs?
-A: Screenshots force the agent to do real GUI grounding in 1920x1080, matching production constraints. Screenshot-driven evaluation forces pixel-to-element grounding, the actual production constraint.
+Q: Why does OSWorld report screenshot-only results separately from accessibility-tree results?
+A: Screenshot-only input forces real GUI grounding in 1920x1080, which the a11y tree partly bypasses. At release, screenshot-only agents scored about 5-6% while the best a11y-tree agent reached 12.24%.
 Q: What two primary failure modes does OSWorld surface?
 A: GUI grounding and operational knowledge. Grounding (pixel-to-element) and operational knowledge (menus, shortcuts) are the headline blockers.
 Q: What does OSWorld-Human add on top of the base benchmark?
-A: Manually curated gold action trajectories that surface a 1.4-2.7x agent step-inefficiency gap. Gold trajectories make trajectory efficiency measurable, not just success rate.
+A: Manually curated gold action trajectories that surface a 2.7-4.3x agent step-inefficiency gap. Gold trajectories make trajectory efficiency measurable, not just success rate.
 Q: Which release-time number does the lesson cite for WebArena?
 A: Best GPT-4 agent 14.41% success vs human 78.24%. The 14.41% vs 78.24% gap is the WebArena release-time number.
-Q: What does the lesson warn happens with screenshot-only evaluation when the agent uses DOM or accessibility APIs?
-A: You miss the grounding challenge OSWorld is designed to measure. Evaluating an accessibility-API agent on screenshot-only benchmarks skips the grounding test.
+Q: What does the lesson warn happens when you compare an accessibility-tree agent with a screenshot-only agent?
+A: You hide the grounding challenge. The a11y tree hands the agent element structure, so the comparison skips the pixel-to-element grounding test.
 Q: Why is ignoring trajectory length a benchmarking failure?
-A: It hides cost and inefficiency that success rate alone misses (the 1.4-2.7x gap OSWorld-Human surfaces). Two agents at 60% success can differ 2-3x in steps; cost and efficiency only show up if you measure trajectory length.
+A: It hides cost and inefficiency that success rate alone misses (the 2.7-4.3x gap OSWorld-Human surfaces). Two agents at 60% success can differ 2-3x in steps; cost and efficiency only show up if you measure trajectory length.
 ```
 
 ===DEEPER===

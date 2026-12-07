@@ -205,5 +205,5 @@ A: Product evidence changes outcome and scope, while agent corrections change th
 ## Further Reading
 
 - [Basili, Caldiera, and Rombach, The Goal Question Metric Approach](https://www.cs.toronto.edu/~sme/CSC444F/handouts/GQM-paper.pdf), for organizational learning through goal-oriented measurement.
-- [Fagerholm et al., Building Blocks for Continuous Experimentation](https://doi.org/10.1145/2601248.2601276), for the technical and organizational loop that connects evidence to continued product development.
+- [Fagerholm et al., Building Blocks for Continuous Experimentation](https://doi.org/10.1145/2593812.2593816), for the technical and organizational loop that connects evidence to continued product development.
 - [Nuseibeh and Easterbrook, Requirements Engineering: A Roadmap](https://www.cs.toronto.edu/~sme/papers/2000/ICSE2000.pdf), for treating requirements as evolving through the system lifecycle.

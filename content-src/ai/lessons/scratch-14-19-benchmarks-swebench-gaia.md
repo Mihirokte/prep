@@ -39,15 +39,15 @@ SWE-agent (Yang et al., 2024) hit 12.5% at release by emphasizing agent-computer
 
 ### SWE-bench Verified
 
-OpenAI, Aug 2024. Human-curated 500-task subset. Removes ambiguous issues, unreliable tests, and tasks where the fix was unclear. Primary benchmark for "does your agent ship real patches?"
+OpenAI, Aug 2024. Human-curated 500-task subset. Removes ambiguous issues, unreliable tests, and tasks where the fix was unclear. It became the standard coding number in frontier model releases, but in 2026 OpenAI stopped reporting it: an audit found flawed tests on most of the hard tasks it examined and evidence that frontier models had seen gold patches in training ([Why we no longer evaluate SWE-bench Verified](https://openai.com/index/why-we-no-longer-evaluate-swe-bench-verified/)). OpenAI then recommended SWE-Bench Pro and later retracted that too, estimating about 30% of Pro tasks are broken (as of December 2026, [Separating signal from noise in coding evaluations](https://openai.com/index/separating-signal-from-noise-coding-evaluations/)).
 
 ### Contamination
 
-- Over 94% of SWE-bench issues predate most model cutoffs.
-- **SWE-bench+** found 32.67% of successful patches leaked solutions in the issue text (model saw the fix in the description), and 31.08% were suspicious due to weak test coverage.
-- Verified is cleaner but not contamination-free.
+- Over 94% of SWE-bench issues were created before the studied models' knowledge cutoffs (SWE-bench+ paper).
+- **SWE-bench+** (Aleithan et al., 2024) audited SWE-Agent + GPT-4's successful patches and found 32.67% leaked solutions in the issue text (model saw the fix in the description), and 31.08% were suspicious due to weak test coverage.
+- Verified is cleaner but not contamination-free; the SWE-bench+ authors saw the same issues in Lite and Verified.
 
-Practical implication: a model that scores 50% on SWE-bench may score 35% on SWE-bench+. Always report both if you claim SWE-bench performance.
+Practical implication: after filtering the problematic issues, SWE-Agent + GPT-4's resolution rate dropped from 12.47% to 3.97% ([SWE-bench+, arXiv:2410.06992](https://arxiv.org/abs/2410.06992)). Report contamination context alongside any SWE-bench claim.
 
 ### GAIA (Mialon et al., Nov 2023)
 
@@ -60,9 +60,9 @@ GAIA is what you run to measure "generalist capability." Do not confuse with cod
 
 ### AgentBench (Liu et al., ICLR 2024)
 
-- 8 environments across code (Bash, DB, KG), games (Alfworld, LTP), web (WebShop, Mind2Web), and open-ended generation.
-- Multi-turn, ~4k-13k turns per split.
-- Primary finding: long-term reasoning, decision-making, and instruction following are the blockers for OSS LLMs catching up to commercial.
+- 8 environments in three groups: code (Operating System, Database, Knowledge Graph), games (Digital Card Game, Lateral Thinking Puzzles, House-Holding via ALFWorld), and web (Web Shopping via WebShop, Web Browsing via Mind2Web).
+- Multi-turn; the Dev and Test splits need about 4k and 13k model generations respectively ([AgentBench repo](https://github.com/THUDM/AgentBench)).
+- Primary finding: top commercial LLMs far outperform open models of 70B or smaller, and poor long-term reasoning, decision-making, and instruction following are the main obstacles to usable LLM agents.
 
 ### What these do not measure
 
@@ -74,7 +74,7 @@ GAIA is what you run to measure "generalist capability." Do not confuse with cod
 ### Where benchmarking goes wrong
 
 - **Single-number fixation.** SWE-bench 50% tells you less than the P50/P75/P95 cost + step distribution.
-- **Contaminated claims.** Reporting SWE-bench without mentioning Verified or SWE-bench+ is misleading.
+- **Contaminated claims.** Reporting SWE-bench without contamination context (Verified, SWE-bench+, OpenAI's 2026 audit) is misleading.
 - **Benchmark-as-development-target.** Optimizing for the benchmark diverges from production usefulness.
 
 ## Build It
@@ -94,7 +94,7 @@ The output shows resolution rate per task + per difficulty and makes the evaluat
 
 ## Use It
 
-- **SWE-bench Verified** for code agents. Always report Verified scores.
+- **SWE-bench Verified** for code agents, as a historical comparison point. Report which split you used and note its known contamination; OpenAI no longer reports it (as of December 2026).
 - **GAIA** for generalist agents. Use the private leaderboard split.
 - **AgentBench** for multi-environment comparison.
 - **Custom evals** ([Eval-Driven Agent Development](#/study/ai/scratch-14-30-eval-driven-agent-development)) for your product's actual shape.
@@ -111,15 +111,15 @@ Source: [AI Engineering from Scratch, phase 14, 19-benchmarks-swebench-gaia](htt
 Q: What does SWE-bench's evaluator check on a candidate patch?
 A: Previously failing tests now pass (FAIL_TO_PASS) and previously passing tests still pass (PASS_TO_PASS). The harness gates on test transitions: bug-revealing tests must flip while regression tests must stay green.
 Q: Why does SWE-bench Verified exist?
-A: OpenAI's 500-task human-curated subset removes ambiguous issues and unreliable tests. Verified is the cleaner subset for credible reporting.
+A: OpenAI's 500-task human-curated subset removes ambiguous issues and unreliable tests. Verified was the cleaner subset, though OpenAI stopped reporting it in 2026 over flawed tests and contamination.
 Q: What did SWE-bench+ find about successful patches?
 A: 32.67% leaked solution text in the issue and 31.08% had suspiciously weak test coverage. SWE-bench+ flagged solution leakage and weak coverage on a large fraction of successful patches.
 Q: What is GAIA's design philosophy?
 A: Conceptually simple for humans (about 92%) but hard for AI (early GPT-4 with plugins: about 15%). GAIA is intentionally easy-for-humans, hard-for-AI, testing reasoning + tools + modality.
 Q: Which is NOT one of AgentBench's environment categories?
-A: Gradient (RL, IRL). AgentBench covers code, games, web, and open-ended generation. There is no gradient category.
+A: Gradient (RL, IRL). AgentBench covers code, games, and web environments. There is no gradient category.
 Q: What does the lesson identify as the wrong way to report SWE-bench numbers?
-A: Reporting one aggregate number without mentioning Verified or SWE-bench+ context. Single-number fixation hides contamination and cost; always report Verified and per-distribution context.
+A: Reporting one aggregate number without mentioning Verified or SWE-bench+ context. Single-number fixation hides contamination and cost; always state the split and per-distribution context.
 Q: Which dimension do these benchmarks NOT measure?
 A: Real-world operational cost (tokens, wall-clock), adversarial safety, and your own domain. Benchmarks aggregate; they do not capture cost, adversarial robustness, or your domain.
 ```

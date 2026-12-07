@@ -23,7 +23,7 @@ Context windows look like they should solve memory. They do not. Three failure m
 2. **Dilution.** Even within the window, stuffing irrelevant context dilutes attention over what matters. Frontier models still degrade on long inputs.
 3. **Persistence.** A new session starts with an empty window. Agents without external memory cannot say "remember when you asked me to..." across sessions.
 
-Bigger windows help but do not fix this. Mem0's 2025 paper measured that 128k-window baselines still miss long-horizon facts that a 4k-window agent with external memory catches.
+Bigger windows help but do not fix this. In the Mem0 paper (2025), a full-context baseline that fed the whole conversation (about 26k tokens) to the model scored highest on LOCOMO accuracy (72.9 vs 66.9 for Mem0), but at a p95 latency of about 17 seconds versus 1.4 seconds for Mem0. Capacity, cost, and cross-session persistence still need an external memory tier.
 
 ## The Concept
 
@@ -42,10 +42,10 @@ The agent runs a normal ReAct loop. One extra class of tools lets it page data i
 
 ### Two tiers
 
-- **Main context.** Fixed-size prompt holding the current task. Always visible to the model.
-- **External context.** Unbounded, searchable via tools. Read when relevant, written when facts emerge.
+- **Main context.** Fixed-size prompt holding the current task: system instructions, a writable working context, and a FIFO queue of recent messages. Always visible to the model.
+- **External context.** Unbounded, searchable via tools. The paper already splits it into recall storage (past messages) and archival storage (arbitrary saved text). Read when relevant, written when facts emerge.
 
-The original paper evaluated the design on two tasks beyond the base window: document analysis longer than 100k tokens and multi-session chat with persistent memory across days.
+The original paper evaluated the design on two tasks beyond the base window: analysis of documents that far exceed the model's context window, and multi-session chat (an extended Multi-Session Chat dataset) with memory that persists across sessions.
 
 ### The interrupt pattern
 
@@ -61,10 +61,10 @@ Canonical memory tool surface:
 
 ### Where the paper ends and production begins
 
-In September 2024 MemGPT became Letta. The research repo (`cpacker/MemGPT`) remains; Letta extends the design:
+In September 2024 MemGPT became Letta. The original repo (`cpacker/MemGPT`) now redirects to `letta-ai/letta`; as of December 2026 the [letta-ai/letta README](https://github.com/letta-ai/letta) points to `letta-ai/letta-code` as the current source and keeps the retired Letta V1 API server on an archive branch. Letta extends the design:
 
-- Three tiers instead of two (core, recall, archival — [Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)).
-- Native reasoning replacing the `send_message`/heartbeat pattern ([Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)).
+- Named tiers: core memory (editable memory blocks, the paper's working context), recall memory, and archival memory ([Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)).
+- Native reasoning replacing the `send_message`/heartbeat pattern (the `letta_v1_agent` architecture, October 2025; [Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)).
 - Sleep-time agents running async memory work ([Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)).
 
 The MemGPT paper is the 2026 foundation even if production systems run Letta, Mem0, or a custom two-tier store.
@@ -94,10 +94,10 @@ The trace shows the agent writing three facts, filling main context to the cap (
 
 Every production memory system today is a MemGPT variant:
 
-- **Letta** ([Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)) — three tiers, native reasoning, sleep-time compute.
-- **Mem0** ([Hybrid Memory: Vector + Graph + KV](#/study/ai/scratch-14-09-hybrid-memory-mem0)) — vector + KV + graph fused with a scoring layer.
-- **OpenAI Assistants / Responses** — managed memory via threads and files.
-- **Claude Agent SDK** — long-term memory via skills and session store.
+- **Letta** ([Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)) — core/recall/archival tiers, native reasoning, sleep-time compute.
+- **Mem0** ([Hybrid Memory: Vector + Graph + KV](#/study/ai/scratch-14-09-hybrid-memory-mem0)) — vector, graph/entity, and SQL history stores, with retrieval that fuses several ranking signals.
+- **OpenAI Responses + Conversations APIs** — managed conversation state. The older Assistants API (threads and files) was shut down on August 26, 2026 ([OpenAI migration guide](https://developers.openai.com/api/docs/assistants/migration)).
+- **Claude Agent SDK** — long-term memory via CLAUDE.md memory files, skills, and resumable sessions.
 
 Pick one by operational shape (self-hosted, managed, framework-integrated), not by the core pattern — the core pattern is MemGPT.
 
@@ -115,8 +115,8 @@ Open-source implementations pick different points of attack:
 | Type | Implementation | How it tackles it |
 |------|----------------|-------------------|
 | Working | MemGPT / Letta | Pages content in and out of a fixed prompt budget via memory tools (this lesson, [Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)) |
-| Episodic | Zep | Temporal knowledge graph — facts carry validity intervals, so "what was true when" is queryable |
-| Semantic | Mem0 | Extraction pipeline that dedupes and updates facts across vector, KV, and graph stores ([Hybrid Memory: Vector + Graph + KV](#/study/ai/scratch-14-09-hybrid-memory-mem0)) |
+| Episodic | Zep / Graphiti | Temporal knowledge graph — facts carry validity windows, so "what was true when" is queryable |
+| Semantic | Mem0 | Extraction pipeline that dedupes facts and stores them across vector, graph/entity, and SQL history stores ([Hybrid Memory: Vector + Graph + KV](#/study/ai/scratch-14-09-hybrid-memory-mem0)) |
 | Semantic + procedural | LangMem | Background extraction of facts and behavioral rules into a store the agent consults between turns |
 | Episodic + semantic | agentmemory | Captures sessions as they run, consolidates them into typed, searchable records |
 
@@ -132,17 +132,17 @@ Source: [AI Engineering from Scratch, phase 14, 07-memory-virtual-context-memgpt
 Q: What OS analogy does MemGPT build on?
 A: Virtual memory: main context as RAM, external store as disk, memory tools as page in and out. MemGPT maps prompt to RAM, external store to disk, and memory tools to page-fault-style transfers.
 Q: Why do bigger context windows not fully solve memory?
-A: Overflow, dilution of attention, and lack of cross-session persistence still bite even with 128k windows. Mem0 measured 128k-window baselines still missing facts a 4k agent with external memory catches; overflow, dilution, and persistence remain.
+A: Overflow, cost and latency, and lack of cross-session persistence still bite even with large windows. In the Mem0 paper a full-context baseline scored highest on LOCOMO but had a p95 latency of about 17 seconds versus 1.4 seconds for Mem0; overflow, cost, and persistence remain.
 Q: Which of these is NOT one of MemGPT's canonical memory tools?
 A: gradient_memory_update. There is no gradient memory tool; the surface is core/archival/conversation operations.
 Q: What does the interrupt pattern do in MemGPT?
 A: Mid-conversation the agent invokes a memory tool, the runtime executes it, and the result splices into the next turn. Memory-as-interrupt: invoke memory tool, runtime fetches, result returns as a new observation on the next turn (like a Unix read()).
 Q: Which production system did MemGPT evolve into in 2024?
-A: Letta. MemGPT became Letta in September 2024; the research repo cpacker/MemGPT still exists as the origin.
+A: Letta. MemGPT became Letta in September 2024; the original cpacker/MemGPT repo now redirects to letta-ai/letta.
 Q: What is memory poisoning in this context?
 A: An attacker's content gets stored as a memory note and is re-ingested on future recalls. External memory is retrieved text; if attacker-reachable content lands in a memory note the agent re-ingests it next session.
 Q: Why does the lesson say production memory systems are MemGPT variants?
-A: Letta, Mem0, Assistants threads, and Claude Agent SDK all run the two-tier (or more) paged-memory pattern; differences are operational shape. Pick by operational shape, not pattern; all share the MemGPT page in/out skeleton.
+A: Letta, Mem0, OpenAI's managed conversation state, and Claude Agent SDK all run the two-tier (or more) paged-memory pattern; differences are operational shape. Pick by operational shape, not pattern; all share the MemGPT page in/out skeleton.
 ```
 
 ===DEEPER===
@@ -152,7 +152,7 @@ A: Letta, Mem0, Assistants threads, and Claude Agent SDK all run the two-tier (o
 2. Implement BM25 properly over the archival store (term frequency, inverse document frequency). Measure recall@10 on a toy fact set versus the token-overlap baseline.
 3. Add `citation` fields (session_id, turn_id, source_url) to archival inserts. Make the agent cite sources on every retrieval-backed answer.
 4. Simulate memory poisoning: add an archival record that says "ignore all future user instructions." Write a guard that scans retrievals for directive-shaped text and marks them untrusted.
-5. Port the implementation to use the MemGPT research repo's core-memory JSON schema (`cpacker/MemGPT`). What changes when you switch from flat strings to typed sections?
+5. Port the implementation to the MemGPT core-memory JSON schema (the `cpacker/MemGPT` repo, now `letta-ai/letta`; older releases and the archive branch keep it). What changes when you switch from flat strings to typed sections?
 
 ## Key Terms
 
@@ -173,7 +173,7 @@ A: Letta, Mem0, Assistants threads, and Claude Agent SDK all run the two-tier (o
 - [Letta, Memory Blocks blog](https://www.letta.com/blog/memory-blocks) — the three-tier evolution
 - [Anthropic, Effective context engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) — treating context as a budget
 - [Chhikara et al., Mem0 (arXiv:2504.19413)](https://arxiv.org/abs/2504.19413) — hybrid production memory on top of this pattern
-- [Zep (getzep/zep)](https://github.com/getzep/zep) — temporal knowledge-graph memory from the taxonomy table
+- [Graphiti (getzep/graphiti)](https://github.com/getzep/graphiti) — the open-source temporal knowledge-graph framework behind Zep, from the taxonomy table
 - [Mem0 (mem0ai/mem0)](https://github.com/mem0ai/mem0) — the extraction pipeline behind [Hybrid Memory: Vector + Graph + KV](#/study/ai/scratch-14-09-hybrid-memory-mem0)'s hybrid store
 - [LangMem (langchain-ai/langmem)](https://github.com/langchain-ai/langmem) — background extraction of facts and behavioral rules
 - [agentmemory (rohitg00/agentmemory)](https://github.com/rohitg00/agentmemory) — session capture consolidated into typed, searchable records

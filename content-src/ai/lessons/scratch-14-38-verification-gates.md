@@ -79,9 +79,9 @@ Output: three verdict reports, each saved next to the script.
 
 Five patterns elevate the gate from "another lint job" to "the deciding edge."
 
-**Defense-in-depth, not single gate.** Pre-commit hook → CI status check → pre-tool authz hook → pre-merge gate. Each layer is deterministic so a failure in one layer is caught by the next. microservices.io's March 2026 playbook is explicit: the pre-commit hook is non-bypassable because, unlike a model-side skill, it does not depend on the agent following instructions. The verification gate sits at the CI / pre-merge layer.
+**Defense-in-depth, not single gate.** Pre-commit hook → CI status check → pre-tool authz hook → pre-merge gate. Each layer is deterministic so a failure in one layer is caught by the next. microservices.io's March 2026 post layers a pre-commit checklist skill, a Git pre-commit hook, a GitHub Actions workflow and automated pull request checks. It calls the hook essential because, unlike a Claude Code skill, it is deterministic and does not rely on the agent following the checklist, and it keeps the CI layer because an agent could still bypass the hook ([microservices.io](https://microservices.io/post/architecture/2026/03/09/genai-development-platform-part-1-development-guardrails.html)). The verification gate sits at the CI / pre-merge layer.
 
-**Defense by deterministic check, model-judge only for nuance.** Anthropic's 2026 Hybrid Norm pairing: verifiable rewards (unit tests, schema checks, exit codes) answer "did the code solve the problem?" — LLM rubrics answer "is the code readable, secure, on-style?" The gate runs the first class; the reviewer ([Reviewer Agent: Separate Builder from Marker](#/study/ai/scratch-14-39-reviewer-agent)) runs the second. Mixing them collapses the signal.
+**Defense by deterministic check, model-judge only for nuance.** Anthropic's January 2026 guide to agent evals recommends deterministic graders where possible and LLM graders where necessary: code-based graders (tests, static analysis, outcome checks) are fast, objective and reproducible, while rubric-based model graders capture nuance but are non-deterministic and need calibration against human graders ([Demystifying evals for AI agents](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)). Exit codes and schema checks answer "did the code solve the problem?"; LLM rubrics answer "is the code readable, secure, on-style?" The gate runs the first class; the reviewer ([Reviewer Agent: Separate Builder from Marker](#/study/ai/scratch-14-39-reviewer-agent)) runs the second. Mixing them collapses the signal.
 
 **Signed override log, not Slack threads.** Every override emits a row in `outputs/verification/overrides.jsonl` with: timestamp, finding code, reason, signing user, current HEAD commit. The runtime refuses any override that lacks the signature; the audit trail is git-tracked. This is the line between an override policy and an override theater.
 
@@ -114,10 +114,10 @@ Q: Why must the gate be deterministic?
 A: The same artifact set must produce the same verdict every time; LLM judges belong in the reviewer (qualitative), not the gate (status). Mixing model judgment into the gate collapses the deterministic/qualitative split.
 Q: What is the gate's override discipline?
 A: Block-severity findings can only be overridden by a human with a recorded override_reason and overridden_by user id in a signed audit log. Signed overrides land in outputs/verification/overrides.jsonl; agent cannot self-override.
-Q: What is the Hybrid Norm pairing the lesson cites?
-A: Verifiable rewards (tests, schemas, exit codes) answer 'did it solve the problem?'; LLM rubrics answer 'is it readable, secure, on-style?'. Anthropic 2026 guidance: gate runs the first class; reviewer (Lesson 39) runs the second.
+Q: What deterministic-versus-model-judge split does the lesson cite from Anthropic's evals guide?
+A: Deterministic graders where possible (tests, schemas, exit codes answer 'did it solve the problem?'); LLM graders where necessary (rubrics answer 'is it readable, secure, on-style?'). Anthropic's January 2026 evals guide: the gate runs the first class; the reviewer (Lesson 39) runs the second.
 Q: How does defense-in-depth layer the gates?
-A: Pre-commit hook -> CI status check -> pre-tool authz hook -> pre-merge gate; each layer is deterministic so failure in one is caught by the next. Multiple non-bypassable layers catch what a single layer would miss.
+A: Pre-commit hook -> CI status check -> pre-tool authz hook -> pre-merge gate; each layer is deterministic so failure in one is caught by the next. If an agent bypasses one layer, the next still catches the problem.
 Q: What does a coverage_floor check protect against?
 A: Agents quietly deleting tests that fail; the gate fails if measured coverage drops below the floor or last merge by more than 1 percentage point. Without a floor, agents can silently lower coverage to keep the verdict green.
 Q: When should --strict mode promote every warn to block?

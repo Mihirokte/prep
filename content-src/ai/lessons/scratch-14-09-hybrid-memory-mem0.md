@@ -4,15 +4,15 @@ chapter: ai-agent-engineering
 title: Hybrid Memory: Vector + Graph + KV
 minutes: 0
 ---
-> Hybrid memory runs three stores in parallel — vector for semantic similarity, KV for fast fact lookup, graph for entity-relationship reasoning — with a scoring layer that fuses them on retrieval. This is a widely used production pattern for external memory; Mem0 (Chhikara et al., 2025) is one reference implementation.
+> Hybrid memory runs several stores in parallel — vector for semantic similarity, KV for fast fact lookup, graph for entity-relationship reasoning — with a scoring layer that fuses them on retrieval. This is a widely used production pattern for external memory; Mem0 (Chhikara et al., 2025) is one reference implementation, and its design has changed since the paper.
 
 **Prerequisites:** [Agent Memory: Virtual Context and Memory Paging](#/study/ai/scratch-14-07-memory-virtual-context-memgpt), [Memory Blocks and Sleep-Time Compute](#/study/ai/scratch-14-08-memory-blocks-sleep-time-compute)
 
 ## Learning Objectives
 
 - Explain why a single store (vector only, graph only, KV only) is insufficient for agent memory.
-- Name Mem0's three parallel stores and what each one optimizes for.
-- Describe Mem0's fusion scoring — relevance, importance, recency — and why it is a weighted sum, not a hierarchy.
+- Name the three parallel stores of the hybrid pattern, what each one optimizes for, and how Mem0's actual stores map onto them.
+- Describe fusion scoring — relevance, importance, recency in this lesson's model — and why it is a weighted sum, not a hierarchy.
 - Implement a toy three-store memory in stdlib with an `add()` that writes to all three and a `search()` that fuses results.
 
 ## The Problem
@@ -23,18 +23,18 @@ Each store is right for only one of three query classes:
 - **Fact lookup** — "what is the user's phone number?" KV wins; vector is wasteful, graph is overkill.
 - **Relationship reasoning** — "which customers share the same billing entity?" Graph wins; vector and KV cannot answer.
 
-Production agents issue all three in one session. A single-store memory is always wrong for two of them. Mem0's contribution is wiring all three behind a single `add`/`search` surface with a scoring function that fuses them.
+Production agents issue all three in one session. A single-store memory is always wrong for two of them. The fix is to wire several stores behind a single `add`/`search` surface with a scoring function that fuses them. Mem0 is the best-known open-source example.
 
 ## The Concept
 
 ### Three stores in parallel
 
-Mem0 (arXiv:2504.19413, April 2025) on `add(text, user_id, metadata)`:
+This lesson's model (and Mem0's early 2024 description, which [AutoGen's Mem0 notebook](https://microsoft.github.io/autogen/0.2/docs/notebooks/agentchat_memory_using_mem0) summarizes as vector, key-value, and graph databases with retrieval that weighs relevance, importance, and recency) works like this on `add(text, user_id, metadata)`:
 
 1. Extract candidate facts from the text (an LLM-driven step).
 2. Write each fact to the vector store (embedding) for semantic search.
 3. Write each fact to the KV store keyed on (user_id, fact_type, entity) for $O(1)$ lookup.
-4. Write each fact to the graph store (Mem0g) as typed edges for relationship queries.
+4. Write each fact to the graph store as typed edges for relationship queries.
 
 On `search(query, user_id)`:
 
@@ -42,6 +42,11 @@ On `search(query, user_id)`:
 2. KV store returns direct hits keyed on query-derived (user_id, type, entity).
 3. Graph store returns subgraph reachable from query entities.
 4. A scoring layer fuses the three.
+
+What Mem0 actually does has moved on:
+
+- **The paper** (arXiv:2504.19413, April 2025) describes a vector-backed pipeline: an LLM extracts candidate facts, then picks one of four operations per fact (ADD, UPDATE, DELETE, NOOP) against similar existing memories. A graph variant, Mem0g, stores entities and relations in Neo4j.
+- **The current system** (as of December 2026, [Mem0 memory evaluation docs](https://docs.mem0.ai/core-concepts/memory-evaluation)) uses three layers: a vector database (memory text and embeddings), a graph/entity store (entities linked to memory IDs), and a SQL database (history log). Extraction is ADD-only: new facts are stored next to old ones instead of overwriting them.
 
 ### Fusion scoring
 ```
@@ -55,31 +60,35 @@ score = w_relevance * relevance(q, record)
 
 Weights are tuned per product. Higher `w_recency` for chat agents; higher `w_importance` for compliance agents; higher `w_relevance` for retrieval agents.
 
+Current Mem0 retrieval fuses a different set of signals by rank scoring: semantic similarity, BM25 keyword match, entity match, and a temporal score, with semantic relevance dominating. CrewAI's unified `Memory` uses a composite of semantic similarity, recency, and importance, close to this lesson's model.
+
 ### Mem0g and temporal reasoning
 
-Mem0g adds a conflict detector. When a new fact contradicts an existing edge, the existing edge is marked invalid but not deleted. Temporal queries ("what was the user's city in March?") traverse the valid-at-time subgraph.
+In the paper, Mem0g adds a conflict detector. When a new fact contradicts an existing edge, an LLM-based resolver marks the existing edge invalid rather than deleting it, so temporal queries ("what was the user's city in March?") can still traverse the history.
 
 This is the compliance-grade behavior Letta's invalidation pattern generalizes.
 
 ### Benchmark numbers
 
-The Mem0 paper reports (2025):
+The Mem0 paper (2025) evaluates on LOCOMO only, with an LLM-as-a-Judge score: Mem0 66.9 and Mem0g 68.4, against 72.9 for a full-context baseline that feeds the whole conversation (about 26k tokens) to the model. Full context wins on accuracy, but Mem0 cuts p95 latency by 91% and token cost by more than 90%. The paper's accuracy claims are against other memory systems (for example a 26% relative gain over OpenAI's memory).
 
-- **LoCoMo** (long-form conversation memory): 91.6
-- **LongMemEval** (long-horizon episodic memory): 93.4
-- **BEAM 1M** (1M-token memory benchmark): 64.1
+Mem0's current algorithm reports higher numbers on its managed platform (as of December 2026, [Mem0 memory evaluation docs](https://docs.mem0.ai/core-concepts/memory-evaluation)):
 
-Comparison baselines (full-context 128k LLM, flat vector store, flat KV) all lose by 10+ points. Benchmarks alone don't justify choice — operational shape does — but the numbers show the fusion design is not a rounding error.
+- **LoCoMo** (long-form conversation memory): 92.5
+- **LongMemEval** (long-horizon episodic memory): 94.4
+- **BEAM 1M / 10M** (1M- and 10M-token memory benchmark): 64.1 / 48.6
+
+These are vendor-reported, at a top-200 retrieval budget of under 7,000 tokens per query. Benchmarks alone don't justify choice — operational shape does — but the latency and token numbers show why teams pay for an external memory tier.
 
 ### Scope taxonomy
 
 Mem0 splits memory by scope:
 
 - **User memory** — persists across sessions, keyed on `user_id`.
-- **Session memory** — persists within one thread.
-- **Agent memory** — per-agent instance state.
+- **Session memory** — persists within one thread, keyed on `run_id`.
+- **Agent memory** — per-agent instance state, keyed on `agent_id`.
 
-Every write picks one scope. Retrieval can query across scopes with per-scope weights. Mixing scopes without thought is how you get "the assistant told Alice about Bob's project" incidents.
+Mem0 also accepts an `app_id` for the product surface ([Mem0 add docs](https://docs.mem0.ai/core-concepts/memory-operations/add)). Every write picks one scope. Retrieval filters by scope (for example `search(query, filters={"user_id": "alice"})`). Mixing scopes without thought is how you get "the assistant told Alice about Bob's project" incidents.
 
 ### Where this pattern goes wrong
 
@@ -105,9 +114,9 @@ The output shows three separate recall paths plus the fused top-k. Flip the scor
 
 ## Use It
 
-- **Mem0 (Apache 2.0)** — production-ready. Self-host with Postgres + Qdrant + Neo4j, or use the managed cloud.
+- **Mem0 (Apache 2.0)** — production-ready. Self-host (library defaults: local Qdrant for vectors, SQLite for history; the Docker server uses Postgres with pgvector) or use the managed platform.
 - **Letta** — three-tier core/recall/archival; bring your own vector and graph backends.
-- **Zep** — commercial alternative with temporal KG and fact extraction.
+- **Zep** — commercial context platform built on Graphiti, an open-source temporal knowledge-graph framework with fact extraction.
 - **Custom builds** — when you need exact control over the extractor (compliance) or fusion weights (voice agents where recency dominates).
 
 ## Ship It
@@ -121,16 +130,16 @@ Source: [AI Engineering from Scratch, phase 14, 09-hybrid-memory-mem0](https://g
 ```recall
 Q: Which query class does a KV store handle best?
 A: Direct fact lookup keyed by (user, type, entity). KV is O(1) on exact keys; vector is for similarity, graph is for relationships.
-Q: What are the three stores Mem0 writes in parallel on each add()?
-A: Vector, KV, graph. Mem0 fans every write out to vector, KV, and graph stores.
-Q: What three dimensions feed Mem0's fusion score?
+Q: What are the three stores the lesson's hybrid model writes in parallel on each add()?
+A: Vector, KV, graph. The model fans every write out to vector, KV, and graph stores; current Mem0 uses vector, graph/entity, and SQL history stores instead.
+Q: What three dimensions feed the lesson's fusion score?
 A: Relevance, importance, recency. Score is a weighted sum of relevance, importance, and recency; weights tune per product.
 Q: What does Mem0g do when an incoming fact contradicts an existing edge?
 A: Marks the existing edge invalid but does not delete it, so temporal queries can still traverse. Soft invalidation preserves history for temporal (valid-at-time) queries.
 Q: Why does the lesson recommend tuning fusion weights per product?
 A: Recency dominates for chat agents while importance dominates for compliance agents and relevance dominates for retrieval agents. Different products want different bias on relevance/importance/recency; one set of weights does not fit all.
 Q: What is the scope taxonomy Mem0 uses?
-A: User, session, agent. Scopes are user (cross-session), session (one thread), agent (per-instance state).
+A: User, session, agent. Scopes are user (`user_id`, cross-session), session (`run_id`, one thread), agent (`agent_id`, per-instance state); Mem0 also accepts `app_id`.
 Q: What is embedding drift in this pattern, and how does the lesson recommend mitigating it?
 A: Vector retrieval quality degrades as the corpus grows; periodically re-embed the top-N most used records. Periodic re-embedding of hot records keeps retrieval quality steady as the corpus grows.
 ```
@@ -153,7 +162,7 @@ A: Vector retrieval quality degrades as the corpus grows; periodically re-embed 
 | Fusion scoring | "Relevance ranking" | Weighted sum of relevance, importance, recency |
 | Scope | "Memory namespace" | user / session / agent — determines who sees what |
 | Mem0g | "Memory graph" | Typed edges with temporal validity for relationship queries |
-| Temporal invalidation | "Soft delete" | Mark contradicted edges invalid; never delete |
+| Temporal invalidation | "Soft delete" | Mark contradicted edges invalid; never delete (current Mem0 goes further with ADD-only writes) |
 | Embedding drift | "Retrieval rot" | Vector quality degrades as corpus grows; re-embed periodically |
 
 ## Further Reading

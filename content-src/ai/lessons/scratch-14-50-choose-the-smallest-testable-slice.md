@@ -113,4 +113,4 @@ A: A read-only replay over representative incidents. Replay can test the core un
 ## Further Reading
 
 - [Barry Boehm, A Spiral Model of Software Development and Enhancement](https://dl.acm.org/doi/10.1145/12944.12948), for matching each development cycle to the risks it must resolve.
-- [Lenarduzzi and Taibi, MVP Explained: A Systematic Mapping Study on the Definitions of Minimal Viable Product](https://arxiv.org/abs/1609.07592), for the ambiguity around “minimum” and “viable” in software product practice.
+- [Lenarduzzi and Taibi, MVP Explained: A Systematic Mapping Study on the Definitions of Minimal Viable Product](https://doi.org/10.1109/SEAA.2016.56) (Euromicro SEAA 2016), for the ambiguity around “minimum” and “viable” in software product practice.

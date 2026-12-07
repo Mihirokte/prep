@@ -21,7 +21,7 @@ An agent fails a task. In standard RL you would run thousands more trials, compu
 
 Reflexion (Shinn et al., arXiv:2303.11366) asks a different question: what if the agent just thought about why it failed and tried again with that thought in its prompt? No weight updates. No gradient. Just natural language stored between trials.
 
-The result: on ALFWorld it beats ReAct and other non-fine-tuned baselines. On HotpotQA it improves over ReAct. On code generation (HumanEval/MBPP) it sets state of the art at the time. All without a single gradient step.
+The result: on ALFWorld, ReAct + Reflexion completes 130 of 134 tasks, an absolute gain of 22% over the ReAct baseline. On HotpotQA it improves over ReAct by about 20%. On HumanEval (Python) it reaches 91% pass@1, a new state of the art at the time (GPT-4 alone scored 80%); on MBPP Python it trails the GPT-4 baseline (77.1% vs 80.1%). All without a single gradient step.
 
 ## The Concept
 
@@ -40,7 +40,7 @@ One trial runs the Actor. Evaluator scores it. If the score is low, Self-Reflect
 ### Three evaluator types
 
 1. **Scalar** — an external binary signal. ALFWorld succeeds or fails. HumanEval tests pass or fail. Simplest, highest-signal.
-2. **Heuristic** — predefined failure signatures. "If the agent produced the same action twice in a row, mark as stuck." "If the trajectory exceeds 50 steps, mark as inefficient."
+2. **Heuristic** — predefined failure signatures. The paper's ALFWorld heuristic: if the agent repeats the same action and gets the same response for more than 3 cycles, or takes more than 30 actions, trigger a reflection.
 3. **Self-evaluated** — the LLM scores its own trajectory. Needed when no ground truth is available. Weaker signal; pairs well with tool-grounded verification ([Self-Refine and CRITIC: Iterative Output Improvement](#/study/ai/scratch-14-05-self-refine-and-critic) — CRITIC).
 
 The 2026 default is a mix: scalar when available, self-eval when not, heuristics as safety rails.
@@ -125,7 +125,7 @@ A: Claude Code's CLAUDE.md learnings prepended to future sessions. CLAUDE.md lea
 2. Add a TTL of 10 trials to reflections. Do older reflections hurt or help after that point?
 3. Implement heuristic evaluator: mark the trial as stuck if the same action repeats. How does this interact with Self-Reflector?
 4. Run Reflexion with an adversarial Actor that ignores reflections. What is the minimum reflection prompt engineering that forces the Actor to notice them?
-5. Read Section 4 of the Reflexion paper on AlfWorld. Reproduce the 130% success-rate improvement conceptually: what is the key delta vs vanilla ReAct?
+5. Read Section 4 of the Reflexion paper on AlfWorld. Reproduce the 130-of-134-tasks result conceptually: what is the key delta vs vanilla ReAct?
 
 ## Key Terms
 
