@@ -5,6 +5,10 @@ import type { Pattern, Problem } from './types'
 
 export const PROMPT_VERSION = 1
 
+/** The app shows no flowing or animated diagrams; the tutor's fields are plain text. */
+const NO_DIAGRAMS =
+  '- Plain text in every field. Never draw flow charts, animations or ASCII-art diagrams. The only diagram this app shows is a static Mermaid sequenceDiagram in a lesson, and these fields do not need one.'
+
 export const QUESTIONS_SCHEMA = {
   type: 'object',
   additionalProperties: false,
@@ -73,6 +77,7 @@ export function questionsPrompt(input: { title: string; source: string; want: nu
     '- "why": two sentences. Why the right option is right, and why the most tempting wrong option is wrong.',
     '- "quote": copy one sentence from the lesson, word for word, that supports the right answer. 20 to 300 characters. Do not paraphrase it.',
     '- Each question covers a different point of the lesson.',
+    NO_DIAGRAMS,
   ]
   if (input.keep.length) parts.push('', 'These questions are already accepted. Do not repeat them:', ...input.keep.map((q) => `- ${q}`))
   if (input.rejected.length)
@@ -100,6 +105,7 @@ export function reviewPrompt(input: { problem: Problem; patterns: Pattern[]; all
     '- edgeCases: inputs the code gets wrong or does not handle. Empty if none.',
     '- next: one concrete step for the learner. Do not paste a full solution.',
     '- Use the reference solution only to check correctness. Never quote it.',
+    NO_DIAGRAMS,
     '',
     `PATTERN KEYS: ${input.allPatternKeys.join(', ')}`,
   ]

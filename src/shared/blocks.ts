@@ -1,19 +1,75 @@
 import type { Content, Lesson } from './types'
 
-// Lint for the rich fenced blocks a lesson can carry (flow, stack, bars, steps,
-// recall, mermaid). Pure, and the same rules the renderer parses by, so a
-// malformed diagram is caught before it is written: by scripts/build-content.ts
-// for authored lessons, and by the assistant for lessons it writes.
+// Lint for the rich fenced blocks a lesson can carry (mermaid sequence
+// diagrams, stack, bars, recall, check). Pure, and the same rules the renderer
+// parses by, so a malformed block is caught before it is written: by
+// scripts/build-content.ts for authored lessons, and by the assistant for
+// lessons it writes.
+//
+// Diagrams are static. The only diagram is a Mermaid sequenceDiagram; the old
+// animated `flow` and `steps` blocks are errors (write a sequence diagram, a
+// numbered list or a table instead).
 
 export interface BlockLint {
   errors: string[]
   warnings: string[]
 }
 
-export const FLOW_KINDS = ['step', 'actor', 'model', 'store', 'tool', 'gate'] as const
+/** Fence languages that are no longer allowed, with what to write instead. */
+export const RETIRED_BLOCKS: Record<string, string> = {
+  flow: 'flow diagrams are retired: write a mermaid sequenceDiagram if actors exchange messages, otherwise a numbered list or a table',
+  steps: 'steps blocks are retired: write a numbered list',
+}
 
 function fences(md: string): { lang: string; text: string }[] {
   return [...md.matchAll(/```(\w*)\n([\s\S]*?)```/g)].map((m) => ({ lang: m[1], text: m[2] }))
+}
+
+// Words the Mermaid sequence grammar reserves; a participant id equal to one
+// of them breaks the parse.
+const MERMAID_KEYWORDS = new Set(
+  'sequencediagram participant actor as note over left right of loop alt else opt par and rect critical break end box autonumber activate deactivate title link links create destroy'.split(' '),
+)
+const SEQ_ID = '[A-Za-z][A-Za-z0-9_]*'
+const SEQ_PARTICIPANT = new RegExp(`^participant\\s+(${SEQ_ID})(?:\\s+as\\s+(.+))?$`)
+const SEQ_NOTE = new RegExp(`^Note\\s+(?:over|left of|right of)\\s+(${SEQ_ID}(?:\\s*,\\s*${SEQ_ID})?)\\s*:\\s*(.+)$`)
+const SEQ_MESSAGE = new RegExp(`^(${SEQ_ID})\\s*(-->>|->>|-->|->)\\s*(${SEQ_ID})\\s*:\\s*(.+)$`)
+
+/** A strict line grammar for the Mermaid `sequenceDiagram` subset lessons use:
+ *  a `sequenceDiagram` header, then `participant X` / `participant X as Label`,
+ *  messages `X->>Y: text` (also `-->>`, `->`, `-->`), `Note over X: text`
+ *  (also `Note over X,Y`, `left of`, `right of`) and `%%` comments. Every line
+ *  of this subset is valid Mermaid, so a block that passes also parses in
+ *  Mermaid. Returns the errors and the distinct participants. */
+export function lintSequence(src: string): { errors: string[]; participants: string[] } {
+  const errors: string[] = []
+  const participants: string[] = []
+  const add = (id: string) => {
+    if (MERMAID_KEYWORDS.has(id.toLowerCase())) errors.push(`participant id "${id}" is a Mermaid keyword`)
+    if (!participants.includes(id)) participants.push(id)
+  }
+  const text = (t: string, line: string) => {
+    // ";" ends a Mermaid statement and "#" starts an entity code: both break a message.
+    if (/[;#]/.test(t)) errors.push(`";" or "#" in text breaks Mermaid: "${line}"`)
+  }
+  const lines = src.split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('%%'))
+  if (lines[0] !== 'sequenceDiagram') errors.push('the first line must be "sequenceDiagram"')
+  let m: RegExpExecArray | null
+  for (const line of lines.slice(1)) {
+    if ((m = SEQ_PARTICIPANT.exec(line))) {
+      add(m[1])
+      if (m[2]) text(m[2], line)
+    } else if ((m = SEQ_NOTE.exec(line))) {
+      for (const id of m[1].split(',')) add(id.trim())
+      text(m[2], line)
+    } else if ((m = SEQ_MESSAGE.exec(line))) {
+      add(m[1])
+      add(m[3])
+      text(m[4], line)
+    } else errors.push(`unsupported line "${line}" (allowed: participant, X->>Y: text, X-->>Y: text, Note over X: text)`)
+  }
+  if (participants.length < 2) errors.push(`needs at least 2 participants, has ${participants.length}`)
+  return { errors, participants }
 }
 
 /** Check every rich block in one markdown text. `at` prefixes each message. */
@@ -22,47 +78,22 @@ export function lintBlocks(md: string, at: string): BlockLint {
   const warnings: string[] = []
   for (const { lang, text } of fences(md)) {
     const where = `${at} (${lang})`
-    if (lang === 'flow') {
-      const nodes = new Set<string>()
-      let edges = 0
-      for (const raw of text.split('\n')) {
-        const line = raw.trim()
-        if (!line || line.startsWith('#') || /^dir\s*:/i.test(line)) continue
-        const e = /^([\w-]+)\s*(-->|->)\s*([\w-]+)(?:\s*:\s*(.+))?$/.exec(line)
-        if (e) {
-          edges++
-          for (const n of [e[1], e[3]]) if (!nodes.has(n)) errors.push(`${where}: edge uses undeclared node "${n}"`)
-          if (e[4] && e[4].length > 24) warnings.push(`${where}: edge label over 24 chars: "${e[4]}"`)
-          continue
-        }
-        const n = /^([\w-]+)\s*:\s*(.+?)(?:\s*\|\s*(\w+))?$/.exec(line)
-        if (n) {
-          nodes.add(n[1])
-          if (n[2].length > 28) warnings.push(`${where}: node label over 28 chars: "${n[2]}"`)
-          if (n[3] && !(FLOW_KINDS as readonly string[]).includes(n[3].toLowerCase()))
-            errors.push(`${where}: unknown node kind "${n[3]}"`)
-        } else errors.push(`${where}: unparseable line "${line}"`)
-      }
-      if (nodes.size > 12) warnings.push(`${where}: ${nodes.size} nodes (max 12)`)
-      if (edges === 0) errors.push(`${where}: no edges`)
+    if (lang in RETIRED_BLOCKS) {
+      errors.push(`${where}: ${RETIRED_BLOCKS[lang]}`)
     } else if (lang === 'stack' || lang === 'bars') {
       const rows = text.split('\n').filter((l) => l.includes('|') && !/^(title|unit):/i.test(l.trim()))
       if (rows.length < 2 || rows.length > 8) errors.push(`${where}: needs 2 to 8 rows, has ${rows.length}`)
       for (const r of rows)
         if (!Number.isFinite(Number(r.split('|')[1]?.trim().replace(/,/g, ''))))
           errors.push(`${where}: non-numeric value in "${r}"`)
-    } else if (lang === 'steps') {
-      const rows = text.split('\n').filter((l) => l.trim())
-      if (rows.length < 2) errors.push(`${where}: needs at least 2 steps, has ${rows.length}`)
-      else if (rows.length < 3 || rows.length > 8) warnings.push(`${where}: ${rows.length} steps (3 to 8)`)
     } else if (lang === 'recall') {
       const q = (text.match(/^Q:/gm) ?? []).length
       const a = (text.match(/^A:/gm) ?? []).length
       if (q !== a || q < 2) errors.push(`${where}: ${q} questions, ${a} answers`)
     } else if (lang === 'mermaid') {
-      const parts = (text.match(/^\s*participant\s/gm) ?? []).length
-      if (parts > 6) warnings.push(`${where}: ${parts} participants (max 6)`)
-      if (!/sequenceDiagram/.test(text)) errors.push(`${where}: not a sequenceDiagram`)
+      const seq = lintSequence(text)
+      for (const e of seq.errors) errors.push(`${where}: ${e}`)
+      if (seq.participants.length > 6) warnings.push(`${where}: ${seq.participants.length} participants (max 6)`)
     } else if (lang === 'check') {
       const c = parseCheck(text)
       if (!c) errors.push(`${where}: needs "Q: ...", 2 to 5 option lines ("- wrong", "* right", exactly one "*") and "Why: ..."`)

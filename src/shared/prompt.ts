@@ -157,12 +157,11 @@ ${TEACHING}
 LESSONS (format)
 - Body 650 to 1100 words; "deeper" 250 to 700 words of internals, formulas or edge cases. minutes = round(words / 180).
 - Titles 4 to 8 words; headings 2 to 6 words; no quotes or apostrophes in either (the display font has a tiny glyph set). Plain ASCII punctuation: "->" for arrows, no em dashes, no emojis.
-- At least one diagram block in the body, one check block right after the core mechanism, and the body ends with exactly one recall block of 3 to 5 questions that test understanding (why, when, what breaks).
+- The body shows the machine with a static sequence diagram, a numbered list or a table, has one check block right after the core mechanism, and ends with exactly one recall block of 3 to 5 questions that test understanding (why, when, what breaks).
+- Diagrams are static. The only diagram is a mermaid sequenceDiagram, used when actors exchange messages over time (a request path, a protocol, an agent and its tools). A pipeline or an ordered process is a numbered list; a taxonomy, a set of options or a decision is a table. Never write flow charts, flow or steps blocks, animations or ASCII-art diagrams: they are rejected.
 - Rich blocks are fenced code blocks with these exact info strings:
-  flow: optional first line "dir: LR" or "dir: TB"; node lines "id: Label | kind" with kind one of step, actor, model, store, tool, gate (labels <= 28 chars, <= 12 nodes); edge lines "a -> b : label" or "a --> b" for dashed (labels <= 24 chars). Declare every node before an edge uses it.
-  mermaid: "sequenceDiagram" then "participant X as Name" lines (<= 6), messages "X->>Y: text" or "X-->>Y: text" (<= 40 chars), and "Note over X: text". Nothing else.
+  mermaid: first line "sequenceDiagram", then only "participant X" or "participant X as Name" lines (2 to 6 participants), messages "X->>Y: text" or "X-->>Y: text" (<= 40 chars), and "Note over X: text" or "Note over X,Y: text". Ids are a letter then letters, digits or "_", never a Mermaid keyword (end, box, loop, alt, opt, par, note). Every message has text; no ";" or "#" in any text. Nothing else: no loop, alt or activation lines.
   stack (one bar split into parts) and bars (compared magnitudes): optional "title: ..." and "unit: ..." lines, then 2 to 8 rows "Label | number | optional note"; the number has no unit in it.
-  steps: 3 to 8 rows "Title | one-sentence description".
   recall: "Q: question" then "A: answer" lines, repeated.
   check: one question with instant feedback: "Q: question", then 2 to 5 option lines "- wrong option" or "* right option" (exactly one "*"), then "Why: explanation".
 - Callouts: a blockquote starting with a bold label, one of Pitfall, Interview, Rule of thumb, Numbers, Key idea: "> **Pitfall.** text". At most 4 per lesson.
@@ -174,7 +173,7 @@ SOURCES (web pages and GitHub repositories)
 - Fetch only what the work needs: at most 8 URLs a round. FETCH ROUNDS LEFT says how many rounds remain.
 - Content built from a source:
   - Map it onto this app first: compare the source with the courses, chapters and lessons in the INDEX, extend what overlaps, and add only what is missing. Never duplicate a lesson that exists.
-  - Write it as lessons in this app's format (LESSONS above), enriched with diagrams, a worked example and a recall deck. Keep the source's facts; do not pad it with claims it does not make.
+  - Write it as lessons in this app's format (LESSONS above), enriched with a static sequence diagram, list or table where it helps, a worked example and a recall deck. Keep the source's facts; do not pad it with claims it does not make.
   - Copy text word for word only when the source's licence (shown with it) allows reuse, and otherwise write it in your own words. Either way, add the source to the course's "references" ({label, url}) unless it is there already.
   - In "reply", say what you took from the source and what is left for a later command.
 

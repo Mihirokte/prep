@@ -8,6 +8,8 @@
 // Lesson file: front matter (id, chapter, title, minutes), the body, then an
 // optional `===DEEPER===` section. Rich blocks are validated with the same
 // rules the renderer uses, so a malformed diagram fails here, not on screen.
+// The only diagram is a static Mermaid sequenceDiagram: a retired `flow` or
+// `steps` block is an error.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -160,7 +162,9 @@ for (const ch of def.chapters) {
     const wb = words(body)
     const wd = deeper ? words(deeper) : 0
     if (!/```recall/.test(body)) warnings.push(`${id}: no recall block in the body`)
-    if (!/```(flow|mermaid|stack|bars|steps)/.test(body)) warnings.push(`${id}: no diagram in the body`)
+    // A lesson shows its machine with a static sequence diagram, a numbered
+    // list, a table or a chart; prose alone gets a warning.
+    if (!/```(mermaid|stack|bars)\n|^\|.*\|\s*$|^\d+\.\s/m.test(body)) warnings.push(`${id}: no diagram, numbered list or table in the body`)
     totalWords += wb + wd
     const minutes = Math.max(2, Math.round((words(body) + (deeper ? words(deeper) : 0)) / 180))
     lessons.push({ id, title: meta.title, minutes, body, ...(deeper ? { deeper } : {}) })
