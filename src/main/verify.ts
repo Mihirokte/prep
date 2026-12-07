@@ -1130,6 +1130,40 @@ async function assistantApi(h: AppHandles, seed: Content) {
 // ---- the phone: web server, merge rules, and the page at phone size ----
 
 const PHONE_LOGIN = 'verify@example.com'
+/** UI Hub on the tailnet, as the header checks see it. */
+const HUB_ORIGIN = 'https://hub.example.ts.net:4747'
+
+/** Two local pages that put the phone server in an iframe: one served from a
+ *  hub origin, one from an origin that is not. The iframe target is set once
+ *  the server has a port. */
+function servePage(page: () => string): Promise<{ origin: string; server: http.Server }> {
+  return new Promise((resolve) => {
+    const server = http.createServer((_req, res) => {
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' })
+      res.end(page())
+    })
+    server.listen(0, '127.0.0.1', () => {
+      const addr = server.address()
+      resolve({ origin: `http://127.0.0.1:${typeof addr === 'object' && addr ? addr.port : 0}`, server })
+    })
+  })
+}
+
+async function startFramePages() {
+  let target = 'about:blank'
+  const page = () => `<!doctype html><title>frame</title><iframe src="${target}" style="width:390px;height:600px"></iframe>`
+  const [hub, other] = await Promise.all([servePage(page), servePage(page)])
+  return {
+    hubOrigin: hub.origin,
+    otherOrigin: other.origin,
+    setTarget: (url: string) => void (target = url),
+    close: () => {
+      hub.server.close()
+      other.server.close()
+    },
+  }
+}
+let frames: Awaited<ReturnType<typeof startFramePages>> | null = null
 
 interface Reply {
   status: number
@@ -1153,6 +1187,38 @@ function request(port: number, method: string, pathname: string, opts: { login?:
   })
 }
 
+/** In a real browser: a hub page can show the server in a frame; any other page cannot. */
+async function hubFraming(port: number) {
+  const pages = frames!
+  pages.setTarget(`http://127.0.0.1:${port}/`)
+  const ses = session.fromPartition('verify-hub-frame')
+  ses.webRequest.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: { ...d.requestHeaders, 'Tailscale-User-Login': PHONE_LOGIN } }))
+  const win = new BrowserWindow({ show: false, width: 420, height: 700, webPreferences: { partition: 'verify-hub-frame', sandbox: true, contextIsolation: true, backgroundThrottling: false } })
+  const framed = async (origin: string) => {
+    await win.loadURL(`${origin}/`)
+    // A blocked frame becomes an error page; an allowed one renders the app's toolbar.
+    return waitFor(
+      async () => {
+        const child = win.webContents.mainFrame.frames[0]
+        if (!child) return 'no frame'
+        if (!child.url.startsWith(`http://127.0.0.1:${port}/`) || child.origin !== `http://127.0.0.1:${port}`) return `blocked (${child.origin || child.url})`
+        return (await child.executeJavaScript(`document.querySelector('header') ? 'rendered' : 'loading'`).catch(() => 'blocked')) as string
+      },
+      (v) => v === 'rendered',
+      15000,
+      `the framed page from ${origin}`,
+    ).catch(async () => {
+      const child = win.webContents.mainFrame.frames[0]
+      return `blocked (${child ? child.origin || child.url : 'no frame'})`
+    })
+  }
+  const fromHub = await framed(pages.hubOrigin)
+  check('hub: a hub page shows the app in a frame', fromHub === 'rendered', fromHub)
+  const fromOther = await framed(pages.otherOrigin)
+  check('hub: framing by another origin is refused', fromOther !== 'rendered', fromOther)
+  win.destroy()
+}
+
 async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) {
   const web = h.web
   if (!check('the phone web server is listening', !!web, web ? `port ${web.port}` : 'it did not start')) return
@@ -1172,6 +1238,34 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
     [noLogin, otherLogin, badHost, crossOrigin].every((r) => r.status === 403),
     [noLogin, otherLogin, badHost, crossOrigin].map((r) => r.status).join(','),
   )
+  // -- UI Hub: its proxy rewrites Host to this loopback port and the page's Origin is the hub's --
+  const viaHub = { host: `127.0.0.1:${port}`, origin: HUB_ORIGIN }
+  const hubPage = await request(port, 'GET', '/', { headers: { host: `localhost:${port}` } })
+  const hubCall = await request(port, 'POST', '/api/call/progress:get', { headers: viaHub, body: { args: [PROGRESS_KEY] } })
+  const hubLocal = await request(port, 'POST', '/api/call/progress:get', { headers: { ...viaHub, origin: frames!.hubOrigin }, body: { args: [PROGRESS_KEY] } })
+  check(
+    'hub: a request through the UI Hub proxy (loopback Host, hub Origin, owner login) is allowed',
+    [hubPage, hubCall, hubLocal].every((r) => r.status === 200),
+    [hubPage, hubCall, hubLocal].map((r) => r.status).join(','),
+  )
+  const hubNoLogin = await request(port, 'POST', '/api/call/progress:get', { login: null, headers: viaHub, body: { args: [PROGRESS_KEY] } })
+  const hubWrongLogin = await request(port, 'POST', '/api/call/progress:get', { login: 'someone@else.com', headers: viaHub, body: { args: [PROGRESS_KEY] } })
+  check('hub: a hub request without the owner login, or with another login, is still refused', hubNoLogin.status === 403 && hubWrongLogin.status === 403, `${hubNoLogin.status}/${hubWrongLogin.status}`)
+  const foreign = await Promise.all(
+    ['https://evil.example', 'https://hub.example.ts.net:4748', 'http://hub.example.ts.net:4747', 'null', frames!.otherOrigin].map((origin) =>
+      request(port, 'POST', '/api/call/progress:get', { headers: { host: `127.0.0.1:${port}`, origin }, body: { args: [PROGRESS_KEY] } }),
+    ),
+  )
+  check('hub: a foreign Origin is refused, including near misses of the hub origin', foreign.every((r) => r.status === 403), foreign.map((r) => r.status).join(','))
+  const csp = String(hubPage.headers['content-security-policy'] ?? '')
+  const ancestors = /frame-ancestors ([^;]+)/.exec(csp)?.[1].trim().split(/\s+/) ?? []
+  check(
+    'hub: only the hub origins may frame the pages (CSP frame-ancestors), X-Frame-Options stays DENY',
+    isDeepStrictEqual([...ancestors].sort(), [HUB_ORIGIN, frames!.hubOrigin].sort()) && hubPage.headers['x-frame-options'] === 'DENY',
+    `frame-ancestors ${ancestors.join(' ')}; x-frame-options ${String(hubPage.headers['x-frame-options'])}`,
+  )
+  await hubFraming(port)
+
   const index = await request(port, 'GET', '/')
   const pyodide = await request(port, 'GET', '/pyodide/pyodide.mjs')
   check('web server serves the page and keeps the 13 MB Python runtime off the phone', index.status === 200 && /text\/html/.test(String(index.headers['content-type'])) && pyodide.status === 404, `${index.status}/${pyodide.status}`)
@@ -1377,7 +1471,8 @@ async function main() {
   if (process.env.PREP_VERIFY_NO_SANDBOX === '1') app.commandLine.appendSwitch('no-sandbox')
   prepareJobsHome() // a synthetic JOBCRAWLER_HOME: the Jobs area never reads the real database here
   captureNative()
-  const h = await startApp({ userData, hidden: true, web: { port: 0, logins: [PHONE_LOGIN], hosts: ['127.0.0.1', 'localhost'] } })
+  frames = await startFramePages()
+  const h = await startApp({ userData, hidden: true, web: { port: 0, logins: [PHONE_LOGIN], hosts: ['127.0.0.1', 'localhost'], hubOrigins: [HUB_ORIGIN, frames.hubOrigin] } })
   const win = h.window()!
   const errors: string[] = []
   win.webContents.on('console-message', (...args: unknown[]) => {
@@ -1420,6 +1515,7 @@ async function main() {
     check('verification run completed', false, e instanceof Error ? e.message : String(e))
   }
   check('no renderer errors or CSP violations', errors.length === 0, errors.slice(0, 3).join(' | '))
+  frames?.close()
 
   const failed = results.filter((r) => !r.ok).length
   writeFileSync(

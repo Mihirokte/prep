@@ -31,6 +31,10 @@ export interface WebServerOptions {
   allowedLogins: string[]
   /** Host names the server answers to (without port), lower case. */
   allowedHosts: string[]
+  /** Origins of UI Hub (scheme://host:port). The hub proxies this server at
+   *  /a/career/ and shows it in a frame of its own origin, so these origins may
+   *  send requests and frame the pages; every other origin is refused. */
+  hubOrigins?: string[]
   port: number
   host?: string
 }
@@ -51,6 +55,7 @@ interface Packed {
 export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
   const logins = new Set(opts.allowedLogins.map((l) => l.toLowerCase()))
   const hosts = new Set(opts.allowedHosts.map((h) => h.toLowerCase()))
+  const hubOrigins = new Set((opts.hubOrigins ?? []).map(originOf).filter((o): o is string => o !== null))
   const root = path.resolve(opts.rendererDir)
   const files = new Map<string, Packed>()
   let contentVersion = 0
@@ -60,8 +65,11 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
     contentPack = null
   })
 
+  // Only the hub may frame the pages. Browsers that read frame-ancestors ignore
+  // X-Frame-Options; older ones fall back to DENY.
+  const frameAncestors = hubOrigins.size ? [...hubOrigins].join(' ') : "'none'"
   const common: Record<string, string> = {
-    'content-security-policy': opts.csp,
+    'content-security-policy': `${opts.csp}; frame-ancestors ${frameAncestors}`,
     'x-content-type-options': 'nosniff',
     'referrer-policy': 'no-referrer',
     'x-frame-options': 'DENY',
@@ -83,11 +91,9 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
     if (!hosts.has(host)) return 'unknown host'
     const origin = req.headers.origin
     if (origin) {
-      try {
-        if (new URL(origin).host.toLowerCase() !== String(req.headers.host ?? '').toLowerCase()) return 'cross-origin request'
-      } catch {
-        return 'cross-origin request'
-      }
+      const o = originOf(origin)
+      // Same origin, or a page of UI Hub, whose proxy rewrites Host to this loopback port.
+      if (!o || (new URL(o).host !== String(req.headers.host ?? '').toLowerCase() && !hubOrigins.has(o))) return 'cross-origin request'
     }
     return null
   }
@@ -251,4 +257,14 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
       })
     })
   })
+}
+
+/** The normalised origin of an http(s) URL ("https://host:port", default port dropped), or null. */
+export function originOf(value: string): string | null {
+  try {
+    const u = new URL(value)
+    return u.protocol === 'https:' || u.protocol === 'http:' ? u.origin.toLowerCase() : null
+  } catch {
+    return null
+  }
 }

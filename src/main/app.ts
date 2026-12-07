@@ -73,7 +73,7 @@ export interface StartOptions {
   hidden?: boolean
   /** Phone web server. By default it starts on loopback for the tailnet login
    *  that owns this Mac; verification runs pass their own settings or false. */
-  web?: false | { port: number; logins: string[]; hosts: string[] }
+  web?: false | { port: number; logins: string[]; hosts: string[]; hubOrigins?: string[] }
 }
 
 export interface AppHandles {
@@ -172,7 +172,7 @@ export function startApp(opts: StartOptions = {}): Promise<AppHandles> {
 
     let web: WebServer | null = null
     const webSettings = settings.web ?? {}
-    const webConfig = opts.web ?? (opts.userData || webSettings.enabled === false ? false : await defaultWebConfig(webSettings.port))
+    const webConfig = opts.web ?? (opts.userData || webSettings.enabled === false ? false : await defaultWebConfig(webSettings))
     if (webConfig) {
       try {
         web = await startWebServer({
@@ -182,6 +182,7 @@ export function startApp(opts: StartOptions = {}): Promise<AppHandles> {
           mime: MIME,
           allowedLogins: webConfig.logins,
           allowedHosts: webConfig.hosts,
+          hubOrigins: webConfig.hubOrigins,
           port: webConfig.port,
         })
       } catch (e) {
@@ -254,19 +255,25 @@ export function startApp(opts: StartOptions = {}): Promise<AppHandles> {
 
 interface Settings {
   agent?: AgentSettings
-  /** Phone web server: on by default; set enabled false to switch it off. */
-  web?: { enabled?: boolean; port?: number }
+  /** Phone web server: on by default; set enabled false to switch it off.
+   *  hubOrigins: the UI Hub origins that may frame and call it (default: the hub
+   *  on this Mac's tailnet name and on loopback, port 4747). */
+  web?: { enabled?: boolean; port?: number; hubOrigins?: string[] }
 }
 
 export const DEFAULT_WEB_PORT = 5390
+const HUB_PORT = 4747
 
-async function defaultWebConfig(port?: number) {
+async function defaultWebConfig(web: NonNullable<Settings['web']>) {
   const me = await tailnetIdentity()
   if (!me) {
     console.error('phone web server not started: Tailscale is not running or not signed in')
     return false
   }
-  return { port: port ?? DEFAULT_WEB_PORT, logins: [me.login], hosts: [me.dnsName, 'localhost', '127.0.0.1'] }
+  const hubOrigins = Array.isArray(web.hubOrigins)
+    ? web.hubOrigins.filter((o): o is string => typeof o === 'string')
+    : [`https://${me.dnsName}:${HUB_PORT}`, `http://127.0.0.1:${HUB_PORT}`]
+  return { port: web.port ?? DEFAULT_WEB_PORT, logins: [me.login], hosts: [me.dnsName, 'localhost', '127.0.0.1'], hubOrigins }
 }
 
 async function readSettings(file: string): Promise<Settings> {
