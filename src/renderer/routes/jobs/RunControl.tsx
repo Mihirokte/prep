@@ -31,11 +31,21 @@ export function RunOutput() {
           : `The manual run exited with code ${run.exitCode}.`
   return (
     <div className="mt-4 space-y-2" aria-live="polite">
-      <p className="label">
+      <p className="label [overflow-wrap:anywhere]">
         {run.running ? (run.runId ? `Running ${run.runId}…` : 'Starting the engine…') : ended}
         {run.error && <span className="text-danger"> {run.error}</span>}
       </p>
-      {(run.running || run.output) && <CodeBlock value={run.output || 'Waiting for output…'} label="Engine output" maxHeight={180} />}
+      {run.running ? (
+        <CodeBlock value={run.output || 'Waiting for output…'} label="Engine output" maxHeight={180} />
+      ) : (
+        run.output && (
+          // A finished run's output stays one click away instead of pushing the page down.
+          <details>
+            <summary className="label cursor-pointer">Engine output</summary>
+            <CodeBlock className="mt-2" value={run.output} label="Engine output" maxHeight={180} />
+          </details>
+        )
+      )}
     </div>
   )
 }

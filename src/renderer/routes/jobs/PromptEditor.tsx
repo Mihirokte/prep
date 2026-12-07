@@ -79,7 +79,7 @@ export function PromptEditor({ prompts, promptsReady }: { prompts: PromptVersion
       <Textarea
         id={PROMPT_FIELD_ID}
         aria-describedby="prompt-help prompt-status"
-        className="mt-3 min-h-24 text-[16px] leading-6"
+        className="mt-3 max-h-[50vh] min-h-24 text-[16px] leading-6 [field-sizing:content]"
         value={value}
         maxLength={PROMPT_LIMIT}
         spellCheck

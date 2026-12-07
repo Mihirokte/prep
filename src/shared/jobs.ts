@@ -306,7 +306,7 @@ export const segmentTitle = (s: string | null): string | null => SEGMENTS.find((
 export function companyFacts(o: Opportunity): string[] {
   return [
     segmentTitle(o.segment),
-    o.companyStage ? words(o.companyStage) : null,
+    o.companyStage && o.companyStage !== 'unknown' ? words(o.companyStage) : null,
     o.companyHeadcount !== null ? `~${o.companyHeadcount} ${o.companyHeadcount === 1 ? 'person' : 'people'}` : null,
     o.companyHq,
   ].filter((x): x is string => !!x)

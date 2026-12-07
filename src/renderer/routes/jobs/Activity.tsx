@@ -68,7 +68,7 @@ export function Activity({ snapshot, id }: { snapshot: JobsSnapshot; id: string 
   const last = snapshot.runs[0] ?? null
   const next = nextScheduledRun(snapshot.runs)
   const columns: Column<Run>[] = [
-    { key: 'started', header: 'Started', cell: (r) => localText(r.startedAt), width: '190px' },
+    { key: 'started', header: 'Started', cell: (r) => <span className="whitespace-nowrap">{localText(r.startedAt)}</span>, width: '200px' },
     { key: 'prompt', header: 'Prompt', cell: (r) => promptOf(snapshot.prompts, r, false), width: '104px' },
     { key: 'trigger', header: 'Trigger', cell: (r) => r.trigger, width: '96px', hideBelow: 'sm' },
     { key: 'status', header: 'Status', cell: (r) => <Status status={r.status} />, width: '110px' },
@@ -107,28 +107,33 @@ export function Activity({ snapshot, id }: { snapshot: JobsSnapshot; id: string 
 
   return (
     <>
-      <PageHeader title="Activity" description="Every run with the prompt it used, the sources that need you, and every problem the runs raised." actions={<RunButtons />} />
-      <p className="label flex flex-wrap gap-x-4 gap-y-1">
-        <span>
-          Last run{' '}
-          {last ? (
-            <>
-              <span className="text-ink">{relativeText(last.startedAt)}</span>, {last.status}
-            </>
-          ) : (
-            'never'
-          )}
-        </span>
-        <span>
-          Next scheduled run <span className="text-ink">{!next ? 'within 4 hours' : Date.parse(next) <= Date.now() ? 'due now' : relativeText(next)}</span>
-        </span>
-        <JumpTo target="activity-setup">
-          {setup.length} {setup.length === 1 ? 'source needs' : 'sources need'} setup
-        </JumpTo>
-        <JumpTo target="activity-problems">
-          {problemTotal} {problemTotal === 1 ? 'problem' : 'problems'}
-        </JumpTo>
-      </p>
+      <PageHeader
+        title="Activity"
+        description={
+          <span className="flex flex-wrap gap-x-4 gap-y-1">
+            <span>
+              Last run{' '}
+              {last ? (
+                <>
+                  <span className="text-ink">{relativeText(last.startedAt)}</span>, {last.status}
+                </>
+              ) : (
+                'never'
+              )}
+            </span>
+            <span>
+              Next scheduled run <span className="text-ink">{!next ? 'within 4 hours' : Date.parse(next) <= Date.now() ? 'due now' : relativeText(next)}</span>
+            </span>
+            <JumpTo target="activity-setup">
+              {setup.length} {setup.length === 1 ? 'source needs' : 'sources need'} setup
+            </JumpTo>
+            <JumpTo target="activity-problems">
+              {problemTotal} {problemTotal === 1 ? 'problem' : 'problems'}
+            </JumpTo>
+          </span>
+        }
+        actions={<RunButtons />}
+      />
       <RunOutput />
       <DataTable
         className="mt-4"

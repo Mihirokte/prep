@@ -100,6 +100,13 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   const companies = () =>
     js<string[]>(win, `[...document.querySelectorAll('[data-scroll] section[aria-label]')].filter((s) => s.querySelector('h3')).map((s) => s.getAttribute('aria-label') + ':' + s.querySelectorAll('li').length)`)
   const P = FIXTURE.prompts
+  // Earlier checks may leave the Assistant open; the Jobs checks start from the plain window and open it themselves.
+  const assistantOpen = () => js<boolean>(win, `(() => { const a = document.getElementById('assistant'); return !!a && getComputedStyle(a).display !== 'none' && !a.hidden })()`)
+  const toggleAssistant = () => js(win, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', metaKey: true, bubbles: true }))`)
+  if (await assistantOpen()) {
+    await toggleAssistant()
+    await sleep(300)
+  }
 
   const routes: [string, string, string[]][] = [
     ['jobs-discover', '#/jobs', ['Search prompt', 'How the engine reads Prompt 2', 'robot tooling', 'big companies', 'What the crawler found for Prompt 2', 'Small teams stand out for this prompt', 'Tiny Forge', 'Three-person team building developer tools that asks for a first engineer.']],
@@ -269,7 +276,12 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   await shot(win, 'jobs-save-and-run')
   await click('Cancel run')
   const cancelled = await until(text, (x) => x.includes('The manual run was cancelled.'), 6000)
-  check('Jobs: Cancel stops the run (exit 143) and Run now is offered again', has(cancelled, 'The manual run was cancelled.', 'run cancelled') && (await buttonState('Run now')) === 'enabled')
+  // A finished run's output folds away; its text is still there behind "Engine output".
+  const folded = await js<string>(win, `[...document.querySelectorAll('[data-scroll] details')].find((d) => d.querySelector('summary')?.textContent === 'Engine output')?.textContent ?? ''`)
+  check(
+    'Jobs: Cancel stops the run (exit 143), folds its output away, and Run now is offered again',
+    cancelled.includes('The manual run was cancelled.') && folded.includes('run cancelled') && !cancelled.includes('collecting board_api') && (await buttonState('Run now')) === 'enabled',
+  )
   // Switch versions with the tabs.
   await js(win, `[...document.querySelectorAll('nav[aria-label="Prompt versions"] a')].find((a) => a.innerText.startsWith('Prompt 1'))?.click()`)
   const v1 = await until(text, (x) => x.includes('Northwind Labs leads for this prompt'), 4000)
@@ -423,13 +435,19 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   // Discover at 1,050px: the company list stacks above the role, and nothing overflows sideways.
   await visit(win, `#/jobs/prompt/2/${enc(FIXTURE.opps.northwind)}`)
   await until(text, (x) => x.includes('Why it matches Prompt 2'), 4000)
-  const narrow = await js<{ overflow: number; listAbove: boolean }>(
+  // The narrowest pane the app makes: a 1,050px window with the Assistant panel open.
+  if (!(await assistantOpen())) await toggleAssistant()
+  await sleep(400)
+  const narrow = await js<{ overflow: number; listAbove: boolean; pane: number; wide: string[] }>(
     win,
-    `(() => { const pane = document.querySelector('[data-scroll]'); const list = pane.querySelector('[data-slot=split-list]'); const d = pane.querySelector('article.panel')
-      return { overflow: pane.scrollWidth - pane.clientWidth, listAbove: !!list && !!d && list.getBoundingClientRect().bottom <= d.getBoundingClientRect().top + 1 } })()`,
+    `(() => { const pane = document.querySelector('[data-scroll]'); const list = pane.querySelector('[data-slot=split-list]'); const d = pane.querySelector('article.panel'); const right = pane.getBoundingClientRect().right
+      const wide = [...pane.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > right + 1 && e.getBoundingClientRect().width > 0).slice(-3).map((e) => e.tagName + '.' + String(e.className).slice(0, 80) + ' ' + Math.round(e.getBoundingClientRect().right - right) + 'px')
+      return { overflow: pane.scrollWidth - pane.clientWidth, pane: pane.clientWidth, listAbove: !!list && !!d && list.getBoundingClientRect().bottom <= d.getBoundingClientRect().top + 1, wide } })()`,
   )
-  check('Jobs: Discover at 1,050px stacks companies above the open role without sideways scrolling', narrow.overflow <= 0 && narrow.listAbove, JSON.stringify(narrow))
+  check('Jobs: Discover at 1,050px with the Assistant open stacks companies above the open role without sideways scrolling', narrow.overflow <= 0 && narrow.listAbove, JSON.stringify(narrow))
   await shot(win, 'jobs-discover-1050')
+  if (await assistantOpen()) await toggleAssistant()
+  await sleep(300)
   win.setSize(1280, 900)
   await sleep(300)
 
