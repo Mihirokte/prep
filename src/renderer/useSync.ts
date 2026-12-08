@@ -6,7 +6,7 @@ import { syncFrom, type ProgressState } from './store/progressSlice'
 
 /** Keeps this window in step with progress written from another device. Other
  *  devices' newer records are merged into the live state, never the reverse,
- *  and a reset made on the Mac empties this device as well. */
+ *  and a reset made on another device empties this one as well. */
 export function useProgressSync(): void {
   const dispatch = useAppDispatch()
   useEffect(

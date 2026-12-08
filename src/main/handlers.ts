@@ -6,30 +6,24 @@ import type { ProgressStore } from './progress'
 import type { ContentStore } from './store'
 import type { Tutor } from './tutor'
 import { jobsHandlers } from './jobs/handlers'
-import { WEB_JOBS_CHANNELS } from './jobs/phone'
+import type { JobsService } from './jobs/service'
 
-// One table of calls, used by both doors into the main process: the Mac window
-// (Electron IPC) and the web server that serves the phone. Every argument is
-// validated here, whoever sent it.
+// The table of calls the web server exposes at /api/call/<channel>. Only the
+// owner's tailnet login reaches it (src/main/webserver.ts), and every argument
+// is validated here.
 
-export type Via = 'ipc' | 'web'
-export type Handler = (args: unknown[], via: Via) => unknown
+export type Handler = (args: unknown[]) => unknown
 
 export interface HandlerContext {
   store: ContentStore
   progress: ProgressStore
   agent: Agent
   tutor: Tutor
+  jobs: JobsService
 }
 
-/** What a phone may call: read content, read and write its own progress and
- *  to-do list, read questions that already exist, and the Jobs calls in
- *  WEB_JOBS_CHANNELS (read the snapshot, a run, a role and the run state; save
- *  the prompt, Run now, Cancel). The assistant and the tutor's generate/verify
- *  spawn the agent CLI on the Mac, so they stay on the Mac, as do Reveal in
- *  Finder, opening links from main and the Journey. */
-export const WEB_CHANNELS: ReadonlySet<string> = new Set(['content:get', 'progress:get', 'progress:set', 'tutor:questions', ...WEB_JOBS_CHANNELS])
-const WEB_PROGRESS_KEYS: ReadonlySet<string> = new Set([PROGRESS_KEY, TODOS_KEY])
+/** The progress keys a page may read and write: the progress itself and the to-do list. */
+const PROGRESS_KEYS: ReadonlySet<string> = new Set([PROGRESS_KEY, TODOS_KEY])
 
 const str = (v: unknown, max: number, what: string): string => {
   if (typeof v !== 'string' || v.length > max) throw new Error(`invalid ${what}`)
@@ -37,22 +31,19 @@ const str = (v: unknown, max: number, what: string): string => {
 }
 
 export function createHandlers(ctx: HandlerContext): Record<string, Handler> {
-  const { store, progress, agent, tutor } = ctx
-  const webKey = (key: string, via: Via) => {
-    if (via === 'web' && !WEB_PROGRESS_KEYS.has(key)) throw new Error('that key is not available here')
-    return key
+  const { store, progress, agent, tutor, jobs } = ctx
+  const key = (v: unknown) => {
+    const k = str(v, 200, 'key')
+    if (!PROGRESS_KEYS.has(k)) throw new Error('that key is not available here')
+    return k
   }
   return {
     'content:get': () => store.get(),
-    'progress:get': ([key], via) => progress.get(webKey(str(key, 200, 'key'), via)),
-    'progress:set': ([key, value], via) => {
-      const k = webKey(str(key, 200, 'key'), via)
-      const v = str(value, via === 'web' ? 8_000_000 : 50_000_000, 'value')
-      // Every write merges, whichever device sent it; only progress:reset empties.
-      return progress.set(k, v)
-    },
+    'progress:get': ([k]) => progress.get(key(k)),
+    // Every write merges, whichever device sent it; only progress:reset empties.
+    'progress:set': ([k, value]) => progress.set(key(k), str(value, 8_000_000, 'value')),
     'progress:reset': () => progress.reset(),
-    'progress:remove': ([key]) => progress.remove(str(key, 200, 'key')),
+    'progress:remove': ([k]) => progress.remove(key(k)),
     'agent:run': ([req]) => {
       const r = (req ?? {}) as { message?: unknown; transcript?: unknown; context?: unknown }
       const message = str(r.message, 20_000, 'message').trim()
@@ -92,7 +83,7 @@ export function createHandlers(ctx: HandlerContext): Record<string, Handler> {
     'tutor:clear': ([id]) => tutor.clearQuestions(str(id, 300, 'lesson id')),
     'tutor:verify': ([id, code]) => tutor.verify(str(id, 300, 'problem id'), str(code, 100_000, 'code')),
     'tutor:cancel': () => tutor.cancel(),
-    // Jobs: src/main/jobs/handlers.ts. Only WEB_JOBS_CHANNELS reach the phone.
-    ...jobsHandlers(),
+    // Jobs: src/main/jobs/handlers.ts.
+    ...jobsHandlers(jobs),
   }
 }

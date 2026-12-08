@@ -1,13 +1,11 @@
-import { useState, type ReactNode } from 'react'
-import { prettyJson, words, type RevealRef } from '../../../shared/jobs'
+import type { ReactNode } from 'react'
+import { prettyJson, words } from '../../../shared/jobs'
 import { checkedLink, linkTarget } from '../../../shared/jobsLinks'
-import { jobsBridge, onPhone } from '../../jobs/api'
 import { NARROW, useMedia } from '../../useMedia'
-import { Button } from '../../ui/button'
 import { CodeBlock, StatusChip, type Tone } from '../../ui/layout'
 
 // Small pieces every Jobs screen shares: status words, links that go through
-// the link check, Reveal in Finder by record, JSON blocks, and the phone layout switch.
+// the link check, JSON blocks, and the phone layout switch.
 
 /** A phone-sized pane (under 768px): one column, rows that expand, a full-screen role sheet. */
 export const usePhoneLayout = (): boolean => useMedia(NARROW)
@@ -71,54 +69,16 @@ const LINK =
   'cursor-pointer text-left text-brand underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-[3px] break-all hover:decoration-current'
 
 /** Crawled text as a link when it is one the app may open (http(s) with a
- *  host, or mailto: a valid address); plain selectable text otherwise. On the
- *  Mac the main process opens it; on the phone it is a plain anchor that opens
- *  in the phone's browser, after the same check. */
+ *  host, or mailto: a valid address); plain selectable text otherwise. The
+ *  href is checkedLink's normalised result, and it opens in a new tab. */
 export function LinkText({ text, link, children }: { text: string; link?: string | null; children?: ReactNode }) {
   const target = linkTarget(text, link)
-  if (!target) return <span className="break-all select-text">{children ?? text}</span>
-  if (onPhone) {
-    // The same check main runs before it opens anything; the href is its normalised result.
-    const href = checkedLink(target)
-    if (!href) return <span className="break-all select-text">{children ?? text}</span>
-    return (
-      <a data-link="" className={LINK} href={href} target="_blank" rel="noopener noreferrer" title={href}>
-        {children ?? text}
-      </a>
-    )
-  }
+  const href = target ? checkedLink(target) : null
+  if (!href) return <span className="break-all select-text">{children ?? text}</span>
   return (
-    <button type="button" data-link="" className={LINK} title={target} onClick={() => void jobsBridge()?.open(target)}>
+    <a data-link="" className={LINK} href={href} target="_blank" rel="noopener noreferrer" title={href}>
       {children ?? text}
-    </button>
-  )
-}
-
-/** Reveal in Finder for a recorded file. The page names the record; the main
- *  process looks up the path and checks it before Finder sees it. Mac only:
- *  the phone shows nothing. */
-export function RevealButton({ target, label = 'Reveal in Finder' }: { target: RevealRef; label?: string }) {
-  if (onPhone) return null
-  return <Reveal target={target} label={label} />
-}
-
-function Reveal({ target, label }: { target: RevealRef; label: string }) {
-  const [error, setError] = useState<string | null>(null)
-  const reveal = async () => {
-    const r = await jobsBridge()?.reveal(target)
-    setError(r && !r.ok ? r.error : null)
-  }
-  return (
-    <span className="inline-flex flex-wrap items-center gap-2">
-      <Button variant="secondary" size="sm" onClick={() => void reveal()}>
-        {label}
-      </Button>
-      {error && (
-        <span role="status" className="label text-danger">
-          {error}
-        </span>
-      )}
-    </span>
+    </a>
   )
 }
 

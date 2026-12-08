@@ -1,24 +1,18 @@
 #!/usr/bin/env bash
-# Prep — set up a clean Mac, build the app and install it into /Applications.
+# Career — set up a clean Mac and build the server and pages. UI Hub runs it.
 #
 #   ./scripts/setup.sh            interactive: asks before installing Homebrew or Node
 #   ./scripts/setup.sh --yes      non-interactive: installs whatever is missing
-#   ./scripts/setup.sh --no-install   build only; leave /Applications alone
-#   ./scripts/setup.sh --open     launch Prep when done
 #
 # Idempotent: every step checks before it acts, so re-running is safe.
 set -euo pipefail
 
 YES=0
-INSTALL=1
-OPEN=0
 for arg in "$@"; do
   case "$arg" in
     --yes | -y) YES=1 ;;
-    --no-install) INSTALL=0 ;;
-    --open) OPEN=1 ;;
     -h | --help)
-      sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,5p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *)
@@ -31,7 +25,6 @@ done
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 NODE_MIN_MAJOR=22
 NODE_MIN_MINOR=12
-MACOS_MIN_MAJOR=13 # Electron 44 runs on macOS 13 Ventura or newer
 
 step() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
 ok() { printf '    ok   %s\n' "$*"; }
@@ -52,12 +45,8 @@ confirm() {
 
 # ---------------------------------------------------------------------------
 step "Checking the machine"
-[ "$(uname -s)" = "Darwin" ] || fail "Prep is a Mac app; this script only runs on macOS."
-macos="$(sw_vers -productVersion)"
-if [ "${macos%%.*}" -lt "$MACOS_MIN_MAJOR" ]; then
-  fail "macOS $macos found; Electron 44 needs macOS $MACOS_MIN_MAJOR or newer."
-fi
-ok "macOS $macos ($(uname -m))"
+[ "$(uname -s)" = "Darwin" ] || fail "this script only runs on macOS."
+ok "macOS $(sw_vers -productVersion) ($(uname -m))"
 
 # Xcode Command Line Tools: provide git, and Homebrew needs them.
 if ! xcode-select -p >/dev/null 2>&1; then
@@ -126,24 +115,16 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-step "Dependencies (npm ci — downloads Electron and Pyodide, ~200 MB on first run)"
+step "Dependencies (npm ci — downloads Pyodide, and Electron for verify:app, ~200 MB on first run)"
 cd "$ROOT"
 npm ci
 ok "node_modules ready"
 
 # ---------------------------------------------------------------------------
-step "Building Prep.app"
-npm run package
-APP="$ROOT/out/Prep-darwin-$(node -p process.arch)/Prep.app"
-[ -d "$APP" ] || fail "packaging finished but $APP is missing"
-ok "$APP"
-
-# ---------------------------------------------------------------------------
-if [ "$INSTALL" = 1 ]; then
-  step "Installing into /Applications"
-  npm run install-app
-  ok "/Applications/Prep.app"
-fi
+step "Building the server and pages"
+npm run build
+[ -f "$ROOT/dist/server/index.cjs" ] || fail "the build finished but dist/server/index.cjs is missing"
+ok "$ROOT/dist/server/index.cjs"
 
 # ---------------------------------------------------------------------------
 step "Assistant (optional)"
@@ -155,12 +136,6 @@ fi
 
 # ---------------------------------------------------------------------------
 printf '\n\033[1mDone.\033[0m\n'
-if [ "$INSTALL" = 1 ]; then
-  echo "  Launch:   open -a Prep        (or Spotlight / Launchpad → Prep)"
-  echo "  Data:     ~/Library/Application Support/Prep"
-  echo "  Rebuild:  ./scripts/setup.sh   (quit Prep first; re-running replaces the installed app)"
-  if [ "$OPEN" = 1 ]; then open -a Prep; fi
-else
-  echo "  Run it:   open \"$APP\""
-  echo "  Install:  npm run install-app"
-fi
+echo "  Open:     UI Hub → Career (https://<this-mac>.<tailnet>.ts.net:4747/#/app/career); the hub starts the server"
+echo "  By hand:  npm run serve   (Tailscale must be signed in)"
+echo "  Data:     ~/Library/Application Support/Prep"

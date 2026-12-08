@@ -1,6 +1,6 @@
 import { bytesText, type JobsSnapshot } from '../../../shared/jobs'
 import { DataTable, PageHeader, Section } from '../../ui/layout'
-import { Mono, RevealButton } from './common'
+import { Mono } from './common'
 
 export function Storage({ snapshot }: { snapshot: JobsSnapshot }) {
   const s = snapshot.storage
@@ -22,7 +22,6 @@ export function Storage({ snapshot }: { snapshot: JobsSnapshot }) {
                 <Mono>{p.path}</Mono>
                 {p.detail && <p className="label num">{p.detail}</p>}
               </div>
-              <RevealButton target={{ kind: 'place', place: p.place }} />
             </li>
           ))}
         </ul>

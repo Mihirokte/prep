@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Dialog } from 'radix-ui'
 import { displayCompany, jsonDict, jsonStrings, localText, promptTitle, words, type Opportunity, type OpportunityDetail, type PromptMatch } from '../../../shared/jobs'
 import { fallbackRoutes, profileLink, routeLink } from '../../../shared/jobsLinks'
-import { jobsBridge, onPhone } from '../../jobs/api'
+import { jobsBridge } from '../../jobs/api'
 import { hrefs } from '../../jobs/route'
 import { useJobsDetail } from '../../jobs/store'
 import { Button } from '../../ui/button'
@@ -27,8 +27,7 @@ export function RoleDetail({ opp, match, version, sheet = false }: { opp: Opport
       <Status status={opp.status} />
     </span>
   )
-  // The Journey reads raw files, so it is on the Mac only.
-  const actions = opp.rawItemId && !onPhone && (
+  const actions = opp.rawItemId && (
     <Button asChild variant="secondary" size="sm">
       <a href={hrefs.journey(opp.rawItemId)} title="How this was parsed, extracted, classified and stored">
         Journey

@@ -5,13 +5,14 @@ import { DatabaseSync } from 'node:sqlite'
 import os from 'node:os'
 import path from 'node:path'
 import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from './fixture'
+import { jobsEvents } from './events'
 import { dbFile } from './paths'
 
 // The Jobs area in verify:app: every screen against a synthetic JOBCRAWLER_HOME
 // (invented rows only); the prompt saved, saved and run, and switched between
 // versions against a stand-in engine that answers `prompt set` the way the
 // contract says; results grouped by company with their filters; the answer's
-// role links; live refresh; Run now and Cancel; the link and reveal boundary
+// role links; live refresh; Run now and Cancel; the link boundary
 // from the page; the missing and pre-prompt databases; and the design audit
 // over every Jobs route. Nothing here touches the real Job Crawler data or
 // opens Finder or a browser.
@@ -126,8 +127,8 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
     ['jobs-role', `#/jobs/prompt/2/${enc(FIXTURE.opps.northwind)}`, ['Why it matches Prompt 2', 'Seed team hiring a founding engineer, but it does not build tooling.', 'Ways to apply', 'ada@northwind.example.com', 'Ada Example', 'Northwind Labs raised a seed round', 'Fit with your profile', 'Journey']],
     ['jobs-fallback', `#/jobs/prompt/2/${enc(FIXTURE.opps.forge)}`, ['No apply route recorded', 'posting', 'hello@tinyforge.example.org']],
     ['jobs-activity', `#/jobs/activity/${enc(FIXTURE.runs.latest)}`, ['Sources in this run', 'launch_feed', 'HTTP 503 from https://feeds.example.com/launches', 'Prompt 2', 'Needs setup', 'browser profile not logged in', 'agent-b timed out after 30s']],
-    ['jobs-journey', `#/jobs/journey/${enc(FIXTURE.raw.northwind)}`, ['agent: agent-b', 'agent: agent-a', 'recovered', 'detail_json', 'Records produced', 'Reveal in Finder']],
-    ['jobs-applications', '#/jobs/applications', ['Northwind Labs', 'Contoso', 'Tiny Forge', 'awaiting confirm', 'interview', 'preparing', 'Show folder', 'Tailored resume ready']],
+    ['jobs-journey', `#/jobs/journey/${enc(FIXTURE.raw.northwind)}`, ['agent: agent-b', 'agent: agent-a', 'recovered', 'detail_json', 'Records produced']],
+    ['jobs-applications', '#/jobs/applications', ['Northwind Labs', 'Contoso', 'Tiny Forge', 'awaiting confirm', 'interview', 'preparing', 'Tailored resume ready']],
     ['jobs-storage', '#/jobs/storage', ['Rows per table', 'prompt_matches', 'Raw payloads', home]],
   ]
   const missing: string[] = []
@@ -175,7 +176,7 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
     `(() => { const q = document.querySelector('[data-answer]'); return {
       opp: [...q.querySelectorAll('a[data-opp]')].map((a) => a.getAttribute('href')),
       plain: [...q.querySelectorAll('span')].some((s) => s.textContent === 'A role that was removed') && ![...q.querySelectorAll('a')].some((a) => a.textContent === 'A role that was removed'),
-      web: [...q.querySelectorAll('button[data-link]')].map((b) => b.title),
+      web: [...q.querySelectorAll('a[data-link]')].map((a) => a.getAttribute('href')),
       js: [...q.querySelectorAll('a, button')].some((e) => (e.getAttribute('href') || e.title || '').startsWith('javascript')) } })()`,
   )
   check(
@@ -196,31 +197,14 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   await until(text, (x) => x.includes('Ways to apply'), 4000)
   const unsafe = await js<{ links: number; buttons: number; plain: boolean }>(
     win,
-    `({ links: document.querySelectorAll('[data-scroll] button[data-link]').length, buttons: [...document.querySelectorAll('[data-scroll] button[data-link]')].filter((b) => !/^(https?:|mailto:)/.test(b.title)).length, plain: [...document.querySelectorAll('[data-scroll] span')].some((s) => s.textContent === 'javascript:alert(1)') })`,
+    `({ links: document.querySelectorAll('[data-scroll] a[data-link]').length, buttons: [...document.querySelectorAll('[data-scroll] a[data-link]')].filter((a) => !/^(https?:|mailto:)/.test(a.getAttribute('href')) || a.target !== '_blank').length, plain: [...document.querySelectorAll('[data-scroll] span')].some((s) => s.textContent === 'javascript:alert(1)') })`,
   )
-  check('Jobs: a javascript: link in crawled data is plain text, and every link button is http(s) or mailto:', unsafe.links > 3 && unsafe.buttons === 0 && unsafe.plain, JSON.stringify(unsafe))
+  check('Jobs: a javascript: link in crawled data is plain text, and every link is an http(s) or mailto: anchor opening a new tab', unsafe.links > 3 && unsafe.buttons === 0 && unsafe.plain, JSON.stringify(unsafe))
 
   // The boundary, called the way the page calls it.
-  const boundary = await js<{ js: boolean; mail: boolean; badRef: string; empty: unknown }>(
-    win,
-    `(async () => ({
-      js: await window.jobs.open('javascript:alert(1)'),
-      mail: await window.jobs.open('mailto:a@example.com?attach=/etc/passwd'),
-      badRef: await window.jobs.reveal({ kind: 'place', place: '../../etc' }).then(() => 'accepted', (e) => String(e.message || e)),
-      empty: await window.jobs.savePrompt('   ', false),
-    }))()`,
-  )
-  check(
-    'Jobs: the main process refuses javascript:, mailto: with a query, unknown reveal targets and a blank prompt',
-    !boundary.js && !boundary.mail && /invalid reveal target/.test(boundary.badRef) && (boundary.empty as { ok: boolean }).ok === false,
-    JSON.stringify(boundary),
-  )
+  const empty = await js<{ ok: boolean }>(win, `fetch('./api/call/jobs:prompt-save', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ args: ['   ', false] }) }).then((r) => r.json()).then((b) => b.result)`)
+  check('Jobs: the server refuses a blank prompt', empty?.ok === false, JSON.stringify(empty))
   await visit(win, '#/jobs/applications')
-  const refused = await js<string>(
-    win,
-    `(async () => { const li = [...document.querySelectorAll('[data-scroll] li')].find((l) => l.textContent.includes('Phone screen booked')); li?.querySelector('button')?.click(); await new Promise((r) => setTimeout(r, 400)); return li?.querySelector('[role=status]')?.textContent ?? '' })()`,
-  )
-  check('Jobs: Show folder for a folder outside the allowed roots is refused (no Finder)', /outside/.test(refused), refused)
   const appGroups = await js<string[]>(win, `[...document.querySelectorAll('[data-scroll] section[aria-label]')].map((s) => s.getAttribute('aria-label'))`)
   check('Jobs: Applications are grouped by company, most recently updated first', appGroups.join() === 'Tiny Forge,Northwind Labs,Contoso', appGroups.join())
 
@@ -311,14 +295,14 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   const old = path.join(path.dirname(home), 'before-prompts')
   buildSyntheticHome(old, { prompts: false })
   process.env.JOBCRAWLER_HOME = old
-  win.webContents.send('jobs:changed')
+  jobsEvents.emit('changed')
   const pre = await until(text, (x) => x.includes('This database is from before prompts'), 5000)
   check('Jobs: a database from before prompts shows the editor and how to update the engine', has(pre, 'Search prompt', 'python -m jobcrawler migrate') && !pre.includes('What the crawler found'))
   await shot(win, 'jobs-before-prompts')
 
   // No database yet.
   process.env.JOBCRAWLER_HOME = path.join(path.dirname(home), 'never-ran')
-  win.webContents.send('jobs:changed')
+  jobsEvents.emit('changed')
   const none = await until(text, (x) => x.includes("Job Crawler hasn't run yet"), 5000)
   check('Jobs: a missing database says "Job Crawler hasn\'t run yet"', none.includes("Job Crawler hasn't run yet"))
   await shot(win, 'jobs-missing')
@@ -336,7 +320,7 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   buildSyntheticHome(many)
   const older = addSyntheticRuns(many, 200)
   process.env.JOBCRAWLER_HOME = many
-  win.webContents.send('jobs:changed')
+  jobsEvents.emit('changed')
   await visit(win, '#/jobs/activity')
   await until(text, (x) => x.includes(older[150].id), 5000)
   const chosen = older[150].id
@@ -418,7 +402,7 @@ export async function verifyJobs(kit: JobsVerifyKit): Promise<void> {
   }
   await js(win, `localStorage.setItem('prep.theme', 'night'); document.documentElement.classList.add('dark')`)
   process.env.JOBCRAWLER_HOME = home
-  win.webContents.send('jobs:changed')
+  jobsEvents.emit('changed')
   await visit(win, '#/jobs')
   await until(text, (x) => x.includes('Search prompt') && x.includes('Prompt 4'), 5000)
 
@@ -550,22 +534,14 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     snap.status === 200 && !!shape && shape.prompts.length >= 2 && reads.every((r) => r.status === 200 && r.json?.ok === true) && (reads[0].json?.result as { company?: { name?: string } } | null)?.company?.name === 'Northwind Labs',
     [snap, ...reads].map((r) => r.status).join(','),
   )
-  check(
-    'Jobs phone: the web snapshot carries no file paths (data folder, raw files, application folders)',
-    !!shape && shape.storage.home === '' && shape.storage.dbPath === '' && shape.rawItems.every((r) => r.path === '') && shape.applications.every((a) => a.folder === null) && !JSON.stringify(shape).includes(home),
-  )
-  const refused = await Promise.all([
-    call('jobs:reveal', { kind: 'place', place: 'home' }),
-    call('jobs:open', 'https://example.com/'),
-    call('jobs:journey', FIXTURE.raw.northwind),
-  ])
+  const journeyCall = await call('jobs:journey', FIXTURE.raw.northwind)
   const unknown = await call('jobs:nope')
   const anonymous = await webCall(port, null, 'jobs:snapshot')
   const stranger = await webCall(port, 'someone@else.com', 'jobs:prompt-save', 'x', false)
   check(
-    'Jobs phone: Reveal, open-from-main and the Journey are refused with 403 "not available on the phone"; an unknown call is 404',
-    refused.every((r) => r.status === 403 && r.json?.error === 'not available on the phone') && unknown.status === 404,
-    `${refused.map((r) => `${r.status} ${r.json?.error}`).join(' | ')}; unknown ${unknown.status}`,
+    'Jobs phone: the snapshot keeps its paths and the Journey answers over the web; an unknown call is 404',
+    !!shape && shape.storage.home === home && journeyCall.status === 200 && journeyCall.json?.ok === true && unknown.status === 404,
+    `journey ${journeyCall.status}; unknown ${unknown.status}`,
   )
   check('Jobs phone: every Jobs call still needs the owner login', anonymous.status === 403 && stranger.status === 403, `${anonymous.status}/${stranger.status}`)
 
@@ -623,8 +599,8 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     `(() => { const n = document.querySelector('nav[aria-label="Sidebar"]'); return { area: [...n.querySelectorAll('[aria-label=Area] a')].map((a) => a.textContent), current: n.querySelector('[aria-label=Area] a[aria-current=page]')?.textContent ?? '', entries: [...n.querySelectorAll('a.side-item')].map((a) => a.textContent.trim()).filter((t) => t !== 'mihirokte.info') } })()`,
   )
   check(
-    'Jobs phone: the phone nav has the Prep / Jobs switch, and Jobs lists Discover, Activity and Applications',
-    nav.area.join() === 'Prep,Jobs' && nav.current === 'Jobs' && nav.entries.join() === 'Discover,Activity,Applications',
+    'Jobs phone: the phone nav has the Prep / Jobs switch, and Jobs lists every screen',
+    nav.area.join() === 'Prep,Jobs' && nav.current === 'Jobs' && nav.entries.join() === 'Discover,Activity,Applications,Journey,Storage',
     JSON.stringify(nav),
   )
   const layout = await js<{ order: number[]; strip: { oneLine: boolean; overflowX: string; tabH: number }; rows: string[]; rolesShown: number; saveH: number; rowH: number }>(
@@ -723,7 +699,7 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     has(sheet, 'Why it matches Prompt 2', 'Ways to apply') && sheetBox.x === 0 && sheetBox.y === 0 && sheetBox.w === 0 && sheetBox.h === 0 && sheetBox.modal === 'dialog' && sheetBox.closeH >= 44,
     JSON.stringify(sheetBox),
   )
-  check('Jobs phone: in the sheet, links are plain anchors that open in the browser after the link check, and there is no Journey', sheetBox.anchors > 2 && sheetBox.buttons === 0 && sheetBox.blank && !sheetBox.journey, JSON.stringify(sheetBox))
+  check('Jobs phone: in the sheet, links are plain anchors that open in the browser after the link check, and the Journey is offered', sheetBox.anchors > 2 && sheetBox.buttons === 0 && sheetBox.blank && sheetBox.journey, JSON.stringify(sheetBox))
   await shot(phone, 'phone-jobs-role')
   wide.push(...(await sideways()).map((w) => `role sheet: ${w}`))
   await js(phone, `document.querySelector('[data-slot=role-sheet] header button')?.click()`)
@@ -762,8 +738,8 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     `(() => { const sc = document.querySelector('[data-scroll]'); return { tables: sc.querySelectorAll('table').length, runs: sc.querySelectorAll('[data-slot=run-list] li').length, journey: [...sc.querySelectorAll('a')].some((a) => a.textContent.trim() === 'Journey') } })()`,
   )
   check(
-    'Jobs phone: Activity lists runs and sources as rows, with no tables and no Journey',
-    has(activity, 'Sources in this run', 'HTTP 503 from https://feeds.example.com/launches') && act.tables === 0 && act.runs > 0 && !act.journey,
+    'Jobs phone: Activity lists runs and sources as rows, with no tables',
+    has(activity, 'Sources in this run', 'HTTP 503 from https://feeds.example.com/launches') && act.tables === 0 && act.runs > 0,
     JSON.stringify(act),
   )
   await shot(phone, 'phone-jobs-activity')
@@ -775,14 +751,16 @@ export async function verifyJobsPhone(kit: JobsPhoneKit): Promise<void> {
     `(() => { const sc = document.querySelector('[data-scroll]'); const b = [...sc.querySelectorAll('button, a')]; const post = b.filter((x) => x.textContent.trim() === 'Open posting')
       return { folder: b.some((x) => x.textContent.trim() === 'Show folder'), reveal: b.some((x) => x.textContent.includes('Reveal in Finder')), postings: post.length > 0 && post.every((x) => x.tagName === 'A' && x.target === '_blank') } })()`,
   )
-  check('Jobs phone: Applications has no Show folder or paths, and Open posting is a plain link', !appsUi.folder && !appsUi.reveal && appsUi.postings && !apps.includes('/resumes/'), JSON.stringify(appsUi))
+  check('Jobs phone: Applications has no Show folder or Reveal button, and Open posting is a plain link', !appsUi.folder && !appsUi.reveal && appsUi.postings && apps.length > 0, JSON.stringify(appsUi))
   await shot(phone, 'phone-jobs-applications')
   wide.push(...(await sideways()).map((w) => `applications: ${w}`))
   await visit(phone, '#/jobs/journey')
-  const journey = await until(text, (t) => t.includes('Journey is on the Mac'), 4000)
+  const journey = await until(text, (t) => t.includes('Journey'), 4000)
+  wide.push(...(await sideways()).map((w) => `journey: ${w}`))
   await visit(phone, '#/jobs/storage')
-  const storage = await until(text, (t) => t.includes('Storage is on the Mac'), 4000)
-  check('Jobs phone: Journey and Storage say they are on the Mac', journey.includes('Journey is on the Mac') && storage.includes('Storage is on the Mac') && !storage.includes(home))
+  const storage = await until(text, (t) => t.includes('Rows per table'), 4000)
+  wide.push(...(await sideways()).map((w) => `storage: ${w}`))
+  check('Jobs phone: Journey and Storage open on the phone too', !journey.includes('on the Mac') && storage.includes('Rows per table') && storage.includes(home))
   check('Jobs phone: no Jobs page scrolls sideways at 390px (only the version strip may)', wide.length === 0, wide.slice(0, 5).join(' | '))
 
   // Save and Save and run from the phone.

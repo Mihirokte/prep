@@ -6,7 +6,7 @@ import { useJobsDetail } from '../../jobs/store'
 import { cn } from '../../lib/utils'
 import { Input } from '../../ui/input'
 import { DetailPanel, EmptyState, KeyValues, PageHeader, SplitView, StatusChip } from '../../ui/layout'
-import { Card, JsonBlock, LinkText, Mono, RevealButton, Status } from './common'
+import { Card, JsonBlock, LinkText, Mono, Status } from './common'
 
 const LIST_LIMIT = 400
 
@@ -78,9 +78,6 @@ function JourneyDetail({ id }: { id: string }) {
               ['Raw file', <Mono>raw/{item.path}</Mono>],
             ]}
           />
-          <div className="mt-3">
-            <RevealButton target={{ kind: 'raw', id: item.id }} />
-          </div>
           <Events events={events.filter((e) => e.stage === 'source')} />
         </Card>
         {STAGES.slice(1).map((stage) => {

@@ -1,13 +1,11 @@
-import type { PrepApi, TutorQuestionsResult, TutorVerifyResult } from '../shared/api'
+import type { AgentResult, AgentStatus, ApplyResult, PrepApi, TutorQuestionsResult, TutorVerifyResult } from '../shared/api'
 import type { JobsApi, PromptSaveResult, RunState } from '../shared/jobs'
+import type { MemoryNote } from '../shared/memory'
+import type { QuestionSet } from '../shared/tutor'
 import type { Content } from '../shared/types'
 
-// The PrepApi and JobsApi for a browser: the same calls the Mac window makes
-// over IPC, sent to the Mac over HTTP. The assistant, the tutor's generate and
-// verify, and the Jobs calls that touch files (Reveal, the Journey) or open
-// links from the Mac are not offered; the pages never show them in a browser.
-
-const MAC_ONLY = 'This runs on the Mac, not on the phone.'
+// The PrepApi and JobsApi over HTTP: every call goes to Career's server on the
+// Mac (src/main/webserver.ts), and its events arrive on one EventSource.
 
 async function call<T>(channel: string, ...args: unknown[]): Promise<T> {
   const res = await fetch(`./api/call/${channel}`, {
@@ -25,11 +23,13 @@ type Subs = {
   progress: Set<(key: string) => void>
   jobs: Set<() => void>
   run: Set<(state: RunState) => void>
+  agent: Set<(text: string) => void>
+  tutor: Set<(text: string) => void>
 }
 
 /** One EventSource for the whole page, opened on first use; the browser reconnects it by itself. */
 function listen() {
-  const subs: Subs = { content: new Set(), progress: new Set(), jobs: new Set(), run: new Set() }
+  const subs: Subs = { content: new Set(), progress: new Set(), jobs: new Set(), run: new Set(), agent: new Set(), tutor: new Set() }
   let source: EventSource | null = null
   let opened = false
   const ensure = () => {
@@ -53,6 +53,12 @@ function listen() {
       const state = JSON.parse((e as MessageEvent<string>).data) as RunState
       subs.run.forEach((cb) => cb(state))
     })
+    const line = (set: Set<(text: string) => void>) => (e: Event) => {
+      const text = (JSON.parse((e as MessageEvent<string>).data) as { text: string }).text
+      set.forEach((cb) => cb(text))
+    }
+    source.addEventListener('agent-progress', line(subs.agent))
+    source.addEventListener('tutor-progress', line(subs.tutor))
   }
   const add = <T>(set: Set<T>, cb: T) => {
     ensure()
@@ -84,6 +90,8 @@ function listen() {
       }
     },
     onRun: (cb: (state: RunState) => void) => add(subs.run, cb),
+    onAgent: (cb: (text: string) => void) => add(subs.agent, cb),
+    onTutor: (cb: (text: string) => void) => add(subs.tutor, cb),
   }
 }
 
@@ -91,8 +99,6 @@ let shared: ReturnType<typeof listen> | null = null
 const events = () => (shared ??= listen())
 
 export function createWebApi(): PrepApi {
-  const macOnly = () => Promise.reject(new Error(MAC_ONLY))
-  const none = () => () => {}
   return {
     content: {
       get: async () => {
@@ -110,48 +116,44 @@ export function createWebApi(): PrepApi {
     progress: {
       get: (key) => call<string | null>('progress:get', key),
       set: (key, value) => call<void>('progress:set', key, value),
-      remove: () => Promise.resolve(),
+      remove: (key) => call<void>('progress:remove', key),
+      reset: () => call<string>('progress:reset'),
       onChanged: (cb) => events().onProgress(cb),
     },
     agent: {
-      run: macOnly,
-      cancel: () => Promise.resolve(),
-      apply: macOnly,
-      discard: () => Promise.resolve(),
-      undo: macOnly,
-      status: () => Promise.resolve({ agyPath: null, undoable: 0, busy: false }),
-      onProgress: none,
-      memory: () => Promise.resolve([]),
-      forget: () => Promise.resolve(),
+      run: (request) => call<AgentResult>('agent:run', request),
+      cancel: () => call<void>('agent:cancel'),
+      apply: (id) => call<ApplyResult>('agent:apply', id),
+      discard: (id) => call<void>('agent:discard', id),
+      undo: () => call<ApplyResult>('agent:undo'),
+      status: () => call<AgentStatus>('agent:status'),
+      onProgress: (cb) => events().onAgent(cb),
+      memory: () => call<MemoryNote[]>('agent:memory'),
+      forget: (id) => call<void>('agent:forget', id),
     },
     tutor: {
-      questions: (lessonId) => call('tutor:questions', lessonId),
-      generate: () => Promise.resolve<TutorQuestionsResult>({ ok: false, error: 'Questions are generated on the Mac.' }),
-      clearQuestions: () => Promise.resolve(),
-      verify: () => Promise.resolve<TutorVerifyResult>({ ok: false, error: MAC_ONLY }),
-      cancel: () => Promise.resolve(),
-      onProgress: none,
+      questions: (lessonId) => call<QuestionSet | null>('tutor:questions', lessonId),
+      generate: (lessonId) => call<TutorQuestionsResult>('tutor:generate', lessonId),
+      clearQuestions: (lessonId) => call<void>('tutor:clear', lessonId),
+      verify: (problemId, code) => call<TutorVerifyResult>('tutor:verify', problemId, code),
+      cancel: () => call<void>('tutor:cancel'),
+      onProgress: (cb) => events().onTutor(cb),
     },
-    onMenu: none,
   }
 }
 
-/** Jobs over HTTP: read the snapshot, a run and a role; save the prompt, Run
- *  now and Cancel. The database watch and the run's output arrive on the
- *  page's event stream. Journey, Reveal and open-from-main stay on the Mac;
- *  the phone's pages open links as plain anchors instead. */
+/** Jobs over HTTP. The database watch and the run's output arrive on the
+ *  page's event stream; links in the pages are plain anchors. */
 export function createWebJobsApi(): JobsApi {
   return {
     snapshot: () => call('jobs:snapshot'),
-    journey: () => Promise.reject(new Error('The Journey is on the Mac.')),
+    journey: (rawItemId) => call('jobs:journey', rawItemId),
     runDetail: (id) => call('jobs:run-detail', id),
     opportunity: (id) => call('jobs:opportunity', id),
     runState: () => call('jobs:run-state'),
     runNow: () => call('jobs:run'),
     savePrompt: (text, andRun) => call<PromptSaveResult>('jobs:prompt-save', text, andRun),
     cancel: () => call<void>('jobs:cancel'),
-    open: () => Promise.resolve(false),
-    reveal: () => Promise.resolve({ ok: false, error: 'Reveal in Finder is on the Mac.' }),
     onChanged: (cb) => events().onJobs(cb),
     onRun: (cb) => events().onRun(cb),
   }

@@ -2,7 +2,6 @@ import type { ReactNode, Ref } from 'react'
 import { useModel } from '../model/context'
 import { cn } from '../lib/utils'
 import type { Theme } from '../useTheme'
-import { isWebClient } from '../platform'
 import { IconBack, IconChecklist, IconForward, IconMenu, IconMoon, IconSearch, IconSidebar, IconSpark, IconSun } from '../ui/icons'
 
 const SITE = 'https://mihirokte.info'
@@ -83,12 +82,11 @@ export function Sidebar({ hash, open, jobsNav, navRef }: { hash: string; open: b
       )}
     >
       <div className="flex h-full w-[var(--sidebar-w)] flex-col">
-        {/* Title-bar strip: drags the window and hosts the traffic lights (the Mac app only). */}
-        <div className={cn('app-drag shrink-0', isWebClient ? 'h-4' : 'h-[var(--chrome-h)]')} />
+        <div className="h-4 shrink-0" />
 
         <div className="px-3 pb-4">
-          {/* The two top-level areas, on the Mac and the phone alike. Touch-sized in the phone's drawer. */}
-          <div className={cn('seg grid w-full grid-cols-2', isWebClient && '[&>a]:!h-11')} role="group" aria-label="Area">
+          {/* The two top-level areas, touch-sized for the phone's drawer. */}
+          <div className="seg grid w-full grid-cols-2 [&>a]:!h-11" role="group" aria-label="Area">
             <a href={area === 'prep' ? '#/' : lastSeen.prep} aria-current={area === 'prep' ? 'page' : undefined}>
               Prep
             </a>
@@ -164,7 +162,7 @@ export function Toolbar({
       data-chrome
       className={cn(
         'glass app-drag absolute inset-x-0 top-0 z-20 flex h-[var(--chrome-h)] items-center gap-1 border-b border-hair pr-3',
-        narrow ? 'pl-2' : sidebarOpen || isWebClient ? 'pl-3' : 'pl-[84px]', // room for the window buttons
+        narrow ? 'pl-2' : 'pl-3',
       )}
     >
       <div className="no-drag flex items-center gap-0.5">
@@ -199,16 +197,13 @@ export function Toolbar({
             </>
           )}
         </button>
-        {isWebClient ? (
-          <button type="button" className="tool" onClick={onTodos} aria-label="To-do list" aria-controls="todos" title="To-do list">
-            <IconChecklist />
-          </button>
-        ) : (
-          <button type="button" className="tool" onClick={onAssistant} aria-label="Assistant" aria-expanded={assistantOpen} aria-controls="assistant" title="Assistant (⌘J)">
-            <IconSpark />
-            {!narrow && <span>Assistant</span>}
-          </button>
-        )}
+        <button type="button" className="tool" onClick={onTodos} aria-label="To-do list" aria-controls="todos" title="To-do list">
+          <IconChecklist />
+        </button>
+        <button type="button" className="tool" onClick={onAssistant} aria-label="Assistant" aria-expanded={assistantOpen} aria-controls="assistant" title="Assistant (⌘J)">
+          <IconSpark />
+          {!narrow && <span>Assistant</span>}
+        </button>
         <button
           type="button"
           className="tool"

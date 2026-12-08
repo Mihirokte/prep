@@ -10,8 +10,8 @@ import {
   CommandList,
 } from '../ui/command'
 
-// Global search. Every record in the store is one entry, and on the Mac every
-// Jobs page (the shell passes the Jobs sidebar entries; the phone has none).
+// Global search. Every record in the store is one entry, and so is every
+// Jobs page (the shell passes the Jobs sidebar entries).
 // ⌘K is handled by the App shell, which owns the open state (the sidebar and
 // toolbar open it too).
 
@@ -49,7 +49,7 @@ export default function CommandPalette({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  /** The Jobs pages to list (the Jobs sidebar entries); empty on the phone. */
+  /** The Jobs pages to list (the Jobs sidebar entries). */
   jobs?: { label: string; href: string }[]
 }) {
   const m = useModel()

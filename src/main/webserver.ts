@@ -5,14 +5,13 @@ import { promisify } from 'node:util'
 import { brotliCompress, constants, gzip } from 'node:zlib'
 import type { RunState } from '../shared/jobs'
 import { bus } from './events'
-import { type Handler, WEB_CHANNELS } from './handlers'
+import type { Handler } from './handlers'
 import { jobsEvents } from './jobs/events'
-import { NOT_ON_PHONE } from './jobs/phone'
 
-// The phone's door. A small HTTP server that listens on loopback only; Tailscale
-// Serve puts HTTPS in front of it for the tailnet. It serves the built pages and
-// a JSON API over the same call table the Mac window uses, restricted to
-// WEB_CHANNELS: an unknown call is 404, a Mac-only one 403. Idle cost is one
+// Career's only door. A small HTTP server that listens on loopback only; UI Hub
+// proxies it at /a/career/ and Tailscale Serve puts HTTPS in front of the hub.
+// It serves the built pages and a JSON API over the call table in handlers.ts
+// (an unknown call is 404), to the owner's tailnet login only. Idle cost is one
 // listening socket: no polling, no timers while nobody is connected, and every
 // compressed file is built once and kept.
 
@@ -63,12 +62,11 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
   const hubOrigins = new Set((opts.hubOrigins ?? []).map(originOf).filter((o): o is string => o !== null))
   const root = path.resolve(opts.rendererDir)
   const files = new Map<string, Packed>()
+  // The store hands out a new frozen object on every change, so the packed
+  // library is rebuilt exactly when the object it was built from is replaced.
   let contentVersion = 0
   let contentPack: Packed | null = null
-  const offContent = bus.on('content', () => {
-    contentVersion++
-    contentPack = null
-  })
+  let packedFrom: unknown = null
 
   // Only the hub may frame the pages. Browsers that read frame-ancestors ignore
   // X-Frame-Options; older ones fall back to DENY.
@@ -128,9 +126,11 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
   }
 
   const serveContent = async (req: IncomingMessage, res: ServerResponse) => {
-    if (!contentPack) {
-      const raw = Buffer.from(JSON.stringify(await opts.handlers['content:get']([], 'web')))
-      contentPack = { etag: `"c${contentVersion}-${raw.length}"`, type: 'application/json', raw }
+    const content = await opts.handlers['content:get']([])
+    if (!contentPack || content !== packedFrom) {
+      const raw = Buffer.from(JSON.stringify(content))
+      contentPack = { etag: `"c${++contentVersion}-${raw.length}"`, type: 'application/json', raw }
+      packedFrom = content
     }
     await sendPacked(req, res, contentPack, 'no-cache')
   }
@@ -143,9 +143,7 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
       return send(res, 400, 'bad path')
     }
     const file = path.resolve(root, `.${rel}`)
-    // The phone never runs Python, so the 13 MB runtime is not offered to it.
-    if (!file.startsWith(root + path.sep) || /^\/(pyodide\/|validate-worker\.mjs)/.test(rel))
-      return send(res, 404, 'Not found')
+    if (!file.startsWith(root + path.sep)) return send(res, 404, 'Not found')
     try {
       const info = await stat(file)
       if (!info.isFile()) return send(res, 404, 'Not found')
@@ -180,17 +178,14 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
 
   const call = async (req: IncomingMessage, res: ServerResponse, channel: string) => {
     if (!opts.handlers[channel]) return sendJson(res, 404, { ok: false, error: 'unknown call' })
-    // A call the Mac window has but the phone may not make.
-    if (!WEB_CHANNELS.has(channel)) return sendJson(res, 403, { ok: false, error: NOT_ON_PHONE })
     if (!/^application\/json/.test(String(req.headers['content-type'] ?? ''))) return sendJson(res, 415, { ok: false, error: 'JSON only' })
     try {
       const body: unknown = JSON.parse((await readBody(req)) || '{}')
       const args = body && typeof body === 'object' && Array.isArray((body as { args?: unknown }).args) ? (body as { args: unknown[] }).args : []
-      const result = await opts.handlers[channel](args, 'web')
+      const result = await opts.handlers[channel](args)
       sendJson(res, 200, { ok: true, result: result ?? null })
     } catch (e) {
-      const message = e instanceof Error ? e.message : String(e)
-      sendJson(res, message === NOT_ON_PHONE ? 403 : 400, { ok: false, error: message })
+      sendJson(res, 400, { ok: false, error: e instanceof Error ? e.message : String(e) })
     }
   }
 
@@ -212,6 +207,9 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
   const offBus = [
     bus.on('content', () => broadcast('content', {})),
     bus.on('progress', (key) => broadcast('progress', { key })),
+    // The assistant's and the tutor's one-line status while they run.
+    bus.on('agent-progress', (text) => broadcast('agent-progress', { text })),
+    bus.on('tutor-progress', (text) => broadcast('tutor-progress', { text })),
     jobsEvents.on('changed', () => broadcast('jobs', {})),
     jobsEvents.on('run', (state) => {
       if (clients.size === 0) return
@@ -277,7 +275,6 @@ export function startWebServer(opts: WebServerOptions): Promise<WebServer> {
         port: typeof addr === 'object' && addr ? addr.port : opts.port,
         close: () =>
           new Promise<void>((done) => {
-            offContent()
             offBus.forEach((off) => off())
             if (heartbeat) clearInterval(heartbeat)
             if (runTimer) clearTimeout(runTimer)

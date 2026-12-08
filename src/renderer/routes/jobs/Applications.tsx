@@ -1,9 +1,8 @@
 import { groupApplications, localText, relativeText, segmentTitle, type JobsSnapshot } from '../../../shared/jobs'
 import { checkedLink, webLink } from '../../../shared/jobsLinks'
-import { jobsBridge, onPhone } from '../../jobs/api'
 import { Button } from '../../ui/button'
 import { EmptyState, PageHeader } from '../../ui/layout'
-import { CompanyHead, Mono, RevealButton, Status, usePhoneLayout } from './common'
+import { CompanyHead, Mono, Status, usePhoneLayout } from './common'
 
 // Applications, grouped by company like every job listing: the company most
 // recently touched first, each application with its state, notes and folder.
@@ -41,7 +40,7 @@ export function Applications({ snapshot }: { snapshot: JobsSnapshot }) {
                         </p>
                         {a.notes && <p className="mt-1 select-text">{a.notes}</p>}
                         {a.folder && (
-                          <p className="mt-1 truncate" title={a.folder}>
+                          <p className="mt-1">
                             <Mono>{a.folder}</Mono>
                           </p>
                         )}
@@ -53,20 +52,14 @@ export function Applications({ snapshot }: { snapshot: JobsSnapshot }) {
                           updated {relativeText(a.updatedAt)}
                         </p>
                         <div className={phone ? 'flex w-full flex-wrap gap-2' : 'flex flex-wrap justify-end gap-2'}>
-                          {a.folder && <RevealButton target={{ kind: 'application', id: a.id }} label="Show folder" />}
-                          {posting &&
-                            (onPhone ? (
-                              // The phone opens the posting in its own browser, after the same link check.
-                              <Button asChild variant="secondary" size={phone ? 'lg' : 'sm'}>
-                                <a href={posting} target="_blank" rel="noopener noreferrer" title={posting}>
-                                  Open posting
-                                </a>
-                              </Button>
-                            ) : (
-                              <Button variant="secondary" size={phone ? 'lg' : 'sm'} title={posting} onClick={() => void jobsBridge()?.open(posting)}>
+                          {posting && (
+                            // posting passed the link check above; it opens in a new tab.
+                            <Button asChild variant="secondary" size={phone ? 'lg' : 'sm'}>
+                              <a href={posting} target="_blank" rel="noopener noreferrer" title={posting}>
                                 Open posting
-                              </Button>
-                            ))}
+                              </a>
+                            </Button>
+                          )}
                         </div>
                       </div>
                     </li>

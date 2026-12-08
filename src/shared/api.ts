@@ -4,8 +4,8 @@ import type { SourceRef } from './sources'
 import type { Content } from './types'
 import type { CodeReview, QuestionSet } from './tutor'
 
-// The bridge the preload script exposes as `window.prep`. Types only — the
-// renderer never sees ipcRenderer, Node, or the file system directly.
+// The API the page gets as `window.prep` (src/renderer/webApi.ts): typed calls
+// to Career's server. Types only.
 
 export interface TranscriptEntry {
   role: 'user' | 'assistant' | 'applied'
@@ -44,8 +44,6 @@ export interface AgentStatus {
   busy: boolean
 }
 
-export type MenuEvent = 'palette' | 'assistant' | 'home' | 'sidebar'
-
 export type TutorQuestionsResult = { ok: true; set: QuestionSet; attempts: number; dropped: number } | { ok: false; error: string }
 export type TutorVerifyResult = { ok: true; review: CodeReview; cached: boolean } | { ok: false; error: string }
 
@@ -59,8 +57,8 @@ export interface PrepApi {
     get(key: string): Promise<string | null>
     set(key: string, value: string): Promise<void>
     remove(key: string): Promise<void>
-    /** Mac only: empty the progress on every device; resolves with the reset time. */
-    reset?(): Promise<string>
+    /** Empty the progress on every device; resolves with the reset time. */
+    reset(): Promise<string>
     /** Fires with the key after any device wrote it (and with '*' after a phone reconnects). */
     onChanged(cb: (key: string) => void): () => void
   }
@@ -86,5 +84,4 @@ export interface PrepApi {
     cancel(): Promise<void>
     onProgress(cb: (text: string) => void): () => void
   }
-  onMenu(cb: (event: MenuEvent) => void): () => void
 }

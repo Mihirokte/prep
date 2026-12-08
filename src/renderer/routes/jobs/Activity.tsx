@@ -15,7 +15,7 @@ import {
   type RunDetail,
   type SourceRun,
 } from '../../../shared/jobs'
-import { jobsBridge, onPhone } from '../../jobs/api'
+import { jobsBridge } from '../../jobs/api'
 import { hrefs } from '../../jobs/route'
 import { useJobsDetail } from '../../jobs/store'
 import { cn } from '../../lib/utils'
@@ -198,7 +198,7 @@ export function Activity({ snapshot, id }: { snapshot: JobsSnapshot; id: string 
                           <a href={hrefs.run(p.runId)}>{p.runId}</a>
                         </p>
                       </div>
-                      {p.rawItemId && !onPhone && (
+                      {p.rawItemId && (
                         <Button asChild variant="secondary" size="sm">
                           <a href={hrefs.journey(p.rawItemId)} title={`What happened to ${p.rawItemId} at each stage`}>
                             Journey

@@ -15,7 +15,6 @@ import { useTheme } from './useTheme'
 import { ReviewPage } from './routes/Review'
 import { cn } from './lib/utils'
 import Todos from './components/Todos'
-import { isWebClient } from './platform'
 import { NARROW, useMedia } from './useMedia'
 import { useProgressSync } from './useSync'
 import { EmptyState } from './ui/layout'
@@ -34,10 +33,8 @@ function JobsPlaceholder() {
   return (
     <div className="pt-8">
       <h1>Jobs</h1>
-      <EmptyState title={isWebClient ? 'Jobs is on the Mac only' : 'The Jobs area is on its way'} className="mt-8">
-        {isWebClient
-          ? 'Open the Mac app to see runs, opportunities and applications.'
-          : 'Runs, opportunities and applications from Job Crawler will show here.'}
+      <EmptyState title="The Jobs area is on its way" className="mt-8">
+        Runs, opportunities and applications from Job Crawler will show here.
       </EmptyState>
     </div>
   )
@@ -45,7 +42,6 @@ function JobsPlaceholder() {
 
 type Layout = 'column' | 'data' | 'wide'
 
-// The phone gets Jobs too, over HTTP (src/renderer/webApi.ts); the module lists the pages it has.
 const JobsArea = jobsModule ? jobsModule.default : null
 
 const ROUTES: { re: RegExp; render: (m: RegExpExecArray) => React.ReactNode; layout?: Layout }[] = [
@@ -122,16 +118,7 @@ export default function App() {
       }
     }
     window.addEventListener('keydown', onKey)
-    const off = window.prep.onMenu((ev) => {
-      if (ev === 'assistant') setAssistantOpen((v) => !v)
-      if (ev === 'palette') setPaletteOpen((v) => !v)
-      if (ev === 'sidebar') setSidebarOpen((v) => !v)
-      if (ev === 'home') window.location.hash = '/'
-    })
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      off()
-    }
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   let view: React.ReactNode = <NotFound />
@@ -191,9 +178,10 @@ export default function App() {
         </div>
       </div>
 
-      {isWebClient ? <Todos open={todosOpen} onClose={() => setTodosOpen(false)} /> : <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} />}
+      <Todos open={todosOpen} onClose={() => setTodosOpen(false)} />
+      <Assistant open={assistantOpen} onClose={() => setAssistantOpen(false)} />
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} jobs={JOBS_NAV} />
-      {!isWebClient && <SelectionAsk root={contentRef} hash={hash} />}
+      <SelectionAsk root={contentRef} hash={hash} />
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { activePrompt, type PromptSaveResult, type RunState, type SnapshotResult } from '../../shared/jobs'
-import { jobsBridge, onPhone } from './api'
+import { jobsBridge } from './api'
 
 // The Jobs data in the page: one shared snapshot, re-read whenever the main
 // process says the database changed (it watches the files; the page never
@@ -59,8 +59,8 @@ function start() {
     )
   api.onChanged(() => {
     void load()
-    // The phone may have slept through the run's events; ask for where it stands.
-    if (onPhone) readRun()
+    // A phone may have slept through the run's events; ask for where it stands.
+    readRun()
   })
   api.onRun((s) => {
     const finished = run?.running && !s.running

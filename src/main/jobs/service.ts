@@ -1,22 +1,19 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import type { Journey, OpportunityDetail, PromptSaveResult, RevealRef, RevealResult, RunDetail, RunState, SnapshotResult } from '../../shared/jobs'
-import { checkedLink } from '../../shared/jobsLinks'
+import type { Journey, OpportunityDetail, PromptSaveResult, RunDetail, RunState, SnapshotResult } from '../../shared/jobs'
 import { isMissing } from '../fsutil'
 import { type JobsDb, MissingDatabase, withDb } from './db'
-import { dbFile, defaultRepo, expandTilde, jobsHome, logsDir, rawDir, rawFile, revealRoots, revealTarget } from './paths'
+import { defaultRepo, expandTilde, jobsHome } from './paths'
 import { setPrompt } from './prompt'
 import { RunManager } from './runner'
 import { watchDatabase } from './watch'
 
-// The Jobs area's main-process side: reads the Job Crawler database, starts and
-// cancels manual runs, and is the one place that opens links or reveals files
-// for it. Electron is injected, so this runs (and is tested) in plain Node.
+// The Jobs area's server side: reads the Job Crawler database, starts and
+// cancels manual runs, and saves the search prompt. Plain Node; the page opens
+// links itself, as anchors.
 
 export interface JobsDeps {
   send(channel: 'jobs:changed' | 'jobs:run', payload?: RunState): void
-  openExternal(link: string): Promise<void>
-  showItemInFolder(file: string): void
   /** Career's settings.json, read for jobs.repoPath on every Run now and save. */
   settingsFile(): string
   env?: NodeJS.ProcessEnv
@@ -124,35 +121,5 @@ export class JobsService {
     if (typeof configured !== 'string' || !configured.trim()) return defaultRepo()
     const p = expandTilde(configured.trim())
     return path.isAbsolute(p) ? path.normalize(p) : defaultRepo()
-  }
-
-  // ---- the system boundary ----
-
-  /** The one place the Jobs area opens links: only what checkedLink allows. */
-  async open(link: unknown): Promise<boolean> {
-    const target = checkedLink(link)
-    if (!target) return false
-    await this.deps.openExternal(target)
-    return true
-  }
-
-  /** Select a recorded file (or its nearest existing folder) in Finder, only
-   *  inside the data folder or ~/resumes/applications. Never opens it. */
-  reveal(ref: RevealRef): RevealResult {
-    const home = this.home()
-    let file: string | null
-    if (ref.kind === 'place') {
-      file = { home, db: dbFile(home), raw: rawDir(home), logs: logsDir(home) }[ref.place]
-    } else if (ref.kind === 'raw') {
-      const rel = this.read((db) => db.rawPath(ref.id))
-      file = rel === null ? null : rawFile(home, rel)
-    } else {
-      file = this.read((db) => db.applicationFolder(ref.id))
-    }
-    if (!file) return { ok: false, error: 'Nothing recorded to show.' }
-    const target = revealTarget(file, revealRoots(home))
-    if (!target) return { ok: false, error: 'That path is outside the Job Crawler and applications folders.' }
-    this.deps.showItemInFolder(target)
-    return { ok: true }
   }
 }

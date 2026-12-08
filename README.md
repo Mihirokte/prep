@@ -1,41 +1,43 @@
 # Career
 
-A local Mac app with two areas:
+A local web app, served only through [UI Hub](../ui-hub) (`#/app/career`), with two areas:
 
 - **Prep**: interview study and practice. Seven study areas (DSA plus six courses: low-level design, system design, architecture, AI engineering, production and ops, security), 148 DSA problems with a Python editor and local tests, 29 pattern cards, spaced review, company research, and an assistant (⌘J) that edits any record through natural-language commands, with a diff to approve and one-click undo.
 - **Jobs**: the front end of [Job Crawler](https://github.com/Mihirokte/job-crawler) (private), which finds founding-engineer roles and early-stage companies every 4 hours and tracks applications sent in over Telegram. Jobs reads its database read-only (`~/Library/Application Support/JobCrawler/jobcrawler.db`, or `JOBCRAWLER_HOME`) and shows runs, problems, each item's journey through the pipeline, opportunities by segment with ways to apply, applications and storage. Run now starts the engine from `jobs.repoPath` in `settings.json` (default `~/projects/career/job-crawler`). Without Job Crawler installed, the area says so and the rest of the app is unaffected.
 
-The design system is in [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): night by default, day on the switch in the toolbar. The app was called Prep until December 2026; it still keeps its data in `~/Library/Application Support/Prep`.
+The design system is in [docs/DESIGN-SYSTEM.md](docs/DESIGN-SYSTEM.md): night by default, day on the switch in the toolbar. The app was called Prep until December 2026, and was a Mac app (Electron) until the same month; it still keeps its data in `~/Library/Application Support/Prep`.
 
-Everything Prep needs ships in this repository and runs offline; only the assistant talks to anything else (a local CLI, see below). The phone web server serves Prep only.
+Everything Prep needs ships in this repository and runs offline; only the assistant talks to anything else (a local CLI, see below).
 
-## Reading on your phone
+## How it runs
 
-The Mac app also serves itself to your phone over Tailscale, so you can read, review and track progress from a browser.
+Career is a plain Node server (`dist/server/index.cjs`) and the pages it serves. There is no app window: UI Hub starts the server on demand and shows it in its own frame, on the Mac and on the phone alike.
 
-- The app listens on `127.0.0.1:5390` (loopback only) while it is running. Nothing else is opened.
-- `npm run web:serve` publishes it on your tailnet as `https://<this-mac>.<tailnet>.ts.net:8390` through Tailscale Serve (tailnet only, not Funnel). `npm run web:unserve` withdraws it. It never touches other Serve ports.
-- Only requests that Tailscale stamps with the login that owns this Mac are answered; the Host and Origin are checked too.
-- On the phone: lessons, review cards, DSA problems (read only), patterns, companies, search, progress, and a to-do list in place of the assistant. There is no assistant, no code editor, no test runner and no tutor on the phone, and the server does not expose them. The 13 MB Python runtime is never sent.
-- Progress and the to-do list sync both ways. The server merges by record (newer wins), so a phone that was offline cannot erase newer progress. A change on one device shows on the other without a reload.
+- UI Hub's manifest `~/projects/ui-hub/registry/career.json` runs `exec node dist/server/index.cjs` in this folder and proxies `127.0.0.1:5390` at `/a/career/`. Open it at `https://<this-mac>.<tailnet>.ts.net:4747/#/app/career`. This repository stays its own project; the hub only connects to it.
+- The server listens on loopback only. It answers only requests that Tailscale stamps with the login that owns this Mac (`Tailscale-User-Login`), checks the Host and Origin, and lets only the hub origins frame it. So it does not start when Tailscale is off or signed out, and `http://127.0.0.1:4747` (no login) gets 403.
+- Every feature works in the browser, phone included: lessons, review, DSA problems with the editor, the Python test runner (Pyodide loads only on problem pages with tests) and tutor review, question generation, the assistant, the to-do list, and all five Jobs screens. Links open in a new tab; there is no Reveal in Finder.
+- The assistant's and the tutor's progress lines, library changes, progress from another device and Job Crawler runs reach every open page over one event stream (`/api/events`).
+- Progress and the to-do list merge by record (newer wins), so a phone that was offline cannot erase newer progress.
 - Idle cost is a listening socket. Files are compressed once and cached; there are no timers while nobody is connected.
-- Add the page to the iPhone Home Screen for a full-screen app. The Mac must be awake with Prep open.
-- Switch it off with `{"web": {"enabled": false}}` in `settings.json` in the data folder; `{"web": {"port": N}}` changes the port.
-- `PREP_VERIFY_PHONE=1 npx electron dist/verify/index.cjs` runs only the phone checks.
+- `{"web": {"port": N}}` in `settings.json` in the data folder changes the port (change the hub manifest to match); `{"web": {"hubOrigins": [...]}}` replaces the hub origins.
+
+By hand, without the hub: `npm run build && npm run serve` (stop it with Ctrl-C). `PREP_USER_DATA=/some/dir` points it at another data folder.
 
 ## Prerequisites
 
 | Requirement | Why | Installed by `setup.sh`? |
 |---|---|---|
-| macOS 13 Ventura or newer, Intel or Apple Silicon | Electron 44's floor | — |
+| macOS (Linux works too, apart from the data path) | the data folder is in `~/Library/Application Support` | — |
 | Xcode Command Line Tools | provides `git`; Homebrew needs them | requests the system install dialog |
 | Homebrew | used only to install Node | yes, with confirmation |
-| Node.js 22.12 or newer (26 is what this was built with) | build tooling | yes, with confirmation |
-| ~1 GB free disk | dependencies, Electron, Pyodide, the built app | — |
+| Node.js 22.12 or newer (26 is what this was built with) | the server and the build | yes, with confirmation |
+| Tailscale, signed in | the server answers only your tailnet login | no |
+| UI Hub (`~/projects/ui-hub`) | starts the server and shows the pages | no |
 | Antigravity CLI (`agy`), optional | the ⌘J assistant | no — see [The assistant](#the-assistant-j) |
 
 No Xcode, no Rust, no Python install: the Python runtime (Pyodide) is a
-dependency and is bundled into the app.
+dependency and is served to the browser. Electron is a dev dependency used only
+as the test browser of `npm run verify:app`.
 
 ## Install from a fresh clone
 
@@ -46,30 +48,12 @@ cd prep
 ```
 
 `setup.sh` checks the machine, installs anything missing from the table above
-(asking first; pass `--yes` to skip the questions), runs `npm ci`, builds
-`Prep.app` and copies it into `/Applications`. Add `--open` to launch it at
-the end, or `--no-install` to build without touching `/Applications`. It is
-safe to re-run.
+(asking first; pass `--yes` to skip the questions), runs `npm ci` and
+`npm run build`. It is safe to re-run. By hand: `npm ci && npm run build`.
 
-If you already have Node, the same thing by hand:
-
-```sh
-npm ci                 # dependencies (downloads Electron and Pyodide, ~200 MB)
-npm run package        # typecheck, build renderer + main, bundle → out/Prep-darwin-<arch>/Prep.app
-npm run install-app    # copy Career.app into /Applications (removes the pre-rename Prep.app)
-```
-
-The app is built on your machine and never passes through a download, so
-Gatekeeper does not quarantine it; it opens like any other app.
-
-## Launch and relaunch
-
-- Spotlight or Launchpad: **Prep**, or `open -a Prep` from a terminal.
-- After pulling changes: quit Prep, run `./scripts/setup.sh` (or
-  `npm run package && npm run install-app`), open it again. Your data is not
-  part of the app bundle, so reinstalling never touches it.
-- From source without installing: `npm run start`. Hot-reloading renderer:
-  `npm run dev`.
+After pulling changes, run `npm run build`; pages pick up the new files on the
+next load. For a server change, stop the running server (the hub starts it
+again on the next visit): `pkill -f 'node dist/server/index.cjs'`.
 
 ## Keys
 
@@ -78,14 +62,13 @@ Gatekeeper does not quarantine it; it opens like any other app.
 | ⌘K | search every lesson, problem, pattern and company |
 | ⌘J | the assistant |
 | ⌘[ / ⌘] | back / forward |
-| ⌘⇧H | Overview |
 | ⌘⌥S | show or hide the sidebar |
 | ⌘Enter | check syntax (problem page) |
 | / | focus search (DSA list) |
 
 ## Where your data lives
 
-`~/Library/Application Support/Prep/` (also File › Reveal Data Folder):
+`~/Library/Application Support/Prep/`:
 
 - `data/content.json` — every course, lesson, drill, pack, pattern and
   company. The source of truth; created from `seed/content.json` on first
@@ -233,9 +216,13 @@ reviews are stored in `~/Library/Application Support/Prep/agent/tutor.json`.
 ```sh
 npm run verify:seed    # seed/content.json: schemas, unique ids, every reference resolves,
                        # and that a content update keeps the user's edits
-npm run verify:app     # builds, then drives the real app in a throwaway data dir:
+npm run verify:app     # builds, then starts the real server on a throwaway data dir and
+                       # drives its pages in Electron (desktop and 390px phone windows):
                        # every route renders, Pyodide validator, progress persistence,
-                       # ⌘K palette, assistant panel; screenshots → verify-report/
+                       # ⌘K palette, assistant panel, the login and frame checks;
+                       # screenshots → verify-report/
+npm run verify:jobs    # the Jobs database reader, prompt saving, runs and the Jobs calls
+npm run verify:curriculum # curriculum order and every algorithm trace
 npm run verify:tutor   # tutor rules and both graphs with a scripted model;
                        # PREP_VERIFY_AGENT=1 adds real agy runs
 npm run verify:judge    # every pack's reference solution passes its tests and its starter code does not
@@ -266,29 +253,27 @@ Two opt-in extensions of `verify:app`:
 - `PREP_VERIFY_WEBSITE=<url>` compares the visible text of every route with a
   deployment of the web portal this app was extracted from.
 
-Inside a sandboxed shell (an agent runner, some CI), add
-`PREP_VERIFY_NO_SANDBOX=1`; macOS cannot nest sandboxes.
+`PREP_VERIFY_PHONE=1 npx electron dist/verify/index.cjs` runs only the phone
+and web-server checks. Inside a sandboxed shell (an agent runner, some CI), add
+`PREP_VERIFY_NO_SANDBOX=1`; macOS cannot nest sandboxes. If the shell sets
+`ELECTRON_RUN_AS_NODE` (T3 Code does), unset it, or Electron runs as plain Node.
 
 ## Layout
 
 ```
 scripts/
-├── setup.sh             clean-machine setup → build → install
-├── package.mjs          dist/ + seed/ → out/Prep-darwin-<arch>/Prep.app (@electron/packager)
-├── install-app.mjs      → /Applications/Prep.app
-├── build-main.mjs       main, preload and verify bundles (esbuild)
+├── setup.sh             clean-machine setup → build
+├── build-main.mjs       server and verify bundles (esbuild)
 ├── copy-pyodide.mjs     Pyodide runtime from node_modules into the renderer's public dir
 ├── build-content.ts     content-src/<course> → seed/content.json (validates diagram blocks)
 ├── verify-seed.ts       seed integrity and update semantics
-├── make-icon.cjs        resources/icon.icns from icon.svg, rasterized by Electron
 └── import/              optional: re-import the seed from a web-portal checkout (PORTFOLIO=…)
 seed/content.json        the data every fresh install starts from
 seed/revision.json       bumped when the bundled content changes
 seed/legacy.json         record hashes of revision 1, so older installs can be updated safely
 content-src/             lessons as markdown, by course
-resources/               app icon
 src/
-├── shared/              pure core, used by main and renderer
+├── shared/              pure core, used by the server and the renderer
 │   ├── types.ts           the content model (areas, drills, packs, courses, patterns, companies)
 │   ├── schema.ts          strict runtime schemas for every record
 │   ├── validate.ts        whole-store integrity: schemas, unique ids, every reference resolves
@@ -296,14 +281,16 @@ src/
 │   ├── seedMerge.ts       carry a newer bundled seed into an existing store without losing edits
 │   ├── digest.ts          the assistant's context: compact index + records a command mentions
 │   └── prompt.ts          instructions and the structured-output schema
-├── main/                Electron main process (the only code with disk or process access)
-│   ├── app.ts             window, prep:// protocol + CSP, navigation guards, menu, IPC
+├── main/                the server, plain Node (the only code with disk or process access)
+│   ├── serve.ts           entry: `npm run serve`, UI Hub's service command
+│   ├── server.ts          builds the stores, assistant, tutor and Jobs, starts the web server
+│   ├── webserver.ts       HTTP: login, Host, Origin and frame checks, /api/call, /api/events, pages
+│   ├── handlers.ts        the call table, every argument validated
 │   ├── store.ts           content.json + gzipped undo snapshots
 │   ├── progress.ts        progress.json behind redux-persist
 │   ├── agent.ts           plan → validate → repair loop, proposals, apply, undo, log
 │   ├── agy.ts             the agy CLI adapter (argv only, never a shell)
-│   └── verify.ts          the end-to-end verification entry
-├── preload/             the typed window.prep bridge
+│   └── verify.ts          the end-to-end verification entry (Electron as test browser)
 └── renderer/            the UI (React 19, Tailwind v4, shadcn/Radix, CodeMirror)
     ├── model/             live model built from the store
     ├── routes/            one file per screen
@@ -317,7 +304,7 @@ src/
 
 Prep began as a section of a personal website. This repository is the
 standalone extraction: the data was imported once into `seed/content.json`,
-the renderer is the same React code, and the main process, store, assistant
+the renderer is the same React code, and the server, store, assistant
 and verification are new. Nothing here reads from or builds against that site.
 `scripts/import/` can re-import the seed from a checkout of it, but only when
 `PORTFOLIO=/path/to/that/checkout` is given explicitly.

@@ -3,9 +3,8 @@
   "productName": "Career",
   "private": true,
   "version": "1.0.0",
-  "description": "Interview prep and job discovery, as a local Mac app",
+  "description": "Interview prep and job discovery, served through UI Hub",
   "type": "module",
-  "main": "dist/main/index.cjs",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -14,13 +13,8 @@
     "typecheck": "tsc -b",
     "lint": "eslint .",
     "build": "npm run typecheck && node scripts/copy-pyodide.mjs && vite build && node scripts/build-main.mjs",
-    "start": "npm run build && electron .",
-    "dev": "node scripts/copy-pyodide.mjs && node scripts/dev.mjs",
-    "package": "npm run build && node scripts/package.mjs",
-    "install-app": "node scripts/install-app.mjs",
+    "serve": "node dist/server/index.cjs",
     "verify:seed": "node scripts/run-ts.mjs scripts/verify-seed.ts",
-    "web:serve": "bash scripts/tailscale-serve.sh on",
-    "web:unserve": "bash scripts/tailscale-serve.sh off",
     "verify:judge": "python3 scripts/verify-judge.py",
     "verify:tutor": "node scripts/run-ts.mjs scripts/verify-tutor.ts",
     "verify:progress": "node scripts/run-ts.mjs scripts/verify-progress.ts",
@@ -57,7 +51,6 @@
     "zod": "4.6.5"
   },
   "devDependencies": {
-    "@electron/packager": "20.3.0",
     "@eslint/js": "9.39.5",
     "@types/node": "24.10.1",
     "@types/react": "19.3.0",

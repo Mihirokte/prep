@@ -283,7 +283,11 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
       onKeyDown={(e) => {
         if (e.key === 'Escape') onClose()
       }}
-      className={cn('h-full w-[420px] max-w-full shrink-0 flex-col border-l border-hair bg-chrome', open ? 'flex' : 'hidden')}
+      // A side panel on a wide screen; on a phone it covers the screen, like the to-do sheet.
+      className={cn(
+        'h-full w-[420px] max-w-full shrink-0 flex-col border-l border-hair bg-chrome max-md:fixed max-md:inset-0 max-md:z-50 max-md:w-full max-md:border-l-0 max-md:pb-[env(safe-area-inset-bottom)] max-md:pt-[env(safe-area-inset-top)]',
+        open ? 'flex' : 'hidden',
+      )}
     >
       <div className="app-drag flex h-[var(--chrome-h)] shrink-0 items-center gap-1 border-b border-hair pl-4 pr-2">
         <IconSpark className="size-4 shrink-0 text-brand" />

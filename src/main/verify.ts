@@ -11,14 +11,16 @@ import { buildHomeAreas } from '../renderer/areas'
 import { buildCurriculum } from '../shared/curriculum'
 import { traceFor } from '../shared/traces'
 import { JOBS_SCREENS } from '../renderer/jobs/route'
-import { type AppHandles, startApp } from './app'
+import { type ServerHandles, startServer } from './server'
 import { bus } from './events'
 import { PROGRESS_KEY } from '../shared/progressMerge'
 import { TODOS_KEY } from '../shared/todos'
 import { prepareJobsHome, verifyJobs, verifyJobsPhone } from './jobs/verify'
 
-// End-to-end verification of the real app, run with `npm run verify:app`.
-// Uses a throwaway data directory, so the user's own store is never touched.
+// End-to-end verification of the real server and pages, run with `npm run verify:app`.
+// Electron is only the test browser here: a hidden desktop-sized window and a
+// 390px phone window load the pages from the plain-Node server, the way UI Hub
+// shows them. Uses a throwaway data directory, so the user's own store is never touched.
 // Self-contained by default: no network and no external tools are needed.
 //
 //  1. Every route renders (no "Not found", no renderer errors, no CSP blocks).
@@ -581,7 +583,7 @@ async function runValidator(win: BrowserWindow): Promise<string> {
 
 /** Problem workspace behaviour: attempted status, both validator modes,
  *  autosave without pressing Check, and Reset. Ends back on dsa-001. */
-async function drillWorkspace(h: AppHandles, win: BrowserWindow) {
+async function drillWorkspace(h: ServerHandles, win: BrowserWindow) {
   await sleep(700)
   const first = storedProblems()['dsa-001']
   check('running the validator marks an unstarted problem attempted', first?.status === 'attempted', `stored: ${first?.status}`)
@@ -646,7 +648,7 @@ async function drillWorkspace(h: AppHandles, win: BrowserWindow) {
 }
 
 /** Curriculum order and review eligibility on a fresh library. */
-async function curriculum(h: AppHandles, win: BrowserWindow) {
+async function curriculum(h: ServerHandles, win: BrowserWindow) {
   const c = h.store.get()
   const order = buildHomeAreas(c.courses)
     .filter((a) => a.kind === 'study')
@@ -685,7 +687,7 @@ async function curriculum(h: AppHandles, win: BrowserWindow) {
 /** The fanout-style flow: numbered course maps, lessons with number, type,
  *  prerequisites and a next lesson, DSA modules with trace tables, static
  *  sequence diagrams, and plain code for any fence without a renderer. */
-async function curriculumPages(h: AppHandles, win: BrowserWindow) {
+async function curriculumPages(h: ServerHandles, win: BrowserWindow) {
   const c = h.store.get()
   for (const co of c.courses) {
     const cur = buildCurriculum(co)
@@ -815,7 +817,7 @@ async function curriculumPages(h: AppHandles, win: BrowserWindow) {
   }
 }
 
-async function features(h: AppHandles, win: BrowserWindow) {
+async function features(h: ServerHandles, win: BrowserWindow) {
   // Validator: Pyodide boots from the bundled files and checks the starter code.
   await visit(win, '#/drill/dsa-001')
   await waitFor(
@@ -868,13 +870,13 @@ async function features(h: AppHandles, win: BrowserWindow) {
     c.areas.reduce((n, a) => n + a.drills.length, 0) +
     c.companies.length +
     c.patterns.length +
-    JOBS_SCREENS.length // the Jobs pages (the phone lists three of them)
+    JOBS_SCREENS.length // the Jobs pages
   check(
     '⌘K palette lists every record and navigates',
     items === expected && landed.startsWith('#/'),
     `${items}/${expected} entries; "sliding window" + Enter landed on ${landed}`,
   )
-  // The Jobs pages are in the same palette on the Mac.
+  // The Jobs pages are in the same palette.
   await js(win, `window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true }))`)
   await waitFor(() => js<boolean>(win, `!!document.querySelector('[cmdk-input]')`), Boolean, 5000, 'palette')
   await js(
@@ -960,25 +962,7 @@ async function features(h: AppHandles, win: BrowserWindow) {
   } else check('a lesson in the seed has its own check question', false, 'no lesson has a check block')
 }
 
-// ---- the shell: sidebar focus, reduced motion, native names ----
-
-/** What the app asked of the native shell, captured before startApp. */
-const native: { about: Electron.AboutPanelOptionsOptions | null; firstTitle: string | null } = { about: null, firstTitle: null }
-
-function captureNative() {
-  const setAbout = app.setAboutPanelOptions.bind(app)
-  app.setAboutPanelOptions = (o) => {
-    native.about = o
-    setAbout(o)
-  }
-  app.once('browser-window-created', (_e, w) => {
-    // The event fires inside the constructor; read the title once it has applied
-    // its options, before the page loads and sets its own.
-    setImmediate(() => {
-      native.firstTitle = w.getTitle()
-    })
-  })
-}
+// ---- the shell: sidebar focus, reduced motion, the page title ----
 
 async function shellChecks(win: BrowserWindow, c: Content) {
   // The lesson outline needs the full pane, so the Assistant panel is closed here and reopened after.
@@ -994,11 +978,8 @@ async function shellChecks(win: BrowserWindow, c: Content) {
 }
 
 async function shellChecksBody(win: BrowserWindow, c: Content) {
-  check(
-    'the About panel and the window are named Career, with no Bootstrap credit',
-    native.about?.applicationName === 'Career' && !/bootstrap/i.test(native.about.credits ?? '') && native.firstTitle === 'Career',
-    `about ${JSON.stringify(native.about)}; first window title ${native.firstTitle}`,
-  )
+  const title = await js<string>(win, 'document.title')
+  check('the page is titled Career', title === 'Career', title)
 
   // A closed desktop sidebar takes no keyboard focus, and closing it from
   // inside hands focus to the toggle.
@@ -1223,7 +1204,7 @@ function scenarios(seed: Content): Scenario[] {
   return list.filter((s) => (ONLY ? ONLY.test(s.name) : !s.optional))
 }
 
-async function assistantUi(h: AppHandles, win: BrowserWindow) {
+async function assistantUi(h: ServerHandles, win: BrowserWindow) {
   const note = 'Carry a laptop with a working IDE setup to the on-site hiring drive.'
   await visit(win, '#/company/goodscore')
   const opened = await js<boolean>(win, `getComputedStyle(document.getElementById('assistant')).display !== 'none'`)
@@ -1265,7 +1246,7 @@ async function assistantUi(h: AppHandles, win: BrowserWindow) {
   )
 }
 
-async function assistantApi(h: AppHandles, seed: Content) {
+async function assistantApi(h: ServerHandles, seed: Content) {
   const transcript: TranscriptEntry[] = []
   const timings: Record<string, unknown>[] = []
   for (const s of scenarios(seed)) {
@@ -1404,7 +1385,7 @@ async function hubFraming(port: number) {
   win.destroy()
 }
 
-async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) {
+async function phoneWeb(h: ServerHandles, macWin: BrowserWindow, routes: string[]) {
   const web = h.web
   if (!check('the phone web server is listening', !!web, web ? `port ${web.port}` : 'it did not start')) return
   const port = web!.port
@@ -1453,14 +1434,13 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
 
   const index = await request(port, 'GET', '/')
   const pyodide = await request(port, 'GET', '/pyodide/pyodide.mjs')
-  check('web server serves the page and keeps the 13 MB Python runtime off the phone', index.status === 200 && /text\/html/.test(String(index.headers['content-type'])) && pyodide.status === 404, `${index.status}/${pyodide.status}`)
-  const blocked = await Promise.all(
-    ['agent:run', 'agent:apply', 'agent:undo', 'agent:memory', 'tutor:generate', 'tutor:verify', 'tutor:clear', 'progress:remove'].map((c) => call(c, 'x')),
-  )
+  check('web server serves the page and the Python runtime', index.status === 200 && /text\/html/.test(String(index.headers['content-type'])) && pyodide.status === 200, `${index.status}/${pyodide.status}`)
+  const open = await Promise.all(['agent:status', 'agent:memory', 'tutor:cancel', 'agent:cancel'].map((c) => call(c)))
+  const checked = await Promise.all([call('agent:run', { message: '' }), call('tutor:verify', 42, 'x'), call('progress:remove', 'persist:other')])
   check(
-    'the assistant, tutor generation and review, and progress removal are refused on the web (403 "not available on the phone")',
-    blocked.every((r) => r.status === 403 && r.json.error === 'not available on the phone'),
-    blocked.map((r) => r.status).join(','),
+    'the assistant and the tutor answer on the web, and their arguments are still checked (400)',
+    open.every((r) => r.status === 200 && r.json.ok) && checked.every((r) => r.status === 400),
+    [...open, ...checked].map((r) => r.status).join(','),
   )
   const notACall = await call('nothing:here')
   check('a call the app does not have is 404 on the web', notACall.status === 404, String(notACall.status))
@@ -1520,14 +1500,9 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
   check('connected pages are told about progress and library changes', got.includes('event: progress') && got.includes('event: content'), got.replace(/\s+/g, ' ').slice(0, 120))
 
   // -- the page at phone size --
-  const requested: string[] = []
   const phoneErrors: string[] = []
   const ses = session.fromPartition('verify-phone')
   ses.webRequest.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: { ...d.requestHeaders, 'Tailscale-User-Login': PHONE_LOGIN } }))
-  ses.webRequest.onBeforeRequest((d, cb) => {
-    requested.push(d.url)
-    cb({})
-  })
   const phone = new BrowserWindow({ show: false, width: 390, height: 844, webPreferences: { partition: 'verify-phone', sandbox: true, contextIsolation: true, backgroundThrottling: false } })
   phone.webContents.on('console-message', (...args: unknown[]) => {
     const e = args[0] as { level?: unknown; message?: unknown }
@@ -1546,7 +1521,7 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
     phone,
     `({ todo: !!document.querySelector('button[aria-label="To-do list"]'), assistant: !!document.querySelector('button[aria-label="Assistant"]'), panel: !!document.getElementById('assistant'), coarse: matchMedia('(pointer: coarse)').matches, tools: Math.min(...[...document.querySelectorAll('header button')].map((b) => b.getBoundingClientRect().height)) })`,
   )
-  check('on the phone the toolbar offers a to-do list and no assistant', chrome.todo && !chrome.assistant && !chrome.panel, JSON.stringify(chrome))
+  check('on the phone the toolbar offers the to-do list and the assistant', chrome.todo && chrome.assistant && chrome.panel, JSON.stringify(chrome))
   // The window cannot emulate a coarse pointer, so read the rule from the stylesheet instead.
   const touchRule = await js<boolean>(
     phone,
@@ -1574,7 +1549,7 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
       ),
     )
   }
-  // every route: no sideways scroll at phone width, nothing missing, no Python runtime fetched
+  // every route: no sideways scroll at phone width, nothing missing
   const wide: string[] = []
   const missing: string[] = []
   for (const r of routes) {
@@ -1596,7 +1571,6 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
   check(`every route renders at 390px (${routes.length} routes)`, missing.length === 0, missing.slice(0, 5).join(', '))
   extra.phoneWide = wide
   check('no route scrolls sideways at 390px', wide.length === 0, `${wide.length} routes; ${wide.slice(0, 6).join(' | ')}`)
-  check('the phone never asks for the Python runtime', !requested.some((u) => /pyodide|validate-worker/.test(u)), requested.filter((u) => /pyodide|validate-worker/.test(u)).slice(0, 2).join(','))
 
   // reading and progress from the phone
   const first = lessonIds[2]
@@ -1617,7 +1591,7 @@ async function phoneWeb(h: AppHandles, macWin: BrowserWindow, routes: string[]) 
     phone,
     `({ editor: !!document.querySelector('.cm-editor'), run: [...document.querySelectorAll('button')].some((b) => /Run \\d+ tests|Verify/.test(b.textContent || '')), verify: !!document.querySelector('button[aria-label="Verify with the tutor"]'), readonly: document.body.textContent.includes('Your code (read only)'), feedback: [...document.querySelectorAll('[role=tab]')].some((t) => t.textContent === 'Feedback') })`,
   )
-  check('a problem on the phone is read-only: no editor, no test runner, no tutor review', !drill.editor && !drill.run && !drill.verify && !drill.feedback && drill.readonly, JSON.stringify(drill))
+  check('a problem on the phone has the editor, the test runner and tutor review', drill.editor && drill.run && drill.verify && drill.feedback && !drill.readonly, JSON.stringify(drill))
   await shot(phone, 'phone-problem')
 
   // the to-do list
@@ -1664,10 +1638,14 @@ async function main() {
   // start theirs. Opt out for the test run only; the shipped app keeps it.
   if (process.env.PREP_VERIFY_NO_SANDBOX === '1') app.commandLine.appendSwitch('no-sandbox')
   prepareJobsHome() // a synthetic JOBCRAWLER_HOME: the Jobs area never reads the real database here
-  captureNative()
+  await app.whenReady()
   frames = await startFramePages()
-  const h = await startApp({ userData, hidden: true, web: { port: 0, logins: [PHONE_LOGIN], hosts: ['127.0.0.1', 'localhost'], hubOrigins: [HUB_ORIGIN, frames.hubOrigin] } })
-  const win = h.window()!
+  const h = await startServer({ userData, web: { port: 0, logins: [PHONE_LOGIN], hosts: ['127.0.0.1', 'localhost'], hubOrigins: [HUB_ORIGIN, frames.hubOrigin] } })
+  // The desktop browser: every request carries the owner's login, as Tailscale Serve adds it.
+  const desk = session.fromPartition('verify-desk')
+  desk.webRequest.onBeforeSendHeaders((d, cb) => cb({ requestHeaders: { ...d.requestHeaders, 'Tailscale-User-Login': PHONE_LOGIN } }))
+  const win = new BrowserWindow({ show: false, width: 1280, height: 900, webPreferences: { partition: 'verify-desk', sandbox: true, contextIsolation: true, spellcheck: true } })
+  await win.loadURL(`http://127.0.0.1:${h.web.port}/`)
   const errors: string[] = []
   win.webContents.on('console-message', (...args: unknown[]) => {
     const e = args[0] as { level?: unknown; message?: unknown }
@@ -1715,6 +1693,7 @@ async function main() {
     JSON.stringify({ at: new Date().toISOString(), website: WEBSITE, routes: routes.length, userData, results, ...extra }, null, 1),
   )
   console.log(`\n${results.length - failed}/${results.length} checks passed — report in ${OUT}`)
+  await h.close()
   app.exit(failed ? 1 : 0)
 }
 

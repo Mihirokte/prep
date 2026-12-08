@@ -160,7 +160,7 @@ export interface Application {
   company: string
   segment: string | null
   url: string | null
-  /** The prepared folder from artifacts_json, for display; Show folder goes by id. */
+  /** The prepared folder from artifacts_json, for display. */
   folder: string | null
 }
 
@@ -242,34 +242,7 @@ export interface RunState {
   error: string | null
 }
 
-/** What Reveal in Finder may point at. The renderer names a record, never a path. */
-export type RevealRef =
-  | { kind: 'raw'; id: string }
-  | { kind: 'application'; id: number }
-  | { kind: 'place'; place: 'home' | 'db' | 'raw' | 'logs' }
-
-export type RevealResult = { ok: true } | { ok: false; error: string }
-
-/** The snapshot as the phone gets it: the same rows with every file path
- *  blanked (the data folder, raw payload files, application folders). The
- *  phone cannot reveal or open files, so it has no use for them. */
-export function phoneSnapshot(result: SnapshotResult): SnapshotResult {
-  if (result.kind === 'missing') return { kind: 'missing', home: '' }
-  if (result.kind !== 'ok') return result
-  const s = result.snapshot
-  return {
-    kind: 'ok',
-    snapshot: {
-      ...s,
-      rawItems: s.rawItems.map((r) => ({ ...r, path: '' })),
-      applications: s.applications.map((a) => ({ ...a, folder: null })),
-      storage: { ...s.storage, home: '', dbPath: '', rawDir: '', logsDir: '' },
-    },
-  }
-}
-
-/** The Jobs API a page uses: `window.jobs` from the preload bridge on the Mac,
- *  or the same calls over HTTP on the phone (fewer of them; see WEB_JOBS_CHANNELS). */
+/** The Jobs API a page uses, over HTTP (src/renderer/webApi.ts). */
 export interface JobsApi {
   snapshot(): Promise<SnapshotResult>
   journey(rawItemId: string): Promise<Journey | null>
@@ -280,9 +253,6 @@ export interface JobsApi {
   /** Save the search prompt through the engine CLI (`prompt set`), then start a run when `andRun`. */
   savePrompt(text: string, andRun: boolean): Promise<PromptSaveResult>
   cancel(): Promise<void>
-  /** Opens a link in the default browser or mail app if it passes the link check. */
-  open(link: string): Promise<boolean>
-  reveal(ref: RevealRef): Promise<RevealResult>
   /** Fires when the database (or its WAL) changed on disk. */
   onChanged(cb: () => void): () => void
   onRun(cb: (state: RunState) => void): () => void

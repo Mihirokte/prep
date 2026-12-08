@@ -5,7 +5,7 @@
 // 4. The service: missing database, the link and reveal boundary.
 // 5. Run now: argv, run id from the first line, one at a time, Cancel -> 143.
 // Everything runs on invented data in a temp folder; nothing reads the real database.
-import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
@@ -18,7 +18,6 @@ import {
   nextScheduledRun,
   oppLinkId,
   parsePromptSet,
-  phoneSnapshot,
   problemCount,
   promptChanged,
   promptRoles,
@@ -31,13 +30,13 @@ import {
   type PromptVersion,
   type RunState,
 } from '../src/shared/jobs'
-import { JOBS_SCREENS, parseJobsHash, PHONE_SCREENS } from '../src/renderer/jobs/route'
+import { JOBS_SCREENS, parseJobsHash } from '../src/renderer/jobs/route'
 import { checkedLink, fallbackRoutes, isAllowedLink, linkTarget, mailtoLink, routeLink, webLink } from '../src/shared/jobsLinks'
 import { JobsDb, MissingDatabase, withDb } from '../src/main/jobs/db'
 import { promptInput, PROMPT_SET_ARGS, setPrompt } from '../src/main/jobs/prompt'
 import { addSyntheticRuns, buildSyntheticHome, FIXTURE } from '../src/main/jobs/fixture'
-import { applicationDir, jobsHome, rawFile, revealTarget } from '../src/main/jobs/paths'
-import { WEB_JOBS_CHANNELS } from '../src/main/jobs/phone'
+import { jobsHandlers } from '../src/main/jobs/handlers'
+import { applicationDir, jobsHome, rawFile } from '../src/main/jobs/paths'
 import { RunManager } from '../src/main/jobs/runner'
 import { JobsService } from '../src/main/jobs/service'
 
@@ -147,18 +146,6 @@ check(
 // ---- 2. paths ----
 const home = path.join(tmp, 'JobCrawler')
 buildSyntheticHome(home)
-const outside = path.join(tmp, 'outside')
-mkdirSync(outside)
-writeFileSync(path.join(outside, 'secret.txt'), 'x')
-symlinkSync(outside, path.join(home, 'escape'))
-const roots = [home, path.join(tmp, 'resumes', 'applications')]
-check('a file inside the data folder can be revealed', revealTarget(path.join(home, 'jobcrawler.db'), roots)?.endsWith('jobcrawler.db') === true)
-check('a missing file reveals its nearest existing folder inside the root', revealTarget(path.join(home, 'raw', 'gone', 'x.json'), roots)?.endsWith(`${path.sep}raw`) === true)
-check('paths outside the roots are refused', revealTarget('/etc/passwd', roots) === null && revealTarget(path.join(outside, 'secret.txt'), roots) === null)
-check('.. cannot climb out of a root', revealTarget(path.join(home, '..', 'outside', 'secret.txt'), roots) === null)
-check('a symlink inside the root that points outside is refused', revealTarget(path.join(home, 'escape', 'secret.txt'), roots) === null)
-check('relative paths are refused', revealTarget('jobcrawler.db', roots) === null)
-check('a missing root never matches', revealTarget(path.join(tmp, 'resumes', 'applications', 'x'), roots) === null)
 check('raw_items.path stays under raw/', rawFile(home, 'run/a/b.json') === path.join(home, 'raw', 'run/a/b.json') && rawFile(home, '../jobcrawler.db') === null && rawFile(home, '/etc/passwd') === null)
 check(
   'application_dir: absolute or ~ only',
@@ -299,15 +286,9 @@ check('run counts fall back to flattened JSON', runCounts(snap.runs[2].summaryJs
 check('next scheduled run is 4 h after the latest scheduled one', nextScheduledRun(snap.runs) === '2026-01-05T12:00:00Z' && nextScheduledRun([]) === null)
 
 // ---- 4. the service ----
-const opened: string[] = []
-const shown: string[] = []
 const service = (jobsDir: string, settings = path.join(tmp, 'settings.json')) =>
   new JobsService({
     send: () => {},
-    openExternal: async (l) => {
-      opened.push(l)
-    },
-    showItemInFolder: (f) => shown.push(f),
     settingsFile: () => settings,
     env: { JOBCRAWLER_HOME: jobsDir },
   })
@@ -317,20 +298,6 @@ check('a missing database reports "missing", not an error', emptySnap.kind === '
 empty.dispose()
 const svc = service(home)
 check('snapshot through the service', svc.snapshot().kind === 'ok')
-const r1 = svc.reveal({ kind: 'raw', id: FIXTURE.raw.northwind })
-const r2 = svc.reveal({ kind: 'application', id: FIXTURE.apps.inside })
-const r3 = svc.reveal({ kind: 'application', id: FIXTURE.apps.outside })
-const r4 = svc.reveal({ kind: 'application', id: FIXTURE.apps.none })
-const r5 = svc.reveal({ kind: 'place', place: 'logs' })
-check(
-  'reveal: a raw file and an application folder inside the data folder; /etc and nothing refused',
-  r1.ok && r2.ok && !r3.ok && !r4.ok && r5.ok && shown.length === 3 && shown[0].endsWith(`${FIXTURE.raw.northwind}.json`) && shown.every((f) => f.startsWith(realpathSync(home))),
-  shown.join(' '),
-)
-const ok1 = await svc.open('javascript:alert(1)')
-const ok2 = await svc.open('https://Example.com')
-const ok3 = await svc.open('mailto:ada@example.com?body=x')
-check('open: only checked links reach the system', !ok1 && ok2 && !ok3 && opened.join() === 'https://example.com/')
 check('repo path defaults when settings.json is missing', svc.repoPath() === path.join(os.homedir(), 'projects', 'career', 'job-crawler'))
 // The default follows the home folder of whoever runs the app, not the author's.
 const realHome = process.env.HOME
@@ -432,7 +399,7 @@ check(
   const sent: string[] = []
   const settings = path.join(tmp, 'save-settings.json')
   writeFileSync(settings, JSON.stringify({ jobs: { repoPath: echoRepo } }))
-  const s2 = new JobsService({ send: (c) => sent.push(c), openExternal: async () => {}, showItemInFolder: () => {}, settingsFile: () => settings, env: { JOBCRAWLER_HOME: saveHome } })
+  const s2 = new JobsService({ send: (c) => sent.push(c), settingsFile: () => settings, env: { JOBCRAWLER_HOME: saveHome } })
   const [a, b] = await Promise.all([s2.savePrompt('first', false), s2.savePrompt('second', false)])
   check('service: one save at a time; a save announces a change', a.ok && !b.ok && /already in progress/.test(b.error) && sent.includes('jobs:changed'), JSON.stringify([a, b]))
   // Save and run: the stand-in answers `prompt set` and then serves as the run (it prints a run id first).
@@ -453,23 +420,26 @@ check(
   s2.dispose()
 }
 
-// ---- 7. The phone ----
-check(
-  'phone: the web may call the snapshot, a run, a role, the run state, save the prompt, Run now and Cancel, and nothing else in Jobs',
-  [...WEB_JOBS_CHANNELS].sort().join() === ['jobs:cancel', 'jobs:opportunity', 'jobs:prompt-save', 'jobs:run', 'jobs:run-detail', 'jobs:run-state', 'jobs:snapshot'].join() &&
-    !['jobs:reveal', 'jobs:open', 'jobs:journey'].some((c) => WEB_JOBS_CHANNELS.has(c)),
-  [...WEB_JOBS_CHANNELS].join(),
-)
+// ---- 7. The web door ----
 {
-  const phoneSnap = phoneSnapshot({ kind: 'ok', snapshot: snap })
-  const p = phoneSnap.kind === 'ok' ? phoneSnap.snapshot : null
+  const s3 = service(home)
+  const table = jobsHandlers(s3)
   check(
-    'phone: the snapshot it gets has every file path blanked and keeps the rows',
-    !!p && p.storage.home === '' && p.storage.dbPath === '' && p.storage.rawDir === '' && p.storage.logsDir === '' && p.rawItems.every((r) => r.path === '') && p.applications.every((a) => a.folder === null) &&
-      !JSON.stringify(p).includes(home) && p.opportunities.length === snap.opportunities.length && p.prompts.length === snap.prompts.length && snap.storage.home === home,
+    'web: Jobs offers the snapshot, the Journey, a run, a role, the run state, save the prompt, Run now and Cancel; nothing opens or reveals files',
+    Object.keys(table).sort().join() === ['jobs:cancel', 'jobs:journey', 'jobs:opportunity', 'jobs:prompt-save', 'jobs:run', 'jobs:run-detail', 'jobs:run-state', 'jobs:snapshot'].join(),
+    Object.keys(table).join(),
   )
-  check('phone: a missing database does not name its folder', JSON.stringify(phoneSnapshot({ kind: 'missing', home })) === '{"kind":"missing","home":""}')
-  check('phone: the phone nav has Discover, Activity and Applications; Journey and Storage stay on the Mac', PHONE_SCREENS.map((s) => s.label).join() === 'Discover,Activity,Applications')
+  const full = (await table['jobs:snapshot']([])) as ReturnType<JobsService['snapshot']>
+  check('web: the snapshot keeps its file paths, for Journey and Storage', full.kind === 'ok' && full.snapshot.storage.home === home)
+  let refused = false
+  try {
+    table['jobs:journey']([42])
+  } catch {
+    refused = true
+  }
+  check('web: a Journey call with a bad id is refused', refused)
+  check('web: the nav has every Jobs screen', JOBS_SCREENS.map((x) => x.label).join() === 'Discover,Activity,Applications,Journey,Storage')
+  s3.dispose()
 }
 
 rmSync(tmp, { recursive: true, force: true })

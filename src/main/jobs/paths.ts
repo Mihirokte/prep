@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, realpathSync, statSync } from 'node:fs'
+import { readdirSync, statSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { parseJson } from '../../shared/jobs'
@@ -22,9 +22,6 @@ export const dbFile = (home: string) => path.join(home, 'jobcrawler.db')
 export const rawDir = (home: string) => path.join(home, 'raw')
 export const logsDir = (home: string) => path.join(home, 'logs')
 
-/** The folders Reveal in Finder may show: the data folder and the tailored applications. */
-export const revealRoots = (jobs: string, home = os.homedir()): string[] => [jobs, path.join(home, 'resumes', 'applications')]
-
 /** The prepared application folder recorded in artifacts_json.application_dir,
  *  absolute after ~ expansion, or null. */
 export function applicationDir(artifactsJson: string, home = os.homedir()): string | null {
@@ -36,31 +33,6 @@ export function applicationDir(artifactsJson: string, home = os.homedir()): stri
 }
 
 const within = (p: string, root: string) => p === root || p.startsWith(root + path.sep)
-
-/** What Finder may select for `target`: the file, or its nearest existing parent
- *  folder, but only when that real path (symlinks resolved) is inside one of
- *  `roots`. Null otherwise. */
-export function revealTarget(target: string, roots: string[]): string | null {
-  if (!path.isAbsolute(target)) return null
-  let p = path.resolve(target)
-  while (!existsSync(p) && path.dirname(p) !== p) p = path.dirname(p)
-  let real: string
-  try {
-    real = realpathSync(p)
-  } catch {
-    return null
-  }
-  for (const root of roots) {
-    let r: string
-    try {
-      r = realpathSync(root)
-    } catch {
-      continue
-    }
-    if (within(real, r)) return real
-  }
-  return null
-}
 
 /** The raw file for a raw_items.path, kept inside <home>/raw. */
 export function rawFile(home: string, rel: string): string | null {

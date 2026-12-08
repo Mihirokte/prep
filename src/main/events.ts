@@ -1,11 +1,14 @@
 import { EventEmitter } from 'node:events'
 
-/** What the main process announces to every connected page (the Mac window and
- *  phones). Payloads stay tiny: a page that hears "content" fetches the content
- *  itself, so a change never pushes 8 MB to each device. */
+/** What the server announces to every connected page over /api/events.
+ *  Payloads stay tiny: a page that hears "content" fetches the content itself,
+ *  so a change never pushes 8 MB to each device. The two progress lines are the
+ *  assistant's and the tutor's one-line status while they run. */
 export interface AppEvents {
   content: []
   progress: [key: string]
+  'agent-progress': [text: string]
+  'tutor-progress': [text: string]
 }
 
 class Bus {
