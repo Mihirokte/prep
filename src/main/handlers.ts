@@ -78,6 +78,7 @@ export function createHandlers(ctx: HandlerContext): Record<string, Handler> {
     'agent:discard': ([id]) => agent.discard(str(id, 100, 'plan id')),
     'agent:undo': () => agent.undo(),
     'agent:status': () => agent.status(),
+    'agent:last': () => agent.last(),
     'tutor:questions': ([id]) => tutor.questions(str(id, 300, 'lesson id')),
     'tutor:generate': ([id]) => tutor.generateQuestions(str(id, 300, 'lesson id')),
     'tutor:clear': ([id]) => tutor.clearQuestions(str(id, 300, 'lesson id')),

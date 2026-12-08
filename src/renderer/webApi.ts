@@ -95,6 +95,34 @@ function listen() {
   }
 }
 
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Run a command. The Mac keeps working when the request drops (a phone that
+ *  locks or leaves the tab ends the fetch with "Load failed"), so on a dropped
+ *  connection wait for the Mac to finish and collect the result it kept. */
+async function runAgent(request: Parameters<PrepApi['agent']['run']>[0]): Promise<AgentResult> {
+  try {
+    return await call<AgentResult>('agent:run', request)
+  } catch (e) {
+    if (!(e instanceof TypeError)) throw e // the server answered with an error: show it
+    const deadline = Date.now() + 15 * 60_000
+    while (Date.now() < deadline) {
+      try {
+        const status = await call<AgentStatus>('agent:status')
+        if (!status.busy) {
+          const last = await call<{ command: string; result: AgentResult } | null>('agent:last')
+          if (last && last.command === request.message.trim()) return last.result
+          throw e
+        }
+      } catch (again) {
+        if (!(again instanceof TypeError)) throw again
+      }
+      await sleep(document.visibilityState === 'visible' ? 2000 : 5000)
+    }
+    throw e
+  }
+}
+
 let shared: ReturnType<typeof listen> | null = null
 const events = () => (shared ??= listen())
 
@@ -119,12 +147,13 @@ export function createWebApi(): PrepApi {
       onChanged: (cb) => events().onProgress(cb),
     },
     agent: {
-      run: (request) => call<AgentResult>('agent:run', request),
+      run: (request) => runAgent(request),
       cancel: () => call<void>('agent:cancel'),
       apply: (id) => call<ApplyResult>('agent:apply', id),
       discard: (id) => call<void>('agent:discard', id),
       undo: () => call<ApplyResult>('agent:undo'),
       status: () => call<AgentStatus>('agent:status'),
+      last: () => call<{ command: string; result: AgentResult } | null>('agent:last'),
       onProgress: (cb) => events().onAgent(cb),
       memory: () => call<MemoryNote[]>('agent:memory'),
       forget: (id) => call<void>('agent:forget', id),

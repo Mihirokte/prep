@@ -214,6 +214,21 @@ export default function Assistant({ open, onClose }: { open: boolean; onClose: (
     inputRef.current?.focus()
   }, [open, refreshStatus])
 
+  // A fresh page (a reload, or a phone that dropped the request) shows a plan
+  // the Mac is still holding, so it can be applied instead of asked again.
+  const recovered = useRef(false)
+  useEffect(() => {
+    if (!open || recovered.current) return
+    recovered.current = true
+    window.prep.agent
+      .last()
+      .then((last) => {
+        if (last?.result.kind !== 'proposal') return
+        setItems((xs) => (xs.length ? xs : [{ kind: 'user', id: nextId++, text: last.command }, fromResult(last.result)]))
+      })
+      .catch((e: unknown) => console.warn('could not read the last plan:', e))
+  }, [open])
+
   useEffect(() => {
     const el = scrollRef.current
     if (el) el.scrollTop = el.scrollHeight

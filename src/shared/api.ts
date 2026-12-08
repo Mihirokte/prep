@@ -69,6 +69,8 @@ export interface PrepApi {
     discard(proposalId: string): Promise<void>
     undo(): Promise<ApplyResult>
     status(): Promise<AgentStatus>
+    /** The newest finished command and its result, or null. */
+    last(): Promise<{ command: string; result: AgentResult } | null>
     /** Fires with a one-line status while a command runs (reading sources, slices done). */
     onProgress(cb: (text: string) => void): () => void
     /** What the assistant remembers about the learner. */

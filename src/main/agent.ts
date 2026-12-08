@@ -1,6 +1,6 @@
 import type { ChildProcess } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { appendFile, mkdir } from 'node:fs/promises'
+import { appendFile, mkdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { AgentResult, AgentStatus, ApplyResult, AskContext, MemoryDelta, TranscriptEntry } from '../shared/api'
 import { lintChangedLessons } from '../shared/blocks'
@@ -156,6 +156,36 @@ export class Agent {
     await writeAtomic(this.schemaFile, JSON.stringify(OUTPUT_SCHEMA, null, 1))
     await this.memory.load()
     this.agyPath = await findAgy(this.settings.agyPath)
+    await this.restoreProposal()
+  }
+
+  /** A plan lives in memory until it is applied or discarded. After a restart,
+   *  bring back the newest plan the log shows as neither applied nor discarded, so a reply the page
+   *  never received can still be applied. */
+  private async restoreProposal(): Promise<void> {
+    let lines: string[]
+    try {
+      lines = (await readFile(this.logFile, 'utf8')).trim().split('\n')
+    } catch {
+      return // no log yet
+    }
+    const closed = new Set<string>()
+    for (let i = lines.length - 1; i >= 0; i--) {
+      let e: { kind?: string; id?: string; command?: string; reply?: string; ops?: Op[] }
+      try {
+        e = JSON.parse(lines[i]) as typeof e
+      } catch {
+        continue
+      }
+      if ((e.kind === 'applied' || e.kind === 'discarded') && e.id) closed.add(e.id)
+      if (e.kind !== 'proposal') continue
+      if (!e.id || closed.has(e.id) || !Array.isArray(e.ops) || typeof e.command !== 'string') return
+      const again = applyOps(this.store.get(), e.ops)
+      if (!again.ok) return
+      this.proposals.set(e.id, { command: e.command, ops: e.ops, baseRevision: this.store.revision, next: again.content, changes: again.changes })
+      this.latest = { command: e.command, result: { kind: 'proposal', id: e.id, reply: e.reply ?? '', changes: again.changes } }
+      return
+    }
   }
 
   async status(): Promise<AgentStatus> {
@@ -396,7 +426,22 @@ export class Agent {
     return { ...(remembered.length ? { remembered } : {}), ...(forgotten.length ? { forgotten } : {}) }
   }
 
+  /** The newest finished command and its result, kept so a page whose request
+   *  dropped (a phone that locked or left the tab) can still collect it. */
+  private latest: { command: string; result: AgentResult } | null = null
+
+  last(): { command: string; result: AgentResult } | null {
+    return this.latest
+  }
+
   async run(command: string, transcript: TranscriptEntry[], context?: AskContext): Promise<AgentResult> {
+    if (this.busy) return { kind: 'error', message: 'Still working on the previous command.' }
+    const result = await this.runOnce(command, transcript, context)
+    this.latest = { command, result }
+    return result
+  }
+
+  private async runOnce(command: string, transcript: TranscriptEntry[], context?: AskContext): Promise<AgentResult> {
     if (this.busy) return { kind: 'error', message: 'Still working on the previous command.' }
     this.agyPath ??= await findAgy(this.settings.agyPath)
     const bin = this.agyPath
@@ -516,8 +561,10 @@ export class Agent {
     return { ok: true, summary }
   }
 
-  discard(id: string): void {
+  async discard(id: string): Promise<void> {
+    const p = this.proposals.get(id)
     this.proposals.delete(id)
+    if (p) await this.log({ command: p.command, kind: 'discarded', id })
   }
 
   async undo(): Promise<ApplyResult> {
