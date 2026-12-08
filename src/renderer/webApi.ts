@@ -2,7 +2,7 @@ import type { AgentResult, AgentStatus, ApplyResult, PrepApi, TutorQuestionsResu
 import type { JobsApi, PromptSaveResult, RunState } from '../shared/jobs'
 import type { MemoryNote } from '../shared/memory'
 import type { QuestionSet } from '../shared/tutor'
-import type { Content } from '../shared/types'
+import { loadLibrary, onFreshLibrary, refreshLibrary } from './library'
 
 // The PrepApi and JobsApi over HTTP: every call goes to Career's server on the
 // Mac (src/main/webserver.ts), and its events arrive on one EventSource.
@@ -101,17 +101,15 @@ const events = () => (shared ??= listen())
 export function createWebApi(): PrepApi {
   return {
     content: {
-      get: async () => {
-        const res = await fetch('./api/content')
-        if (!res.ok) throw new Error(`could not load the library (${res.status})`)
-        return (await res.json()) as Content
+      get: () => loadLibrary(),
+      onChanged: (cb) => {
+        const offFresh = onFreshLibrary(cb)
+        const offEvents = events().onContent(() => void refreshLibrary().catch((e: unknown) => console.warn('library check failed:', e)))
+        return () => {
+          offFresh()
+          offEvents()
+        }
       },
-      onChanged: (cb) =>
-        events().onContent(() => {
-          void fetch('./api/content')
-            .then((r) => r.json() as Promise<Content>)
-            .then(cb)
-        }),
     },
     progress: {
       get: (key) => call<string | null>('progress:get', key),

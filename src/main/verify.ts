@@ -804,10 +804,17 @@ async function curriculumPages(h: ServerHandles, win: BrowserWindow) {
     await waitFor(() => js<boolean>(win, `!!document.querySelector('header')`), Boolean, 20000, 'the app to reload')
     lastSeen.delete(win)
     await visit(win, `#/study/${c.courses[0].key}/${target.id}`)
-    const fences = await js<{ flow: string; steps: string; madeup: string; svg: number }>(
-      win,
-      `(() => { const t = (l) => document.querySelector('article .md pre code.language-' + l)?.textContent ?? ''; return { flow: t('flow'), steps: t('steps'), madeup: t('madeup'), svg: document.querySelectorAll('article .md pre svg').length } })()`,
-    )
+    // A reload opens from the page's cached library, then swaps in the edited one.
+    const fences = await waitFor(
+      () =>
+        js<{ flow: string; steps: string; madeup: string; svg: number }>(
+          win,
+          `(() => { const t = (l) => document.querySelector('article .md pre code.language-' + l)?.textContent ?? ''; return { flow: t('flow'), steps: t('steps'), madeup: t('madeup'), svg: document.querySelectorAll('article .md pre svg').length } })()`,
+        ),
+      (v) => v.madeup.length > 0,
+      10000,
+      'the edited library',
+    ).catch(() => ({ flow: '', steps: '', madeup: '', svg: -1 }))
     check('flow, steps and unknown fences render as plain code blocks', fences.flow.includes('a -> b') && fences.steps.includes('Two') && fences.madeup.includes('probe text') && fences.svg === 0, JSON.stringify(fences))
   } finally {
     await h.store.undo()
